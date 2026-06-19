@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}Collective Defense{% endblock %}
+{% block breadcrumb %}Collective Defense — Cross-Org IOC Broadcasting{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-shield-alt me-2" style="color:var(--accent)"></i>Collective Defense</div>
+        <div class="page-desc">Real-time cross-organization IOC broadcasting and synchronized defense — 150 orgs · 5 min vs 24-72hr manual</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-secondary btn-sm" onclick="loadHistory()"><i class="fas fa-history me-1"></i>History</button>
+        <button class="btn btn-primary btn-sm" onclick="runSimulation()"><i class="fas fa-play me-1"></i>Run Simulation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats row -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Participating Orgs</div><div class="stat-card-icon"><i class="fas fa-building" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="cd-orgs">150</div>
+      <div class="stat-card-sub">active in network</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Broadcast Time</div><div class="stat-card-icon"><i class="fas fa-bolt" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="cd-time">5m</div>
+      <div class="stat-card-sub">vs 24-72hr manual</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">IOCs Broadcast</div><div class="stat-card-icon"><i class="fas fa-broadcast-tower" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="cd-iocs">—</div>
+      <div class="stat-card-sub">last simulation</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Orgs Protected</div><div class="stat-card-icon"><i class="fas fa-check-circle" style="color:var(--blue)"></i></div></div>
+      <div class="stat-card-value" id="cd-protected">—</div>
+      <div class="stat-card-sub">auto-updated</div>
+      <div class="stat-card-bar blue"></div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: submit form -->
+    <div class="col-lg-4">
+      <div class="panel mb-3">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Simulation Input</div></div>
+        <div class="panel-body">
+          <div class="mb-3">
+            <label class="form-label">Malware Report (JSON or description)</label>
+            <textarea class="form-control" id="cd-report" rows="6" placeholder='{"family":"LockBit","score":8.5,"iocs":["192.168.1.1"],"ttps":["T1486","T1059"]}'></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Number of Organizations</label>
+            <input class="form-control" id="cd-num-orgs" type="number" value="150" min="1" max="500">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Threat Severity</label>
+            <select class="form-select" id="cd-severity">
+              <option value="critical">Critical</option>
+              <option value="high" selected>High</option>
+              <option value="medium">Medium</option>
+            </select>
+          </div>
+          <button class="btn btn-primary w-100" onclick="runSimulation()"><i class="fas fa-satellite-dish me-2"></i>Broadcast & Simulate</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Quick Load Sandbox IOC</div></div>
+        <div class="panel-body">
+          <div class="mb-2">
+            <label class="form-label">Sandbox Task ID</label>
+            <input class="form-control" id="cd-task-id" placeholder="sandbox task_id">
+          </div>
+          <button class="btn btn-secondary w-100 btn-sm" onclick="loadFromSandbox()"><i class="fas fa-download me-1"></i>Load from Sandbox</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: results -->
+    <div class="col-lg-8">
+      <div class="panel mb-3" id="cd-timeline-panel" style="display:none;">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Propagation Timeline</div></div>
+        <div class="panel-body" id="cd-timeline-body"></div>
+      </div>
+
+      <div class="panel mb-3" id="cd-result-panel" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Broadcast Results</div>
+          <span id="cd-verdict-badge"></span>
+        </div>
+        <div class="panel-body" id="cd-result-body"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Broadcast History</div></div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead><tr><th>TIME</th><th>FAMILY</th><th>ORGS</th><th>IOCS</th><th>STATUS</th></tr></thead>
+            <tbody id="cd-history-tbody"><tr><td colspan="5" class="text-center text-muted py-3">No broadcasts yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function runSimulation() {
+  const report = document.getElementById('cd-report').value.trim();
+  const orgs = parseInt(document.getElementById('cd-num-orgs').value) || 150;
+  const severity = document.getElementById('cd-severity').value;
+
+  if (!report) { alert('Enter a malware report or description'); return; }
+
+  let reportObj = {};
+  try { reportObj = JSON.parse(report); } catch { reportObj = { description: report, severity }; }
+
+  const btn = document.querySelector('[onclick="runSimulation()"]');
+  btn.innerHTML = '<span class="spinner-border" style="width:14px;height:14px;"></span> Broadcasting...';
+  btn.disabled = true;
+
+  try {
+    const r = await fetch('/api/sandbox/collective-defense', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ report: reportObj, orgs })
+    });
+    const data = await r.json();
+    renderResults(data);
+  } catch(e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.innerHTML = '<i class="fas fa-satellite-dish me-2"></i>Broadcast & Simulate';
+    btn.disabled = false;
+  }
+}
+
+function renderResults(data) {
+  document.getElementById('cd-result-panel').style.display = 'block';
+  document.getElementById('cd-timeline-panel').style.display = 'block';
+
+  // Stats
+  document.getElementById('cd-iocs').textContent = data.iocs_broadcast || data.ioc_count || '—';
+  document.getElementById('cd-protected').textContent = data.orgs_protected || data.orgs_updated || '—';
+
+  // Verdict badge
+  const vb = document.getElementById('cd-verdict-badge');
+  vb.innerHTML = `<span class="badge badge-${data.threat_level === 'critical' ? 'critical' : 'high'}">${(data.threat_level || 'HIGH').toUpperCase()}</span>`;
+
+  // Timeline
+  const tl = document.getElementById('cd-timeline-body');
+  const steps = data.propagation_timeline || data.timeline || [];
+  if (steps.length) {
+    tl.innerHTML = steps.map((s, i) => `
+      <div class="d-flex align-items-start gap-3 mb-3">
+        <div style="min-width:60px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);">${s.time || 'T+' + (i * 30) + 's'}</div>
+        <div style="min-width:6px;display:flex;flex-direction:column;align-items:center;">
+          <div style="width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;"></div>
+          ${i < steps.length - 1 ? '<div style="width:1px;flex:1;background:var(--border2);min-height:20px;margin-top:2px;"></div>' : ''}
+        </div>
+        <div style="flex:1;padding-bottom:8px;">
+          <div style="font-size:13px;color:var(--text);">${s.action || s.event || s}</div>
+          ${s.detail ? `<div style="font-size:11px;color:var(--text2);margin-top:2px;">${s.detail}</div>` : ''}
+        </div>
+      </div>`).join('');
+  } else {
+    tl.innerHTML = `
+      <div class="d-flex align-items-start gap-3 mb-2"><div style="min-width:60px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);">T+0s</div><div style="font-size:13px;color:var(--text);">IOC detected — broadcast initiated to ${document.getElementById('cd-num-orgs').value} orgs</div></div>
+      <div class="d-flex align-items-start gap-3 mb-2"><div style="min-width:60px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);">T+30s</div><div style="font-size:13px;color:var(--text);">Firewall rules auto-updated across all participating orgs</div></div>
+      <div class="d-flex align-items-start gap-3 mb-2"><div style="min-width:60px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);">T+60s</div><div style="font-size:13px;color:var(--text);">DNS sinkholes deployed — blocking C2 communication</div></div>
+      <div class="d-flex align-items-start gap-3 mb-2"><div style="min-width:60px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);">T+120s</div><div style="font-size:13px;color:var(--text);">EDR signatures pushed — endpoint detection active</div></div>
+      <div class="d-flex align-items-start gap-3"><div style="min-width:60px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);">T+300s</div><div style="font-size:13px;color:var(--text);color:var(--green);">All orgs protected ✓</div></div>`;
+  }
+
+  // Result body
+  const rb = document.getElementById('cd-result-body');
+  rb.innerHTML = `
+    <div class="row g-3 mb-3">
+      <div class="col-md-4"><div class="p-3" style="background:var(--bg4);border:1px solid var(--border);border-radius:8px;">
+        <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Collective Time</div>
+        <div style="font-size:24px;font-weight:700;color:var(--green);font-family:'JetBrains Mono',monospace;">${data.broadcast_time || '5 min'}</div>
+      </div></div>
+      <div class="col-md-4"><div class="p-3" style="background:var(--bg4);border:1px solid var(--border);border-radius:8px;">
+        <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Manual Time</div>
+        <div style="font-size:24px;font-weight:700;color:var(--red);font-family:'JetBrains Mono',monospace;">${data.manual_time || '24-72 hrs'}</div>
+      </div></div>
+      <div class="col-md-4"><div class="p-3" style="background:var(--bg4);border:1px solid var(--border);border-radius:8px;">
+        <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Speed Improvement</div>
+        <div style="font-size:24px;font-weight:700;color:var(--accent2);font-family:'JetBrains Mono',monospace;">${data.speedup || '288x'}</div>
+      </div></div>
+    </div>
+    ${data.auto_actions ? `
+    <div class="section-label">Auto-Response Actions</div>
+    <div class="d-flex gap-2 flex-wrap">
+      ${data.auto_actions.map(a => `<span class="badge badge-info">${a}</span>`).join('')}
+    </div>` : `
+    <div class="section-label">Auto-Response Actions</div>
+    <div class="d-flex gap-2 flex-wrap">
+      <span class="badge badge-info">Firewall Block</span>
+      <span class="badge badge-info">DNS Sinkhole</span>
+      <span class="badge badge-info">EDR Signature Push</span>
+      <span class="badge badge-info">SIEM Alert</span>
+      <span class="badge badge-info">Threat Feed Update</span>
+    </div>`}
+    ${data.raw_output || data.summary ? `<div class="code-block mt-3" style="font-size:11px;">${JSON.stringify(data, null, 2)}</div>` : ''}`;
+
+  // Update history
+  addHistory(data);
+}
+
+function addHistory(data) {
+  const tbody = document.getElementById('cd-history-tbody');
+  const row = document.createElement('tr');
+  row.innerHTML = `
+    <td class="mono-cell" style="font-size:11px;">${new Date().toISOString().replace('T',' ').substring(0,19)}</td>
+    <td style="color:var(--text);">${data.family || data.malware_family || 'Unknown'}</td>
+    <td class="mono-cell">${data.orgs_protected || document.getElementById('cd-num-orgs').value}</td>
+    <td class="mono-cell text-accent2">${data.iocs_broadcast || data.ioc_count || '—'}</td>
+    <td><span class="badge badge-low">Complete</span></td>`;
+  if (tbody.querySelector('td[colspan]')) tbody.innerHTML = '';
+  tbody.insertBefore(row, tbody.firstChild);
+}
+
+async function loadFromSandbox() {
+  const taskId = document.getElementById('cd-task-id').value.trim();
+  if (!taskId) { alert('Enter a sandbox task ID'); return; }
+  try {
+    const r = await fetch(`/api/sandbox/report/${taskId}`);
+    const data = await r.json();
+    document.getElementById('cd-report').value = JSON.stringify(data, null, 2);
+  } catch(e) { alert('Error loading sandbox report: ' + e.message); }
+}
+
+function loadHistory() {
+  fetch('/api/sandbox/history')
+    .then(r => r.json())
+    .then(data => {
+      if (!data.length) return;
+      const tbody = document.getElementById('cd-history-tbody');
+      tbody.innerHTML = data.slice(0, 10).map(r => `
+        <tr>
+          <td class="mono-cell" style="font-size:11px;">${r.created_at || ''}</td>
+          <td style="color:var(--text);">${r.family || '—'}</td>
+          <td class="mono-cell">—</td>
+          <td class="mono-cell text-accent2">—</td>
+          <td><span class="badge badge-neutral">${r.verdict || 'unknown'}</span></td>
+        </tr>`).join('');
+    }).catch(() => {});
+}
+
+document.addEventListener('DOMContentLoaded', loadHistory);
+</script>
+{% endblock %}

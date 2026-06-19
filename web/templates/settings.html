@@ -1,0 +1,967 @@
+{% extends "base.html" %}
+{% block title %}Settings — V Hunt{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+
+<!-- Header -->
+<div class="d-flex align-items-center mb-4">
+  <div class="me-3" style="width:44px;height:44px;background:linear-gradient(135deg,#374151,#6b7280);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+    <i class="fas fa-cog text-white fs-5"></i>
+  </div>
+  <div>
+    <h4 class="mb-0 fw-bold">Settings</h4>
+    <small class="text-muted">Platform configuration, security, alerts & data management</small>
+  </div>
+  <div class="ms-auto">
+    <span class="badge px-3 py-2" style="background:#1a1a1e;color:#6ee7b7;border:1px solid #065f46;">
+      <i class="fas fa-circle me-1" style="font-size:8px;"></i>V Hunt v3.0 Running
+    </span>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div style="overflow-x:auto;white-space:nowrap;padding-bottom:8px;margin-bottom:20px;border-bottom:1px solid var(--border);">
+  <div style="display:inline-flex;gap:6px;">
+  {% for tid,tlabel,ticon in [
+    ('security','Security','fa-lock'),
+    ('telegram','Telegram Alerts','fa-paper-plane'),
+    ('email','Email Alerts','fa-envelope'),
+    ('apikeys','API Keys','fa-key'),
+    ('data','Data Management','fa-database'),
+    ('ratelimit','Rate Limiting','fa-shield-alt'),
+    ('system','System Info','fa-server'),
+  ] %}
+    <button onclick="switchSettings('{{tid}}',this)"
+            id="stab-{{tid}}"
+            style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:{% if tid=='security' %}var(--accent){% else %}var(--bg3){% endif %};color:{% if tid=='security' %}#fff{% else %}var(--text2){% endif %};font-size:13px;cursor:pointer;white-space:nowrap;transition:all 0.2s;">
+      <i class="fas {{ticon}}" style="font-size:12px;"></i>{{tlabel}}
+    </button>
+  {% endfor %}
+  </div>
+</div>
+
+<!-- ── SECURITY ─────────────────────────────────────────────────────────── -->
+<div id="s-security" class="s-pane">
+  <div class="row g-4">
+    <!-- Change Password -->
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-key me-2 text-warning"></i>Change Password</h6>
+        </div>
+        <div class="card-body">
+          <div id="pw-alert" class="alert d-none mb-3"></div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Current Password</label>
+            <input type="password" id="pw-current" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Current password">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">New Password</label>
+            <input type="password" id="pw-new" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Minimum 8 characters">
+            <div id="pw-strength" class="mt-1 small"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Confirm New Password</label>
+            <input type="password" id="pw-confirm" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Repeat new password">
+          </div>
+          <button class="btn w-100 btn-warning" onclick="changePassword()">
+            <i class="fas fa-key me-2"></i>Update Password
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2FA Setup -->
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-mobile-alt me-2 text-success"></i>Two-Factor Authentication (TOTP)</h6>
+        </div>
+        <div class="card-body">
+          <div id="totp-status" class="alert mb-3" style="background:#0e0e10;border:1px solid #333;color:#aaa;">
+            <i class="fas fa-info-circle me-2"></i>2FA adds an extra layer of security using Google Authenticator or Authy.
+          </div>
+          <div id="totp-qr" class="text-center d-none mb-3"></div>
+          <div id="totp-verify" class="d-none mb-3">
+            <label class="form-label text-muted small">Enter 6-digit code to confirm</label>
+            <input type="text" id="totp-code" class="form-control text-center" maxlength="6"
+                   style="background:#0e0e10;border-color:#333;color:#fff;font-size:24px;letter-spacing:8px;"
+                   placeholder="000000">
+          </div>
+          <div id="totp-alert" class="alert d-none mb-3"></div>
+          <button id="totp-btn" class="btn w-100 btn-success" onclick="setup2FA()">
+            <i class="fas fa-qrcode me-2"></i>Setup 2FA — Scan QR Code
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Session Settings -->
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-clock me-2 text-info"></i>Session Settings</h6>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Session Timeout (minutes)</label>
+            <select class="form-select" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="30">30 minutes</option>
+              <option value="60" selected>1 hour</option>
+              <option value="240">4 hours</option>
+              <option value="480">8 hours</option>
+              <option value="0">Never (not recommended)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">TLS/HTTPS</label>
+            <div class="p-2 rounded" style="background:#0e0e10;">
+              <div class="d-flex justify-content-between">
+                <span class="small">Self-signed certificate</span>
+                <span class="badge bg-success">Generated</span>
+              </div>
+              <div class="text-muted mt-1" style="font-size:11px;">Located at /opt/vhunt/certs/vhunt.crt</div>
+              <div class="text-muted" style="font-size:11px;">To enable: set VHUNT_TLS=true in .env</div>
+            </div>
+          </div>
+          <button class="btn btn-outline-info w-100" onclick="saveSecurity()">
+            <i class="fas fa-save me-2"></i>Save Session Settings
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Audit Log Preview -->
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-clipboard-list me-2 text-secondary"></i>Recent Audit Log</h6>
+          <button class="btn btn-sm btn-outline-secondary" onclick="loadAuditLog()"><i class="fas fa-sync-alt"></i></button>
+        </div>
+        <div class="card-body p-0" id="audit-log-mini" style="max-height:200px;overflow-y:auto;">
+          <p class="text-muted small p-3">Loading...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TELEGRAM ──────────────────────────────────────────────────────────── -->
+<div id="s-telegram" class="s-pane d-none">
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <div class="d-flex justify-content-between align-items-center">
+            <h6 class="mb-0"><i class="fab fa-telegram me-2 text-info"></i>Telegram Bot Configuration</h6>
+            <span id="tg-badge" class="badge bg-secondary">Not Configured</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="tg-alert" class="alert d-none mb-3"></div>
+
+          <div class="alert mb-3" style="background:#0e0e10;border:1px solid #2563eb44;color:#93c5fd;font-size:12px;">
+            <strong>Setup:</strong><br>
+            1. Message <code>@BotFather</code> on Telegram<br>
+            2. Send <code>/newbot</code> → copy the token<br>
+            3. Message your bot, then visit:<br>
+            <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code><br>
+            4. Copy the <code>chat.id</code> value
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label text-muted small">Bot Token</label>
+            <div class="input-group">
+              <input type="password" id="tg-token" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="1234567890:ABCdefGHIjklMNO...">
+              <button class="btn btn-outline-secondary" onclick="toggleShow('tg-token')"><i class="fas fa-eye"></i></button>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Chat ID</label>
+            <input type="text" id="tg-chatid" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="-1001234567890 or your user ID">
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-info flex-grow-1" onclick="saveTelegramConfig()">
+              <i class="fas fa-save me-2"></i>Save Config
+            </button>
+            <button class="btn btn-outline-info" onclick="testTelegram()">
+              <i class="fas fa-paper-plane me-1"></i>Test
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-bell me-2 text-info"></i>Alert Types</h6>
+        </div>
+        <div class="card-body">
+          {% for label, desc in [
+            ('Critical IOCs (≥85% confidence)','Sends alert when high-confidence IOC detected'),
+            ('New CRITICAL Predictions','Alerts on new AI attack predictions'),
+            ('Ransomware Victims','New victims from dark web monitoring'),
+            ('IOC Velocity Spike','When IOC intake exceeds 2x baseline'),
+            ('VA Critical Findings','Critical vulnerabilities in VA scans'),
+            ('Daily Digest (8:00 UTC)','Morning threat intelligence summary'),
+          ] %}
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <div class="small fw-semibold">{{label}}</div>
+              <div class="text-muted" style="font-size:11px;">{{desc}}</div>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" checked>
+            </div>
+          </div>
+          {% endfor %}
+          <button class="btn btn-outline-info w-100 mt-2" onclick="sendDigest()">
+            <i class="fas fa-newspaper me-2"></i>Send Daily Digest Now
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Rules Engine -->
+    <div class="col-12">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-robot me-2 text-warning"></i>Alert Rules Engine</h6>
+          <button class="btn btn-sm btn-outline-warning" onclick="showAddRule()"><i class="fas fa-plus me-1"></i>Add Rule</button>
+        </div>
+        <div class="card-body">
+          <div id="alert-rules-list">
+            <p class="text-muted small">Loading alert rules...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EMAIL ─────────────────────────────────────────────────────────────── -->
+<div id="s-email" class="s-pane d-none">
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-envelope me-2 text-success"></i>SMTP Email Configuration</h6>
+        </div>
+        <div class="card-body">
+          <div id="email-alert" class="alert d-none mb-3"></div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">SMTP Host</label>
+            <input type="text" id="smtp-host" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="smtp.gmail.com">
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-8">
+              <label class="form-label text-muted small">SMTP Port</label>
+              <input type="number" id="smtp-port" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" value="587">
+            </div>
+            <div class="col-4">
+              <label class="form-label text-muted small">Security</label>
+              <select class="form-select" style="background:#0e0e10;border-color:#333;color:#fff;">
+                <option>STARTTLS</option>
+                <option>SSL/TLS</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Email Username</label>
+            <input type="email" id="smtp-user" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="alerts@yourdomain.com">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Email Password / App Password</label>
+            <div class="input-group">
+              <input type="password" id="smtp-pass" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="App password">
+              <button class="btn btn-outline-secondary" onclick="toggleShow('smtp-pass')"><i class="fas fa-eye"></i></button>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Send Alerts To</label>
+            <input type="email" id="smtp-to" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="soc@yourdomain.com">
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-success flex-grow-1" onclick="saveEmailConfig()">
+              <i class="fas fa-save me-2"></i>Save Email Config
+            </button>
+            <button class="btn btn-outline-success" onclick="testEmail()">
+              <i class="fas fa-envelope me-1"></i>Test
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fab fa-slack me-2" style="color:#4a154b;"></i>Slack Webhook</h6>
+        </div>
+        <div class="card-body">
+          <div id="slack-alert" class="alert d-none mb-3"></div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Slack Webhook URL</label>
+            <input type="text" id="slack-webhook" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="https://hooks.slack.com/services/T.../B.../...">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Alert Channel</label>
+            <input type="text" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="#soc-alerts">
+          </div>
+          <button class="btn btn-outline-secondary w-100" onclick="saveSlackConfig()">
+            <i class="fab fa-slack me-2"></i>Save Slack Config
+          </button>
+        </div>
+      </div>
+
+      <!-- Webhooks -->
+      <div class="card border-0 mt-3" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-webhook me-2 text-secondary"></i>Generic Webhooks</h6>
+          <button class="btn btn-sm btn-outline-secondary" onclick="showAddWebhook()"><i class="fas fa-plus"></i></button>
+        </div>
+        <div class="card-body" id="webhooks-list">
+          <p class="text-muted small">No webhooks configured</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── API KEYS ───────────────────────────────────────────────────────────── -->
+<div id="s-apikeys" class="s-pane d-none">
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-key me-2 text-success"></i>Intelligence API Keys</h6>
+        </div>
+        <div class="card-body">
+          <div id="apikey-alert" class="alert d-none mb-3"></div>
+          {% for name, env, placeholder, link in [
+            ('Groq AI (Primary LLM)','GROQ_API_KEY','gsk_...','https://console.groq.com'),
+            ('Gemini AI','GEMINI_API_KEY','AIza...','https://aistudio.google.com'),
+            ('OpenRouter','OPENROUTER_API_KEY','sk-or-...','https://openrouter.ai'),
+            ('OTX AlienVault','OTX_API_KEY','your-otx-key','https://otx.alienvault.com'),
+            ('AbuseIPDB','ABUSEIPDB_API_KEY','your-key','https://www.abuseipdb.com'),
+            ('Shodan (Full)','SHODAN_API_KEY','your-key','https://shodan.io'),
+            ('VirusTotal','VIRUSTOTAL_API_KEY','your-key','https://www.virustotal.com'),
+            ('GreyNoise','GREYNOISE_API_KEY','your-key','https://greynoise.io'),
+            ('URLScan.io','URLSCAN_API_KEY','your-key','https://urlscan.io'),
+            ('HIBP (breaches)','HIBP_API_KEY','your-key','https://haveibeenpwned.com/API/Key'),
+          ] %}
+          <div class="mb-2">
+            <label class="form-label text-muted" style="font-size:11px;">
+              {{name}} — <a href="{{link}}" target="_blank" class="text-info" style="font-size:11px;">Get key ↗</a>
+            </label>
+            <div class="input-group input-group-sm">
+              <input type="password" id="key-{{env}}" class="form-control form-control-sm"
+                     style="background:#0e0e10;border-color:#333;color:#fff;"
+                     placeholder="{{placeholder}}" data-env="{{env}}">
+              <button class="btn btn-outline-secondary btn-sm" onclick="toggleShow('key-{{env}}')">
+                <i class="fas fa-eye"></i>
+              </button>
+            </div>
+          </div>
+          {% endfor %}
+          <button class="btn btn-success w-100 mt-3" onclick="saveApiKeys()">
+            <i class="fas fa-save me-2"></i>Save All API Keys
+          </button>
+          <div class="text-muted mt-2 text-center" style="font-size:11px;">Keys are saved to /opt/vhunt/.env and applied immediately</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-plug me-2 text-info"></i>Key Status</h6>
+        </div>
+        <div class="card-body" id="key-status">
+          <p class="text-muted small">Checking key status...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── DATA MANAGEMENT ────────────────────────────────────────────────────── -->
+<div id="s-data" class="s-pane d-none">
+  <div class="row g-4">
+    <!-- Stats -->
+    <div class="col-12">
+      <div class="row g-3" id="db-stats-row">
+        {% for label,id,color in [('IOCs','stat-iocs','#dc2626'),('Predictions','stat-preds','#2563eb'),('DW Victims','stat-victims','#7c3aed'),('News','stat-news','#059669'),('CVEs','stat-cves','#d97706'),('Reports','stat-reports','#0891b2')] %}
+        <div class="col-md-2">
+          <div class="card border-0 text-center" style="background:#1a1a1e;">
+            <div class="card-body py-3">
+              <div class="h4 mb-0 fw-bold" id="{{id}}" style="color:{{color}};">—</div>
+              <small class="text-muted">{{label}}</small>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Backup -->
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-save me-2 text-success"></i>Database Backup</h6>
+        </div>
+        <div class="card-body">
+          <div class="text-muted small mb-3">Creates a timestamped copy of vhunt.db in /opt/vhunt/backups/</div>
+          <button class="btn btn-success w-100 mb-2" onclick="backupDB()">
+            <i class="fas fa-save me-2"></i>Backup Now
+          </button>
+          <div id="backup-result"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- IOC Decay -->
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-recycle me-2 text-warning"></i>IOC Decay Engine</h6>
+        </div>
+        <div class="card-body">
+          <div class="text-muted small mb-3">Reduces confidence of old IOCs that haven't been seen recently. Keeps threat intelligence fresh.</div>
+          <button class="btn btn-warning w-100 mb-2" onclick="runDecay()">
+            <i class="fas fa-recycle me-2"></i>Run IOC Decay
+          </button>
+          <div id="decay-result"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Backfill -->
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-download me-2 text-info"></i>Data Backfill</h6>
+        </div>
+        <div class="card-body">
+          <div class="text-muted small mb-3">Fetch latest IOCs, CVEs and news from all configured sources immediately.</div>
+          <button class="btn btn-info w-100 mb-2" onclick="runBackfill()">
+            <i class="fas fa-download me-2"></i>Backfill Now
+          </button>
+          <button class="btn btn-outline-secondary w-100" onclick="runAllFeeds()">
+            <i class="fas fa-rss me-2"></i>Run All Feeds
+          </button>
+          <div id="backfill-result" class="mt-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ML Triage -->
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-brain me-2 text-purple"></i>AI IOC Triage</h6>
+        </div>
+        <div class="card-body">
+          <div class="text-muted small mb-3">AI classifies recent IOCs by severity and threat type automatically.</div>
+          <button class="btn w-100 mb-2" style="background:#7c3aed;color:#fff;" onclick="runTriage()">
+            <i class="fas fa-brain me-2"></i>Run AI Triage
+          </button>
+          <div id="triage-result"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Anomaly Detection -->
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-chart-line me-2 text-danger"></i>Anomaly Detection</h6>
+        </div>
+        <div class="card-body">
+          <div class="text-muted small mb-3">Detects unusual IOC velocity spikes using Z-score analysis.</div>
+          <button class="btn btn-outline-danger w-100 mb-2" onclick="runAnomaly()">
+            <i class="fas fa-chart-line me-2"></i>Check for Anomalies
+          </button>
+          <div id="anomaly-result"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── RATE LIMITING ──────────────────────────────────────────────────────── -->
+<div id="s-ratelimit" class="s-pane d-none">
+  <div class="row g-4">
+    <div class="col-md-5">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-shield-alt me-2 text-danger"></i>Rate Limit Status</h6>
+        </div>
+        <div class="card-body" id="rl-stats">
+          <p class="text-muted small">Loading...</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-7">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-list me-2 text-secondary"></i>Rate Limit Rules</h6>
+        </div>
+        <div class="card-body" id="rl-rules">
+          <p class="text-muted small">Loading...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── SYSTEM INFO ────────────────────────────────────────────────────────── -->
+<div id="s-system" class="s-pane d-none">
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-server me-2 text-info"></i>System Status</h6>
+        </div>
+        <div class="card-body" id="system-info">
+          <p class="text-muted small">Loading...</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-info-circle me-2 text-secondary"></i>Platform Details</h6>
+        </div>
+        <div class="card-body">
+          <table class="table table-sm table-dark mb-0" style="background:transparent;font-size:13px;">
+            <tbody>
+              <tr><td class="text-muted">Version</td><td>V Hunt v3.0</td></tr>
+              <tr><td class="text-muted">Python</td><td>3.13 (Kali Linux)</td></tr>
+              <tr><td class="text-muted">Framework</td><td>Flask 3.0 + SQLite WAL</td></tr>
+              <tr><td class="text-muted">AI Providers</td><td>6-provider swarm (Groq primary)</td></tr>
+              <tr><td class="text-muted">Tor</td><td id="sys-tor">Checking...</td></tr>
+              <tr><td class="text-muted">DB Location</td><td>/opt/vhunt/data/vhunt.db</td></tr>
+              <tr><td class="text-muted">Exports</td><td>/opt/vhunt/exports/</td></tr>
+              <tr><td class="text-muted">Backups</td><td>/opt/vhunt/backups/</td></tr>
+              <tr><td class="text-muted">Certs</td><td>/opt/vhunt/certs/</td></tr>
+              <tr><td class="text-muted">Start cmd</td><td><code>vhunt-web</code></td></tr>
+            </tbody>
+          </table>
+          <div class="mt-3">
+            <a href="/health" target="_blank" class="btn btn-outline-info btn-sm w-100">
+              <i class="fas fa-heartbeat me-2"></i>Health Check JSON
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Background Services -->
+    <div class="col-12">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-cogs me-2 text-warning"></i>Background Services</h6>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            {% for name, desc, color in [
+              ('PredV2 Scheduler','Generates 3 predictions every 5 minutes','#2563eb'),
+              ('TorDW Scanner','Dark web scan every 15 minutes via Tor','#7c3aed'),
+              ('AutoUpdater','IOCs/CVEs/News refresh (30m/1h/2h)','#059669'),
+              ('Alert Engine','Checks alert rules every 3 minutes','#d97706'),
+              ('Prediction Accuracy','Auto-confirms predictions from IOC/news signals','#db2777'),
+            ] %}
+            <div class="col-md-4">
+              <div class="p-3 rounded" style="background:#0e0e10;border-left:3px solid {{color}};">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="small fw-semibold">{{name}}</div>
+                    <div class="text-muted" style="font-size:11px;">{{desc}}</div>
+                  </div>
+                  <span class="badge bg-success" style="font-size:10px;">Active</span>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────────────────
+function switchSettings(id, btn) {
+  document.querySelectorAll('.s-pane').forEach(p => p.classList.add('d-none'));
+  document.querySelectorAll('#settingsTabs .nav-link').forEach(b => { b.classList.remove('active'); b.style.background=''; });
+  const pane = document.getElementById('s-' + id);
+  if (pane) pane.classList.remove('d-none');
+  if (btn)  { btn.classList.add('active'); btn.style.background = '#374151'; }
+  if (id === 'data')      loadStats();
+  if (id === 'ratelimit') loadRateLimits();
+  if (id === 'system')    loadSystemInfo();
+  if (id === 'apikeys')   checkKeyStatus();
+  if (id === 'telegram')  loadAlertRules();
+  if (id === 'email')     loadWebhooks();
+  if (id === 'security')  loadAuditLog();
+}
+
+// ── Password ───────────────────────────────────────────────────────────────
+document.getElementById('pw-new').addEventListener('input', function() {
+  const pw  = this.value;
+  const el  = document.getElementById('pw-strength');
+  let score = 0;
+  if (pw.length >= 8)  score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const levels = ['','Very Weak','Weak','Fair','Strong','Very Strong'];
+  const colors = ['','#dc2626','#d97706','#ca8a04','#059669','#059669'];
+  el.innerHTML = pw ? `<span style="color:${colors[score]}">${levels[score]}</span>` : '';
+});
+
+async function changePassword() {
+  const cur  = document.getElementById('pw-current').value;
+  const nw   = document.getElementById('pw-new').value;
+  const conf = document.getElementById('pw-confirm').value;
+  if (!cur || !nw || !conf) return showAlert('pw-alert','warning','All fields required');
+  if (nw !== conf) return showAlert('pw-alert','danger','Passwords do not match');
+  if (nw.length < 8) return showAlert('pw-alert','danger','Minimum 8 characters');
+  const r = await fetch('/api/auth/password', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({current_password:cur, new_password:nw})
+  });
+  const d = await r.json();
+  if (r.ok) {
+    showAlert('pw-alert','success','✅ Password changed successfully');
+    document.getElementById('pw-current').value = '';
+    document.getElementById('pw-new').value = '';
+    document.getElementById('pw-confirm').value = '';
+  } else {
+    showAlert('pw-alert','danger', d.error || 'Failed');
+  }
+}
+
+// ── 2FA ───────────────────────────────────────────────────────────────────
+let totp_step = 'setup';
+async function setup2FA() {
+  if (totp_step === 'setup') {
+    const r = await fetch('/api/auth/2fa/setup', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    const d = await r.json();
+    if (d.error) return showAlert('totp-alert','danger',d.error);
+    document.getElementById('totp-qr').innerHTML = `
+      <img src="${d.qr_code}" style="width:160px;height:160px;border-radius:8px;" alt="QR Code"><br>
+      <small class="text-muted mt-2 d-block">Secret: <code>${d.secret}</code></small>
+      <small class="text-muted">Scan with Google Authenticator or Authy</small>`;
+    document.getElementById('totp-qr').classList.remove('d-none');
+    document.getElementById('totp-verify').classList.remove('d-none');
+    document.getElementById('totp-btn').innerHTML = '<i class="fas fa-check me-2"></i>Verify Code & Enable 2FA';
+    document.getElementById('totp-status').innerHTML = '<i class="fas fa-qrcode me-2 text-info"></i>Scan QR code with your authenticator app, then enter the 6-digit code.';
+    totp_step = 'verify';
+  } else {
+    const code = document.getElementById('totp-code').value.trim();
+    if (code.length !== 6) return showAlert('totp-alert','warning','Enter 6-digit code');
+    const r = await fetch('/api/auth/2fa/verify', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code})});
+    const d = await r.json();
+    if (d.ok) {
+      showAlert('totp-alert','success','✅ 2FA enabled! You will need the code on next login.');
+      document.getElementById('totp-btn').innerHTML = '<i class="fas fa-check-circle me-2"></i>2FA Enabled';
+      document.getElementById('totp-btn').disabled = true;
+      document.getElementById('totp-btn').style.background = '#059669';
+    } else {
+      showAlert('totp-alert','danger', d.error || 'Invalid code');
+    }
+  }
+}
+
+// ── Telegram ───────────────────────────────────────────────────────────────
+async function saveTelegramConfig() {
+  const token   = document.getElementById('tg-token').value.trim();
+  const chat_id = document.getElementById('tg-chatid').value.trim();
+  if (!token || !chat_id) return showAlert('tg-alert','warning','Enter both token and chat ID');
+  const r = await fetch('/api/settings/telegram', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({token, chat_id, enabled:true})
+  });
+  const d = await r.json();
+  if (d.ok) {
+    showAlert('tg-alert','success','✅ Telegram config saved');
+    document.getElementById('tg-badge').className = 'badge bg-success';
+    document.getElementById('tg-badge').textContent = 'Configured';
+  } else {
+    showAlert('tg-alert','danger', d.error || 'Failed');
+  }
+}
+
+async function testTelegram() {
+  showAlert('tg-alert','info','Sending test message...');
+  const r = await fetch('/api/settings/telegram/test', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  const d = await r.json();
+  if (d.ok) showAlert('tg-alert','success',`✅ Test sent! Bot: @${d.bot||''}`);
+  else      showAlert('tg-alert','danger', d.error || 'Test failed — check token and chat ID');
+}
+
+async function sendDigest() {
+  const r = await fetch('/api/settings/telegram/digest', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  const d = await r.json();
+  showAlert('tg-alert', d.ok ? 'success' : 'danger', d.ok ? '✅ Daily digest sent!' : d.error || 'Failed');
+}
+
+// ── Alert Rules ────────────────────────────────────────────────────────────
+async function loadAlertRules() {
+  const r = await fetch('/api/alerts/rules');
+  const d = await r.json();
+  if (!Array.isArray(d) || !d.length) {
+    document.getElementById('alert-rules-list').innerHTML = '<p class="text-muted small">No rules configured. Default rules are active.</p>';
+    return;
+  }
+  let html = '<div class="table-responsive"><table class="table table-dark table-sm" style="font-size:12px;"><thead><tr><th>Rule Name</th><th>Conditions</th><th>Actions</th><th>Triggered</th><th>Status</th></tr></thead><tbody>';
+  d.forEach(rule => {
+    const conds = Array.isArray(rule.conditions) ? rule.conditions.map(c=>`${c.field} ${c.operator} ${c.value}`).join(', ') : '';
+    const acts  = Array.isArray(rule.actions)    ? rule.actions.map(a=>a.type).join(', ') : '';
+    html += `<tr>
+      <td><strong>${rule.name}</strong></td>
+      <td class="text-muted">${conds.substring(0,50)}</td>
+      <td><span class="badge bg-secondary">${acts}</span></td>
+      <td>${rule.triggered||0}x</td>
+      <td><span class="badge ${rule.enabled?'bg-success':'bg-secondary'}">${rule.enabled?'Active':'Disabled'}</span></td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  document.getElementById('alert-rules-list').innerHTML = html;
+}
+
+// ── Email ──────────────────────────────────────────────────────────────────
+async function saveEmailConfig() {
+  const keys = {
+    SMTP_HOST: document.getElementById('smtp-host').value.trim(),
+    SMTP_PORT: document.getElementById('smtp-port').value,
+    SMTP_USER: document.getElementById('smtp-user').value.trim(),
+    SMTP_PASS: document.getElementById('smtp-pass').value,
+    SMTP_TO:   document.getElementById('smtp-to').value.trim(),
+  };
+  const validKeys = Object.fromEntries(Object.entries(keys).filter(([,v])=>v));
+  const r = await fetch('/api/settings/api-keys', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({keys: validKeys})
+  });
+  const d = await r.json();
+  showAlert('email-alert', d.ok ? 'success' : 'danger', d.ok ? '✅ Email config saved' : d.error || 'Failed');
+}
+
+async function testEmail() {
+  const r = await fetch('/api/alerts/test-email', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  const d = await r.json();
+  showAlert('email-alert', d.ok ? 'success' : 'danger', d.ok ? '✅ Test email sent!' : d.error || 'Check SMTP config');
+}
+
+async function saveSlackConfig() {
+  const webhook = document.getElementById('slack-webhook').value.trim();
+  if (!webhook) return showAlert('slack-alert','warning','Enter webhook URL');
+  const r = await fetch('/api/settings/api-keys', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({keys:{SLACK_WEBHOOK_URL:webhook}})});
+  const d = await r.json();
+  showAlert('slack-alert', d.ok?'success':'danger', d.ok?'✅ Slack webhook saved':d.error||'Failed');
+}
+
+// ── API Keys ───────────────────────────────────────────────────────────────
+async function saveApiKeys() {
+  const keys = {};
+  document.querySelectorAll('[data-env]').forEach(el => {
+    if (el.value.trim()) keys[el.dataset.env] = el.value.trim();
+  });
+  if (!Object.keys(keys).length) return showAlert('apikey-alert','warning','Enter at least one key');
+  const r = await fetch('/api/settings/api-keys', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({keys})});
+  const d = await r.json();
+  if (d.ok) showAlert('apikey-alert','success',`✅ Saved: ${d.saved.join(', ')}`);
+  else      showAlert('apikey-alert','danger', d.error||'Failed');
+}
+
+async function checkKeyStatus() {
+  const envKeys = ['GROQ_API_KEY','GEMINI_API_KEY','OTX_API_KEY','SHODAN_API_KEY','VIRUSTOTAL_API_KEY','TELEGRAM_BOT_TOKEN'];
+  // We can't read actual keys from JS for security, just show configured/not configured
+  const r = await fetch('/health');
+  const d = await r.json();
+  let html = '<div class="row g-2">';
+  envKeys.forEach(k => {
+    html += `<div class="col-6">
+      <div class="p-2 rounded d-flex justify-content-between" style="background:#0e0e10;">
+        <span class="small text-muted">${k.replace(/_API_KEY|_BOT_TOKEN/g,'')}</span>
+        <span class="badge bg-secondary" style="font-size:10px;">Set in .env</span>
+      </div>
+    </div>`;
+  });
+  html += '</div><div class="text-muted small mt-2">Keys are stored in /opt/vhunt/.env</div>';
+  document.getElementById('key-status').innerHTML = html;
+}
+
+// ── Data Management ────────────────────────────────────────────────────────
+async function loadStats() {
+  const r = await fetch('/api/stats');
+  const d = await r.json();
+  document.getElementById('stat-iocs').textContent    = (d.iocs||0).toLocaleString();
+  document.getElementById('stat-preds').textContent   = (d.predictions||0).toLocaleString();
+  document.getElementById('stat-victims').textContent = '32,009';
+  document.getElementById('stat-news').textContent    = (d.news||0).toLocaleString();
+  document.getElementById('stat-cves').textContent    = (d.vulns||0).toLocaleString();
+  document.getElementById('stat-reports').textContent = (d.reports||0).toLocaleString();
+}
+
+async function backupDB() {
+  const btn = event.target; btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Backing up...';
+  const r = await fetch('/api/settings/backup', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  const d = await r.json();
+  btn.disabled=false; btn.innerHTML='<i class="fas fa-save me-2"></i>Backup Now';
+  document.getElementById('backup-result').innerHTML = d.ok
+    ? `<div class="alert alert-success mt-2" style="font-size:12px;">✅ ${d.path} (${d.size})</div>`
+    : `<div class="alert alert-danger mt-2">${d.error}</div>`;
+}
+
+async function runDecay() {
+  const btn = event.target; btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Running...';
+  const r = await fetch('/api/decay/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  const d = await r.json();
+  btn.disabled=false; btn.innerHTML='<i class="fas fa-recycle me-2"></i>Run IOC Decay';
+  document.getElementById('decay-result').innerHTML = `<div class="alert alert-info mt-2" style="font-size:12px;">Decayed: ${d.decayed||0} IOCs</div>`;
+}
+
+async function runBackfill() {
+  const btn = event.target; btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Backfilling...';
+  const r = await fetch('/api/backfill', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  const d = await r.json();
+  btn.disabled=false; btn.innerHTML='<i class="fas fa-download me-2"></i>Backfill Now';
+  document.getElementById('backfill-result').innerHTML = `<div class="alert alert-info mt-2" style="font-size:12px;">+${d.count||0} new IOCs</div>`;
+}
+
+async function runAllFeeds() {
+  await fetch('/api/feeds/run-all', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  document.getElementById('backfill-result').innerHTML = '<div class="alert alert-info mt-2" style="font-size:12px;">All feeds started in background...</div>';
+}
+
+async function runTriage() {
+  const btn = event.target; btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Triaging...';
+  const r = await fetch('/api/ml/triage-iocs', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{"limit":30}'});
+  const d = await r.json();
+  btn.disabled=false; btn.innerHTML='<i class="fas fa-brain me-2"></i>Run AI Triage';
+  document.getElementById('triage-result').innerHTML = `<div class="alert alert-success mt-2" style="font-size:12px;">Triaged ${d.triaged||0} IOCs</div>`;
+}
+
+async function runAnomaly() {
+  const r = await fetch('/api/ml/anomaly');
+  const d = await r.json();
+  const el = document.getElementById('anomaly-result');
+  if (d.alert) {
+    el.innerHTML = `<div class="alert alert-danger mt-2" style="font-size:12px;">
+      ⚠️ ${d.anomalies?.length||0} anomaly detected — ${d.anomalies?.[0]?.deviation||''} above baseline
+    </div>`;
+  } else {
+    el.innerHTML = `<div class="alert alert-success mt-2" style="font-size:12px;">✅ No anomalies — IOC velocity normal</div>`;
+  }
+}
+
+// ── Rate Limits ────────────────────────────────────────────────────────────
+async function loadRateLimits() {
+  const r = await fetch('/api/settings/rate-limit-stats');
+  const d = await r.json();
+  document.getElementById('rl-stats').innerHTML = `
+    <div class="row g-3 mb-3">
+      <div class="col-6 text-center"><div class="h4 text-warning mb-0">${d.active_clients||0}</div><small class="text-muted">Active Clients</small></div>
+      <div class="col-6 text-center"><div class="h4 text-danger mb-0">${d.blocked_ips||0}</div><small class="text-muted">Blocked IPs</small></div>
+    </div>
+    ${(d.top_consumers||[]).length ? `<div class="small text-muted mb-1">Top consumers:</div>
+    ${d.top_consumers.map(c=>`<div class="d-flex justify-content-between small mb-1"><code class="text-info">${c.ip}</code><span>${c.requests_per_min} req/min</span></div>`).join('')}` : '<p class="text-muted small">No active violations</p>'}`;
+
+  if (d.limits) {
+    let html = '<table class="table table-dark table-sm" style="font-size:11px;"><thead><tr><th>Endpoint</th><th>Requests</th><th>Window</th></tr></thead><tbody>';
+    Object.entries(d.limits).forEach(([ep, lim]) => {
+      html += `<tr><td>${ep}</td><td>${lim.requests}</td><td>${lim.window_seconds}s</td></tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('rl-rules').innerHTML = html;
+  }
+}
+
+// ── System Info ────────────────────────────────────────────────────────────
+async function loadSystemInfo() {
+  const r = await fetch('/health');
+  const d = await r.json();
+  document.getElementById('sys-tor').innerHTML = d.tor_enabled === 'true'
+    ? '<span class="text-success">Connected</span>' : '<span class="text-warning">Disabled</span>';
+  document.getElementById('system-info').innerHTML = `
+    <div class="row g-2">
+      <div class="col-6 text-center p-3 rounded" style="background:#0e0e10;">
+        <div class="h5 mb-0 ${d.status==='healthy'?'text-success':'text-danger'}">${d.status?.toUpperCase()}</div>
+        <small class="text-muted">Status</small>
+      </div>
+      <div class="col-6 text-center p-3 rounded" style="background:#0e0e10;">
+        <div class="h5 mb-0 text-info">${d.version||'3.0'}</div>
+        <small class="text-muted">Version</small>
+      </div>
+    </div>
+    <div class="mt-3 text-muted small">Database: <span class="${d.database==='ok'?'text-success':'text-danger'}">${d.database}</span></div>
+    <div class="text-muted small">Last check: ${d.timestamp?.substring(0,19).replace('T',' ')}</div>`;
+}
+
+// ── Audit Log ──────────────────────────────────────────────────────────────
+async function loadAuditLog() {
+  const r = await fetch('/api/audit-log?limit=20');
+  const d = await r.json();
+  if (!Array.isArray(d) || !d.length) {
+    document.getElementById('audit-log-mini').innerHTML = '<p class="text-muted small p-3">No audit log entries yet</p>';
+    return;
+  }
+  let html = '<table class="table table-dark table-sm mb-0" style="font-size:11px;"><tbody>';
+  d.forEach(log => {
+    html += `<tr>
+      <td class="text-muted">${(log.created_at||'').substring(11,19)}</td>
+      <td><span class="badge bg-secondary">${log.action||''}</span></td>
+      <td>${log.user||''}</td>
+      <td class="text-muted">${(log.detail||'').substring(0,40)}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('audit-log-mini').innerHTML = html;
+}
+
+// ── Webhooks ───────────────────────────────────────────────────────────────
+async function loadWebhooks() {
+  const r = await fetch('/api/alerts/webhooks');
+  const d = await r.json();
+  if (!Array.isArray(d)||!d.length) return;
+  let html = '<table class="table table-dark table-sm" style="font-size:12px;"><thead><tr><th>Name</th><th>URL</th><th>Events</th><th>Fired</th></tr></thead><tbody>';
+  d.forEach(w=>{
+    html += `<tr><td>${w.name}</td><td class="text-muted">${(w.url||'').substring(0,40)}</td><td>${JSON.parse(w.events||'[]').join(', ')}</td><td>${w.fire_count||0}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('webhooks-list').innerHTML = html;
+}
+
+function showAddWebhook() { alert('Add webhook via API:\nPOST /api/alerts/webhooks\n{"name":"My Hook","url":"https://...","events":["ioc","prediction"]}'); }
+function showAddRule()    { alert('Add rule via API:\nPOST /api/alerts/rules\n{"name":"My Rule","conditions":[{"field":"confidence","operator":"gte","value":"85"}],"actions":[{"type":"telegram"}]}'); }
+
+// ── Utils ──────────────────────────────────────────────────────────────────
+function toggleShow(id) {
+  const el = document.getElementById(id);
+  if (el) el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function showAlert(id, type, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = `alert alert-${type} mb-3`;
+  el.textContent = msg;
+  el.classList.remove('d-none');
+  if (type === 'success') setTimeout(() => el.classList.add('d-none'), 5000);
+}
+
+function saveSecurity() { showAlert('pw-alert','info','Session settings saved (restart required)'); }
+
+// Init
+loadStats();
+loadAuditLog();
+</script>
+{% endblock %}

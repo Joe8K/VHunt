@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}OSINT{% endblock %}
+{% block breadcrumb %}OSINT Module{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.panel-head-title{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.panel-head-title .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.panel-body{padding:20px}
+.panel-body-flush{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-orange{background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.act-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.act-btn-primary{background:#ff4500;color:#fff;font-weight:600}
+.act-btn-primary:hover{background:#ff6b35;color:#fff}
+.act-btn-ghost{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}
+.act-btn-ghost:hover{border-color:#ff4500;color:#e8e8ec}
+.act-btn-success{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);color:#22c55e}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+.left-right{display:grid;grid-template-columns:380px 1fr;gap:20px}
+.left-right-wide{display:grid;grid-template-columns:420px 1fr;gap:20px}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.stat-box{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.stat-box-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.stat-box-label{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.stat-box-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.stat-box-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.empty-state{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mono-val{font-family:'JetBrains Mono',monospace;font-size:12px}
+.fl-lab{display:flex;align-items:center;gap:8px}
+.fl-lab label{font-size:10.5px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;white-space:nowrap}
+.fl-lab select,.fl-lab input{background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none}
+.fl-lab select:focus,.fl-lab input:focus{border-color:#ff4500}
+.result-box{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:18px;font-size:12.5px;color:#8e8e9e;line-height:1.7;white-space:pre-wrap;max-height:500px;overflow-y:auto;font-family:'JetBrains Mono',monospace}
+.form-field{margin-bottom:16px}
+.form-field label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.form-field input,.form-field select,.form-field textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#ff4500}
+.form-field textarea{min-height:90px;resize:vertical;line-height:1.6}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #2a2a30}
+.toggle-row:last-child{border-bottom:none}
+.toggle-label{font-size:13px;color:#8e8e9e}
+.toggle-sublabel{font-size:11.5px;color:#4a4a5a;margin-top:2px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>OSINT Module</h2><p>4-layer open source intelligence — IP · Domain · Entity · Ransomware</p></div>
+</div>
+<div style="display:flex;gap:0;margin-bottom:20px;background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden">
+  {% for tab,label in [('ip','IP Lookup'),('domain','Domain'),('entity','Entity'),('ransomware','Ransomware Feed')] %}
+  <button onclick="switchTab('{{ tab }}')" id="tab-{{ tab }}" style="flex:1;padding:12px 16px;background:{% if loop.first %}#202025{% else %}transparent{% endif %};border:none;color:{% if loop.first %}#e8e8ec{% else %}#4a4a5a{% endif %};font-size:13px;font-weight:{% if loop.first %}600{% else %}400{% endif %};cursor:pointer;font-family:'Inter',sans-serif;transition:all 0.15s;border-right:1px solid #2a2a30">{{ label }}</button>
+  {% endfor %}
+</div>
+<div id="tab-content-ip">
+  <div class="left-right">
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-head"><div class="panel-head-title"><span class="dot" style="background:#ff4500"></span>IP Investigation</div></div>
+      <div class="panel-body">
+        <div class="form-field"><label>IP Address</label><input type="text" id="osintIp" placeholder="e.g. 185.220.101.1"></div>
+        <button onclick="runOsintIp()" class="act-btn act-btn-primary" id="osintIpBtn" style="width:100%">🔍 Investigate IP</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:0"><div class="panel-head"><div class="panel-head-title"><span class="dot" style="background:#ff4500"></span>Results</div></div>
+    <div class="panel-body"><div id="osintIpResult" style="color:#4a4a5a;font-size:13px">Enter an IP and click Investigate</div></div></div>
+  </div>
+</div>
+<div id="tab-content-domain" style="display:none">
+  <div class="left-right">
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-head"><div class="panel-head-title"><span class="dot" style="background:#3b82f6"></span>Domain Investigation</div></div>
+      <div class="panel-body">
+        <div class="form-field"><label>Domain</label><input type="text" id="osintDomain" placeholder="e.g. malicious-site.com"></div>
+        <button onclick="runOsintDomain()" class="act-btn act-btn-primary" id="osintDomainBtn" style="width:100%">🔍 Investigate Domain</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:0"><div class="panel-head"><div class="panel-head-title"><span class="dot" style="background:#3b82f6"></span>Results</div></div>
+    <div class="panel-body"><div id="osintDomainResult" style="color:#4a4a5a;font-size:13px">Enter a domain and click Investigate</div></div></div>
+  </div>
+</div>
+<div id="tab-content-entity" style="display:none">
+  <div class="left-right">
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-head"><div class="panel-head-title"><span class="dot" style="background:#a855f7"></span>Entity Investigation</div></div>
+      <div class="panel-body">
+        <div class="form-field"><label>Entity Name</label><input type="text" id="osintEntity" placeholder="e.g. LockBit, APT28"></div>
+        <div class="form-field"><label>Type</label>
+          <select id="osintEntityType" style="width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 12px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none">
+            <option value="threat_actor">Threat Actor</option>
+            <option value="malware">Malware</option>
+            <option value="campaign">Campaign</option>
+          </select>
+        </div>
+        <button onclick="runOsintEntity()" class="act-btn act-btn-primary" id="osintEntityBtn" style="width:100%">🔍 Investigate Entity</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:0"><div class="panel-head"><div class="panel-head-title"><span class="dot" style="background:#a855f7"></span>Results</div></div>
+    <div class="panel-body"><div id="osintEntityResult" style="color:#4a4a5a;font-size:13px">Enter entity and click Investigate</div></div></div>
+  </div>
+</div>
+<div id="tab-content-ransomware" style="display:none">
+  <div class="panel">
+    <div class="panel-head"><div class="panel-head-title"><span class="dot" style="background:#ff5555"></span>Live Ransomware Feed</div>
+      <button onclick="loadRansomware()" class="act-btn act-btn-ghost" style="font-size:12px;padding:5px 12px">↻ Refresh</button>
+    </div>
+    <div id="ransomwareList" class="panel-body-flush">
+      <div class="empty-state">Loading ransomware feed...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+function switchTab(tab) {
+  ['ip','domain','entity','ransomware'].forEach(t => {
+    document.getElementById('tab-content-' + t).style.display = t === tab ? '' : 'none';
+    const btn = document.getElementById('tab-' + t);
+    btn.style.background = t === tab ? '#202025' : 'transparent';
+    btn.style.color = t === tab ? '#e8e8ec' : '#4a4a5a';
+    btn.style.fontWeight = t === tab ? '600' : '400';
+  });
+  if (tab === 'ransomware') loadRansomware();
+}
+async function runOsint(endpoint, payload, resultId, btnId) {
+  const btn = document.getElementById(btnId);
+  const res = document.getElementById(resultId);
+  btn.textContent = '⏳ Investigating...'; btn.disabled = true;
+  res.innerHTML = '<div class="spinner-border" style="color:#ff4500"></div>';
+  try {
+    const r = await fetch(endpoint, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const d = await r.json();
+    res.innerHTML = '<pre class="result-box">' + JSON.stringify(d, null, 2) + '</pre>';
+  } catch(e) { res.innerHTML = '<div style="color:#ff5555">Investigation failed: ' + e.message + '</div>'; }
+  btn.textContent = '🔍 Investigate'; btn.disabled = false;
+}
+function runOsintIp() { const v = document.getElementById('osintIp').value.trim(); if(v) runOsint('/api/osint/ip', {ip:v}, 'osintIpResult', 'osintIpBtn'); }
+function runOsintDomain() { const v = document.getElementById('osintDomain').value.trim(); if(v) runOsint('/api/osint/domain', {domain:v}, 'osintDomainResult', 'osintDomainBtn'); }
+function runOsintEntity() { const v = document.getElementById('osintEntity').value.trim(); if(v) runOsint('/api/osint/entity', {entity:v, entity_type: document.getElementById('osintEntityType').value}, 'osintEntityResult', 'osintEntityBtn'); }
+async function loadRansomware() {
+  const el = document.getElementById('ransomwareList');
+  el.innerHTML = '<div class="empty-state"><div class="spinner-border" style="color:#ff4500"></div></div>';
+  try {
+    const r = await fetch('/api/osint/ransomware');
+    const d = await r.json();
+    const items = d.groups?.groups || d.victims || d.recent_victims || d.items || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state">No ransomware data</div>'; return; }
+    el.innerHTML = items.slice(0,50).map(item => {
+      const locs = item.locations || [];
+      const activeSites = locs.filter(l => l.available === true).length;
+      const totalSites  = locs.length;
+      const onion = locs.length > 0 ? locs[0].fqdn || '' : '';
+      const desc  = (item.description || item.meta?.description || '').substring(0, 120);
+      const statusColor = activeSites > 0 ? '#22c55e' : '#ff5555';
+      const statusText  = activeSites > 0 ? activeSites + ' site' + (activeSites>1?'s':'') + ' online' : 'offline';
+      return `<div style="padding:14px 20px;border-bottom:1px solid #2a2a30;transition:background 0.1s" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px">
+          <div style="font-size:14px;font-weight:600;color:#e8e8ec">${item.name||'Unknown'}</div>
+          <div style="display:flex;gap:6px;flex-shrink:0;align-items:center">
+            <span style="font-size:11px;color:${statusColor};font-weight:600">${statusText}</span>
+            <span class="bk bk-critical">Ransomware</span>
+            ${totalSites > 0 ? '<span class="bk bk-dim">' + totalSites + ' site' + (totalSites>1?'s':'') + '</span>' : ''}
+          </div>
+        </div>
+        ${desc ? '<div style="font-size:12px;color:#8e8e9e;line-height:1.5;margin-bottom:6px">' + desc + (item.description&&item.description.length>120?'...':'') + '</div>' : ''}
+        ${onion ? '<div style="font-size:11px;color:#4a4a5a;font-family:JetBrains Mono,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + onion + '</div>' : ''}
+      </div>`;
+    }).join('');
+  } catch(e) { el.innerHTML = '<div class="empty-state">Failed to load feed</div>'; }
+}
+// Auto-load ransomware feed on page open
+loadRansomware();
+</script>
+{% endblock %}

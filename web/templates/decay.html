@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}IOC Decay{% endblock %}
+{% block breadcrumb %}IOC Decay Scoring{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.bk-orange{background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ab-s{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);color:#22c55e}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px 16px;font-size:13px;color:#8e8e9e;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.msg-ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.msg-err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.conf-bar{height:5px;background:#0e0e10;border-radius:3px;overflow:hidden;margin-top:6px}
+.conf-fill{height:100%;border-radius:3px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>IOC Decay Scoring</h2><p>Freshness-based IOC lifecycle management · Auto-stale marking</p></div>
+  <div class="ph-right">
+    <button onclick="runDecay()" class="ab ab-p" id="decayBtn">↻ Run Decay Update</button>
+  </div>
+</div>
+<div id="decayMsg" style="margin-bottom:16px"></div>
+
+<!-- Stats from get_decay_stats() -->
+<div class="sr">
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff4500,#ff6b35)"></div>
+    <div class="sb2-lbl">Total IOCs</div><div class="sb2-val">{{ stats.total or 0 }}</div>
+    <div class="sb2-sub">In database</div>
+  </div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#22c55e,#4ade80)"></div>
+    <div class="sb2-lbl">Fresh (>75)</div><div class="sb2-val" style="color:#22c55e">{{ stats.fresh or 0 }}</div>
+    <div class="sb2-sub">High confidence</div>
+  </div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div>
+    <div class="sb2-lbl">Aging (25-75)</div><div class="sb2-val" style="color:#f59e0b">{{ stats.aging or 0 }}</div>
+    <div class="sb2-sub">Declining confidence</div>
+  </div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff5555,#ff8888)"></div>
+    <div class="sb2-lbl">Stale (<25)</div><div class="sb2-val" style="color:#ff5555">{{ stats.stale or 0 }}</div>
+    <div class="sb2-sub">{{ stats.stale_marked or 0 }} marked stale</div>
+  </div>
+</div>
+
+<div class="two">
+  <!-- Decay config info -->
+  <div class="panel" style="margin-bottom:0">
+    <div class="panel-head"><div class="pht"><span class="dot" style="background:#f59e0b"></span>Decay Algorithm</div></div>
+    <div class="pb">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        {% for label, desc, color in [
+          ('Fresh (Score 76-100)', 'IOC seen within 7 days or high confidence source', '#22c55e'),
+          ('Aging (Score 26-75)', 'IOC 7-30 days old, confidence declining', '#f59e0b'),
+          ('Stale (Score 0-25)', 'IOC older than 30 days, auto-marked inactive', '#ff5555')
+        ] %}
+        <div style="display:flex;align-items:flex-start;gap:12px;padding:12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px">
+          <div style="width:12px;height:12px;border-radius:50%;background:{{ color }};flex-shrink:0;margin-top:2px"></div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:{{ color }};margin-bottom:3px">{{ label }}</div>
+            <div style="font-size:12.5px;color:#8e8e9e">{{ desc }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div style="margin-top:16px;padding:12px 16px;background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.15);border-radius:8px;font-size:12.5px;color:#22c55e">
+        💡 Schedule decay: <span class="mv">0 3 * * * vhunt decay --run</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top decayed IOCs -->
+  <div class="panel" style="margin-bottom:0">
+    <div class="panel-head"><div class="pht"><span class="dot" style="background:#ff5555"></span>Most Decayed IOCs</div></div>
+    <div class="pbf" style="overflow-x:auto" id="decayTable">
+      <div class="es"><div class="spinner-border" style="color:#ff4500"></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+async function loadDecayTable() {
+  try {
+    const r = await fetch('/api/decay/run', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({dry_run:true, limit:50})});
+    const d = await r.json();
+    const iocs = d.sample || d.iocs || [];
+    if (!iocs.length) { document.getElementById('decayTable').innerHTML = '<div class="es">No decay data yet — click Run Decay Update</div>'; return; }
+    document.getElementById('decayTable').innerHTML = '<table class="dt"><thead><tr><th>IOC Value</th><th>Type</th><th>Score</th><th>Status</th><th>Source</th><th>Last Seen</th></tr></thead><tbody>' +
+      iocs.map(i => {
+        const s = i.decay_score || 0;
+        const c = s > 75 ? '#22c55e' : s > 25 ? '#f59e0b' : '#ff5555';
+        const st = s > 75 ? 'Fresh' : s > 25 ? 'Aging' : 'Stale';
+        return `<tr>
+          <td class="mv" style="color:#8e8e9e;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i.value||''}</td>
+          <td><span class="bk bk-dim">${i.type||''}</span></td>
+          <td><div style="display:flex;align-items:center;gap:8px">
+            <div style="width:50px;background:#0e0e10;border-radius:3px;height:4px;overflow:hidden">
+              <div style="height:100%;border-radius:3px;width:${s}%;background:${c}"></div>
+            </div>
+            <span class="mv" style="color:${c};font-weight:600">${s.toFixed?s.toFixed(0):s}</span>
+          </div></td>
+          <td><span class="bk" style="color:${c};background:${c}15;border:1px solid ${c}33">${st}</span></td>
+          <td style="font-size:12px;color:#4a4a5a">${i.source||'—'}</td>
+          <td class="mv" style="color:#4a4a5a">${(i.last_seen||i.created_at||'').substring(0,10)}</td>
+        </tr>`;
+      }).join('') + '</tbody></table>';
+  } catch(e) { document.getElementById('decayTable').innerHTML = '<div class="es">Could not load decay data</div>'; }
+}
+async function runDecay() {
+  const btn = document.getElementById('decayBtn');
+  btn.textContent = '⏳ Running...'; btn.disabled = true;
+  try {
+    const r = await fetch('/api/decay/run', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({})});
+    const d = await r.json();
+    document.getElementById('decayMsg').innerHTML = '<div class="msg-ok">✅ Decay updated — ' + (d.updated||d.processed||0) + ' IOCs processed · ' + (d.stale_marked||0) + ' marked stale</div>';
+    loadDecayTable();
+  } catch(e) {}
+  btn.textContent = '↻ Run Decay Update'; btn.disabled = false;
+}
+loadDecayTable();
+</script>
+{% endblock %}

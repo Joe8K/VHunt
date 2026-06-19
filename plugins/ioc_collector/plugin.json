@@ -1,0 +1,9 @@
+{
+  "name": "ioc_collector",
+  "version": "2.0",
+  "description": "Collects IOCs from OTX, ThreatFox, URLhaus, MalwareBazaar",
+  "author": "V Hunt",
+  "type": "collector",
+  "entry_point": "main.py",
+  "config": {}
+}

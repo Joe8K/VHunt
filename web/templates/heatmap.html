@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}Attack Heatmap{% endblock %}
+{% block breadcrumb %}Attack Prediction Heatmap{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px">
+  <div>
+    <h2 style="font-size:20px;font-weight:700;color:#e8e8ec;margin:0">Attack Prediction Heatmap</h2>
+    <p style="font-size:13px;color:#8e8e9e;margin:5px 0 0">Real-time global threat intelligence — AI predictions mapped to countries</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <select id="sector-filter" onchange="filterBySector(this.value)" style="background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;padding:8px 12px;border-radius:7px;font-size:12px">
+      <option value="all">All Sectors</option>
+      <option value="Finance">Finance</option>
+      <option value="Healthcare">Healthcare</option>
+      <option value="Government">Government</option>
+      <option value="Defense">Defense</option>
+      <option value="Technology">Technology</option>
+      <option value="Energy">Energy</option>
+      <option value="Education">Education</option>
+    </select>
+    <button onclick="loadMap()" style="padding:8px 16px;background:#ff4500;border:none;color:#fff;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">↻ Refresh</button>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px">
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-top:2px solid #ff3333;border-radius:10px;padding:16px 20px">
+    <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px">Total Predictions</div>
+    <div id="s-total" style="font-size:26px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace">--</div>
+    <div style="font-size:11px;color:#8e8e9e;margin-top:6px">AI-generated threat forecasts</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-top:2px solid #ff6b35;border-radius:10px;padding:16px 20px">
+    <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px">Critical Countries</div>
+    <div id="s-critical" style="font-size:26px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace">--</div>
+    <div style="font-size:11px;color:#8e8e9e;margin-top:6px">Score &ge; 80</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-top:2px solid #ffc107;border-radius:10px;padding:16px 20px">
+    <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px">Top Sector</div>
+    <div id="s-sector" style="font-size:18px;font-weight:700;color:#e8e8ec;margin-top:4px">--</div>
+    <div style="font-size:11px;color:#8e8e9e;margin-top:6px">Highest threat concentration</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-top:2px solid #28a745;border-radius:10px;padding:16px 20px">
+    <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px">Top Region</div>
+    <div id="s-region" style="font-size:18px;font-weight:700;color:#e8e8ec;margin-top:4px">--</div>
+    <div style="font-size:11px;color:#8e8e9e;margin-top:6px">Most active threat region</div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 280px;gap:16px">
+  <div style="background:#13131a;border:1px solid #2a2a30;border-radius:12px;overflow:hidden">
+    <div style="padding:14px 20px;border-bottom:1px solid #2a2a30;display:flex;align-items:center;justify-content:space-between;background:#1a1a1e">
+      <div style="font-size:11px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px">
+        <span style="width:6px;height:6px;border-radius:50%;background:#ff4500;display:inline-block"></span>
+        GLOBAL THREAT MAP — LIVE
+      </div>
+      <div style="font-size:11px;color:#4a4a5a">Hover country for details · Click to pin</div>
+    </div>
+    <div style="background:#0a0a10;padding:0">
+      <svg id="map-svg" viewBox="0 0 960 500" style="width:100%;height:500px;display:block"></svg>
+    </div>
+    <div style="padding:10px 20px;border-top:1px solid #2a2a30;display:flex;align-items:center;gap:10px">
+      <span style="font-size:11px;color:#8e8e9e">Threat Level:</span>
+      <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;width:180px">
+        <div style="flex:1;background:#1a1a24"></div>
+        <div style="flex:1;background:#2d1b00"></div>
+        <div style="flex:1;background:#7a2800"></div>
+        <div style="flex:1;background:#c43c00"></div>
+        <div style="flex:1;background:#ff4500"></div>
+        <div style="flex:1;background:#ff1111"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;width:180px;font-size:10px;color:#4a4a5a;margin-left:-180px;margin-top:14px;position:relative;top:7px">
+        <span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:12px;overflow:hidden;flex:1">
+      <div style="padding:12px 16px;border-bottom:1px solid #2a2a30;background:#202025;font-size:11px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px">Top Threat Countries</div>
+      <div id="top-countries" style="overflow-y:auto;max-height:240px"></div>
+    </div>
+    <div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:12px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #2a2a30;background:#202025;font-size:11px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px">Selected Country</div>
+      <div id="country-detail" style="padding:14px;font-size:12px;color:#4a4a5a;min-height:160px">Click any country on the map</div>
+    </div>
+  </div>
+</div>
+
+<div id="map-tooltip" style="position:fixed;pointer-events:none;background:#1a1a1e;border:1px solid #2a2a30;border-radius:8px;padding:12px 16px;font-size:12px;color:#e8e8ec;z-index:9999;display:none;max-width:280px;box-shadow:0 8px 32px rgba(0,0,0,0.6)"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+let _mapData = {}, _geoData = null, _currentSector = 'all', _countryScores = {};
+
+const REGION_COUNTRIES = {
+  'North America':  ['USA','CAN','MEX'],
+  'Europe':         ['GBR','DEU','FRA','NLD','UKR','ITA','ESP','POL','SWE','NOR','CHE','BEL','AUT','PRT','CZE','HUN','ROU','DNK','FIN','GRC'],
+  'Asia Pacific':   ['CHN','JPN','KOR','AUS','NZL','IND','IDN','THA','MYS','SGP','VNM','PHL','BGD','PAK','LKA','TWN'],
+  'Middle East':    ['SAU','ARE','ISR','IRN','QAT','KWT','BHR','OMN','JOR','LBN','IRQ'],
+  'Asia':           ['CHN','JPN','KOR','IND','IDN','THA','MYS','SGP','VNM','PHL','BGD','PAK'],
+  'Latin America':  ['BRA','ARG','CHL','COL','PER','VEN','ECU','BOL'],
+  'Africa':         ['ZAF','NGA','KEN','EGY','ETH','GHA','TZA','UGA','DZA','MAR'],
+  'South Asia':     ['IND','PAK','BGD','LKA','NPL'],
+  'Southeast Asia': ['IDN','THA','MYS','SGP','VNM','PHL','MMR','KHM'],
+  'East Asia':      ['CHN','JPN','KOR','TWN','MNG'],
+  'Oceania':        ['AUS','NZL'],
+};
+
+const NAME_TO_ISO = {
+  'United States of America':'USA','United States':'USA',
+  'United Kingdom':'GBR','Germany':'DEU','France':'FRA','Netherlands':'NLD',
+  'Ukraine':'UKR','Italy':'ITA','Spain':'ESP','Poland':'POL','Sweden':'SWE',
+  'Norway':'NOR','Switzerland':'CHE','Belgium':'BEL','Austria':'AUT',
+  'Portugal':'PRT','Czech Republic':'CZE','Czechia':'CZE','Hungary':'HUN',
+  'Romania':'ROU','Denmark':'DNK','Finland':'FIN','Greece':'GRC',
+  'Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG',
+  'Chile':'CHL','Colombia':'COL','Peru':'PER','Venezuela':'VEN',
+  'China':'CHN','Japan':'JPN','South Korea':'KOR','North Korea':'PRK',
+  'Australia':'AUS','New Zealand':'NZL','India':'IND','Indonesia':'IDN',
+  'Thailand':'THA','Malaysia':'MYS','Singapore':'SGP','Vietnam':'VNM',
+  'Philippines':'PHL','Bangladesh':'BGD','Pakistan':'PAK','Sri Lanka':'LKA',
+  'Taiwan':'TWN','Mongolia':'MNG','Myanmar':'MMR','Cambodia':'KHM',
+  'Saudi Arabia':'SAU','United Arab Emirates':'ARE','Israel':'ISR',
+  'Iran':'IRN','Qatar':'QAT','Kuwait':'KWT','Bahrain':'BHR','Oman':'OMN',
+  'Jordan':'JOR','Lebanon':'LBN','Iraq':'IRQ','Syria':'SYR','Yemen':'YEM',
+  'South Africa':'ZAF','Nigeria':'NGA','Kenya':'KEN','Egypt':'EGY',
+  'Ethiopia':'ETH','Ghana':'GHA','Tanzania':'TZA','Algeria':'DZA','Morocco':'MAR',
+  'Russia':'RUS','Turkey':'TUR','Israel':'ISR',
+};
+
+function buildScores(matrix, sector) {
+  const scores = {};
+  for (const [sec, regions] of Object.entries(matrix)) {
+    if (sector !== 'all' && sec !== sector) continue;
+    for (const [region, data] of Object.entries(regions)) {
+      const countries = REGION_COUNTRIES[region] || [];
+      const score = Math.round(data.normalized || data.score || 0);
+      for (const iso of countries) {
+        if (!scores[iso] || scores[iso].score < score) {
+          scores[iso] = {score, count: data.count||0, sector: sec, region, predictions: data.predictions||[]};
+        }
+      }
+    }
+  }
+  return scores;
+}
+
+function scoreColor(s) {
+  if (s <= 0)  return '#12121a';
+  if (s < 20)  return '#1e1208';
+  if (s < 40)  return '#3d2000';
+  if (s < 60)  return '#7a2800';
+  if (s < 80)  return '#c43c00';
+  if (s < 95)  return '#ff4500';
+  return '#ff1111';
+}
+
+function badge(s) {
+  if (s >= 80) return ['CRITICAL','#ff3333','rgba(255,51,51,0.15)'];
+  if (s >= 60) return ['HIGH','#ff6b35','rgba(255,107,53,0.15)'];
+  if (s >= 40) return ['MEDIUM','#ffc107','rgba(255,193,7,0.15)'];
+  if (s >  0)  return ['LOW','#28a745','rgba(40,167,69,0.15)'];
+  return ['NONE','#4a4a5a','#1a1a1e'];
+}
+
+function drawMap(scores) {
+  _countryScores = scores;
+  const svg = d3.select('#map-svg');
+  svg.selectAll('*').remove();
+  if (!_geoData) return;
+
+  const proj = d3.geoNaturalEarth1().scale(153).translate([480,250]);
+  const path = d3.geoPath().projection(proj);
+
+  svg.append('rect').attr('width',960).attr('height',500).attr('fill','#0a0a10');
+  svg.append('path').datum(d3.geoGraticule()())
+    .attr('d',path).attr('fill','none').attr('stroke','#1a1a22').attr('stroke-width',0.3);
+
+  const countries = topojson.feature(_geoData, _geoData.objects.countries);
+  svg.selectAll('path.c')
+    .data(countries.features).enter()
+    .append('path').attr('class','c')
+    .attr('d',path)
+    .attr('fill', d => {
+      const iso = NAME_TO_ISO[d.properties.name] || '';
+      return scoreColor(scores[iso]?.score || 0);
+    })
+    .attr('stroke','#2a2a30').attr('stroke-width',0.4)
+    .style('cursor','pointer')
+    .on('mousemove', function(event, d) {
+      const name = d.properties.name || '';
+      const iso = NAME_TO_ISO[name] || '';
+      const data = scores[iso];
+      const tt = document.getElementById('map-tooltip');
+      const [lbl,col] = badge(data?.score||0);
+      tt.style.display = 'block';
+      tt.style.left = (event.clientX+14)+'px';
+      tt.style.top  = (event.clientY-10)+'px';
+      tt.innerHTML = `
+        <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:#e8e8ec">${name}</div>
+        ${data ? `
+          <div style="font-size:24px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${col};margin-bottom:4px">${data.score}</div>
+          <div style="font-size:11px;color:#8e8e9e;margin-bottom:6px">${data.sector} · ${data.region}</div>
+          <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px">Active Predictions</div>
+          ${(data.predictions||[]).slice(0,3).map(p=>`<div style="font-size:11px;color:#c8c8d2;padding:2px 0">• ${p}</div>`).join('')}
+        ` : `<div style="color:#4a4a5a;font-size:12px">No active predictions</div>`}
+      `;
+    })
+    .on('mouseleave', () => { document.getElementById('map-tooltip').style.display='none'; })
+    .on('click', function(event, d) {
+      const name = d.properties.name || '';
+      const iso = NAME_TO_ISO[name] || '';
+      showDetail(name, scores[iso]);
+      svg.selectAll('path.c').attr('stroke','#2a2a30').attr('stroke-width',0.4);
+      d3.select(this).attr('stroke','#ff6b35').attr('stroke-width',2).raise();
+    });
+
+  svg.append('path')
+    .datum(topojson.mesh(_geoData, _geoData.objects.countries, (a,b)=>a!==b))
+    .attr('d',path).attr('fill','none').attr('stroke','#2a2a30').attr('stroke-width',0.4);
+}
+
+function showDetail(name, data) {
+  const el = document.getElementById('country-detail');
+  if (!data) {
+    el.innerHTML = `<div style="color:#e8e8ec;font-weight:600;margin-bottom:8px">${name}</div><div style="color:#4a4a5a">No active threat predictions.</div>`;
+    return;
+  }
+  const [lbl,col,bg] = badge(data.score);
+  el.innerHTML = `
+    <div style="font-weight:700;font-size:14px;color:#e8e8ec;margin-bottom:10px">${name}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+      <span style="font-size:30px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${col}">${data.score}</span>
+      <span style="padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;background:${bg};color:${col}">${lbl}</span>
+    </div>
+    <div style="font-size:11px;color:#8e8e9e;margin-bottom:3px">Sector: <span style="color:#e8e8ec">${data.sector}</span></div>
+    <div style="font-size:11px;color:#8e8e9e;margin-bottom:10px">Region: <span style="color:#e8e8ec">${data.region}</span></div>
+    <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Predictions</div>
+    ${(data.predictions||[]).slice(0,4).map(p=>`<div style="font-size:11px;color:#c8c8d2;padding:4px 0;border-bottom:1px solid #1a1a1e">• ${p}</div>`).join('')}
+  `;
+}
+
+function updateTopCountries(scores) {
+  const ISO_NAME = {'USA':'United States','GBR':'United Kingdom','DEU':'Germany','FRA':'France','CHN':'China','IND':'India','BRA':'Brazil','CAN':'Canada','AUS':'Australia','JPN':'Japan','KOR':'South Korea','ISR':'Israel','IRN':'Iran','SAU':'Saudi Arabia','ARE':'UAE','NLD':'Netherlands','UKR':'Ukraine','SGP':'Singapore','RUS':'Russia','TUR':'Turkey'};
+  const sorted = Object.entries(scores).sort((a,b)=>b[1].score-a[1].score).slice(0,10);
+  document.getElementById('top-countries').innerHTML = sorted.map(([iso,d]) => {
+    const [lbl,col,bg] = badge(d.score);
+    return `<div onclick="showDetail('${ISO_NAME[iso]||iso}',${JSON.stringify(d).replace(/"/g,'&quot;')})" style="padding:10px 14px;border-bottom:1px solid #1a1a1e;display:flex;align-items:center;gap:10px;cursor:pointer;transition:background 0.15s" onmouseover="this.style.background='#202025'" onmouseout="this.style.background=''">
+      <div style="width:36px;height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;background:${bg};color:${col};flex-shrink:0">${d.score}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:600;color:#e8e8ec">${ISO_NAME[iso]||iso}</div>
+        <div style="font-size:10px;color:#8e8e9e;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.sector}</div>
+      </div>
+      <span style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:3px;background:${bg};color:${col}">${lbl}</span>
+    </div>`;
+  }).join('');
+}
+
+function updateStats(matrix) {
+  let total=0, crit=0;
+  const ss={}, rs={};
+  for (const [sec,regions] of Object.entries(matrix)) {
+    for (const [reg,d] of Object.entries(regions)) {
+      total += d.count||0;
+      if ((d.normalized||0)>=80) crit++;
+      ss[sec]=(ss[sec]||0)+(d.count||0);
+      rs[reg]=(rs[reg]||0)+(d.count||0);
+    }
+  }
+  document.getElementById('s-total').textContent=total;
+  document.getElementById('s-critical').textContent=crit;
+  document.getElementById('s-sector').textContent=Object.entries(ss).sort((a,b)=>b[1]-a[1])[0]?.[0]||'--';
+  document.getElementById('s-region').textContent=Object.entries(rs).sort((a,b)=>b[1]-a[1])[0]?.[0]||'--';
+}
+
+function filterBySector(s) {
+  _currentSector=s;
+  if (_mapData.matrix) {
+    const scores=buildScores(_mapData.matrix,s);
+    drawMap(scores);
+    updateTopCountries(scores);
+  }
+}
+
+function loadMap() {
+  fetch('/api/heatmap/data',{credentials:'include'})
+    .then(r=>r.json()).then(d=>{
+      _mapData=d;
+      updateStats(d.matrix||{});
+      const scores=buildScores(d.matrix||{},_currentSector);
+      drawMap(scores);
+      updateTopCountries(scores);
+    }).catch(e=>console.error(e));
+}
+
+// Load world TopoJSON
+fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
+  .then(r=>r.json()).then(geo=>{ _geoData=geo; loadMap(); })
+  .catch(()=>{
+    fetch('https://unpkg.com/world-atlas@2.0.2/countries-110m.json')
+      .then(r=>r.json()).then(geo=>{ _geoData=geo; loadMap(); });
+  });
+
+setInterval(loadMap, 60000);
+</script>
+{% endblock %}

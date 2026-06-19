@@ -1,0 +1,2133 @@
+{% extends "base.html" %}
+{% block title %}Dark Web Monitor v2 — V Hunt{% endblock %}
+
+{% block content %}
+<!-- TOR DARK WEB INTELLIGENCE PANEL -->
+<style>
+.dw-tab{padding:7px 16px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;color:#4a4a5a;border:none;background:none;transition:all 0.2s}
+.dw-tab.active{background:#1a1a1e;color:#e8e8ec}
+.dw-tab-panel{display:none}
+.dw-tab-panel.active{display:block}
+</style>
+<div style="background:#13131a;border:1px solid #2a2a30;border-radius:12px;overflow:hidden;margin-bottom:20px">
+  <div style="padding:14px 20px;border-bottom:1px solid #2a2a30;background:#1a1a1e;display:flex;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:11px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px">LIVE TOR DARK WEB INTELLIGENCE</span>
+      <span id="tor-status-chip" style="padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;background:rgba(74,74,90,0.2);color:#8e8e9e;border:1px solid #2a2a30">CONNECTING...</span>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <span id="tor-ip-display" style="font-size:11px;color:#4a4a5a;font-family:monospace"></span>
+      <span id="tor-last-scan" style="font-size:11px;color:#4a4a5a"></span>
+      <button onclick="runTorScan()" id="tor-scan-btn" style="padding:5px 12px;background:#ff4500;border:none;color:#fff;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">Scan Now</button>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:#2a2a30;border-bottom:1px solid #2a2a30">
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-victims" style="font-size:20px;font-weight:700;color:#ef4444;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Total Victims</div></div>
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-groups" style="font-size:20px;font-weight:700;color:#ff6b35;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Active Groups</div></div>
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-online" style="font-size:20px;font-weight:700;color:#22c55e;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Sites Online</div></div>
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-crit" style="font-size:20px;font-weight:700;color:#ffc107;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Critical Sectors</div></div>
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-feed" style="font-size:20px;font-weight:700;color:#3b82f6;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Live Feed</div></div>
+  </div>
+  <div style="padding:12px 16px 0">
+    <div style="display:flex;gap:2px;background:#0e0e14;padding:4px;border-radius:8px;border:1px solid #2a2a30;margin-bottom:14px">
+      <button class="dw-tab active" onclick="showDWTab('victims')">Ransomware Victims</button>
+      <button class="dw-tab" onclick="showDWTab('feed')">Live Feed</button>
+      <button class="dw-tab" onclick="showDWTab('search')">Live Search</button>
+      <button class="dw-tab" onclick="showDWTab('groups')">Threat Groups</button>
+      <button class="dw-tab" onclick="showDWTab('predictions')">AI Signals</button>
+    </div>
+  </div>
+  <div style="padding:0 16px 16px">
+    <div id="dwtab-victims" class="dw-tab-panel active">
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
+        <input id="victim-search" type="text" placeholder="Search victims, groups, sectors..." oninput="filterVictims(this.value)" style="flex:1;min-width:180px;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12px;outline:none">
+        <select id="victim-group-filter" onchange="filterVictims(document.getElementById('victim-search').value)" style="background:#0e0e14;border:1px solid #2a2a30;color:#c8c8d2;padding:7px 10px;border-radius:6px;font-size:12px"><option value="">All Groups</option></select>
+        <select id="victim-sector-filter" onchange="filterVictims(document.getElementById('victim-search').value)" style="background:#0e0e14;border:1px solid #2a2a30;color:#c8c8d2;padding:7px 10px;border-radius:6px;font-size:12px"><option value="">All Sectors</option><option>Healthcare</option><option>Finance & Banking</option><option>Government</option><option>Education</option><option>Manufacturing</option><option>Energy & Utilities</option></select>
+        <span id="victim-count" style="font-size:12px;color:#4a4a5a"></span>
+      </div>
+      <div id="victims-list" style="max-height:380px;overflow-y:auto"></div>
+      <div id="victims-load-more" style="text-align:center;padding:8px;display:none"><button onclick="loadMoreVictims()" style="padding:5px 18px;background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:12px;cursor:pointer">Load More</button></div>
+    </div>
+    <div id="dwtab-feed" class="dw-tab-panel">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <span style="font-size:11px;color:#4a4a5a">Auto-refreshes every 30s</span>
+        <select id="feed-filter" onchange="loadFeed()" style="background:#0e0e14;border:1px solid #2a2a30;color:#c8c8d2;padding:5px 10px;border-radius:6px;font-size:11px"><option value="">All Types</option><option value="ransomware_victim">Ransomware Victims</option><option value="cisa_kev">CISA KEV</option><option value="tor_search">Tor Search</option></select>
+      </div>
+      <div id="feed-list" style="max-height:380px;overflow-y:auto;background:#0e0e14;border:1px solid #2a2a30;border-radius:8px"><div style="padding:30px;text-align:center;color:#4a4a5a">Click Live Feed tab to load</div></div>
+    </div>
+    <div id="dwtab-search" class="dw-tab-panel">
+      <div style="font-size:11px;color:#4a4a5a;margin-bottom:10px">Search dark web via Tor in real-time</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="tor-search-input" type="text" placeholder="ransomware victims, exploit sale, credentials..." onkeydown="if(event.key==='Enter')runLiveSearch()" style="flex:1;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:8px 14px;border-radius:7px;font-size:13px;outline:none">
+        <button onclick="runLiveSearch()" style="padding:8px 18px;background:#ff4500;border:none;color:#fff;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">Search Tor</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        <button onclick="quickSearch('ransomware victims 2026')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">ransomware victims</button>
+        <button onclick="quickSearch('data breach sale')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">data breach</button>
+        <button onclick="quickSearch('zero day exploit')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">zero-day</button>
+        <button onclick="quickSearch('corporate network access')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">network access</button>
+        <button onclick="quickSearch('credentials dump')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">credentials</button>
+      </div>
+      <div id="search-status" style="font-size:12px;color:#4a4a5a;margin-bottom:8px;display:none"></div>
+      <div id="search-results" style="max-height:340px;overflow-y:auto;background:#0e0e14;border:1px solid #2a2a30;border-radius:8px"><div style="padding:30px;text-align:center;color:#4a4a5a">Enter query to search dark web via Tor</div></div>
+    </div>
+    <div id="dwtab-groups" class="dw-tab-panel">
+      <div id="groups-list" style="max-height:380px;overflow-y:auto;background:#0e0e14;border:1px solid #2a2a30;border-radius:8px"><div style="padding:30px;text-align:center;color:#4a4a5a">Click Groups tab to load</div></div>
+    </div>
+    <div id="dwtab-predictions" class="dw-tab-panel">
+      <div id="dw-predictions-list" style="max-height:380px;overflow-y:auto"></div>
+    </div>
+  </div>
+</div>
+<!-- END TOR PANEL -->
+<!-- TOR DARK WEB INTELLIGENCE PANEL -->
+<style>
+.dw-tab{padding:7px 16px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;color:#4a4a5a;border:none;background:none;transition:all 0.2s}
+.dw-tab.active{background:#1a1a1e;color:#e8e8ec}
+.dw-tab-panel{display:none}
+.dw-tab-panel.active{display:block}
+</style>
+<div style="background:#13131a;border:1px solid #2a2a30;border-radius:12px;overflow:hidden;margin-bottom:20px">
+  <div style="padding:14px 20px;border-bottom:1px solid #2a2a30;background:#1a1a1e;display:flex;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:11px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px">LIVE TOR DARK WEB INTELLIGENCE</span>
+      <span id="tor-status-chip" style="padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;background:rgba(74,74,90,0.2);color:#8e8e9e;border:1px solid #2a2a30">CONNECTING...</span>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <span id="tor-ip-display" style="font-size:11px;color:#4a4a5a;font-family:monospace"></span>
+      <span id="tor-last-scan" style="font-size:11px;color:#4a4a5a"></span>
+      <button onclick="runTorScan()" id="tor-scan-btn" style="padding:5px 12px;background:#ff4500;border:none;color:#fff;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">Scan Now</button>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:#2a2a30;border-bottom:1px solid #2a2a30">
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-victims" style="font-size:20px;font-weight:700;color:#ef4444;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Total Victims</div></div>
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-groups" style="font-size:20px;font-weight:700;color:#ff6b35;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Active Groups</div></div>
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-online" style="font-size:20px;font-weight:700;color:#22c55e;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Sites Online</div></div>
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-crit" style="font-size:20px;font-weight:700;color:#ffc107;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Critical Sectors</div></div>
+    <div style="background:#13131a;padding:12px;text-align:center"><div id="tor-stat-feed" style="font-size:20px;font-weight:700;color:#3b82f6;font-family:monospace">--</div><div style="font-size:10px;color:#4a4a5a;text-transform:uppercase">Live Feed</div></div>
+  </div>
+  <div style="padding:12px 16px 0">
+    <div style="display:flex;gap:2px;background:#0e0e14;padding:4px;border-radius:8px;border:1px solid #2a2a30;margin-bottom:14px">
+      <button class="dw-tab active" onclick="showDWTab('victims')">Ransomware Victims</button>
+      <button class="dw-tab" onclick="showDWTab('feed')">Live Feed</button>
+      <button class="dw-tab" onclick="showDWTab('search')">Live Search</button>
+      <button class="dw-tab" onclick="showDWTab('groups')">Threat Groups</button>
+      <button class="dw-tab" onclick="showDWTab('predictions')">AI Signals</button>
+    </div>
+  </div>
+  <div style="padding:0 16px 16px">
+    <div id="dwtab-victims" class="dw-tab-panel active">
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
+        <input id="victim-search" type="text" placeholder="Search victims, groups, sectors..." oninput="filterVictims(this.value)" style="flex:1;min-width:180px;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12px;outline:none">
+        <select id="victim-group-filter" onchange="filterVictims(document.getElementById('victim-search').value)" style="background:#0e0e14;border:1px solid #2a2a30;color:#c8c8d2;padding:7px 10px;border-radius:6px;font-size:12px"><option value="">All Groups</option></select>
+        <select id="victim-sector-filter" onchange="filterVictims(document.getElementById('victim-search').value)" style="background:#0e0e14;border:1px solid #2a2a30;color:#c8c8d2;padding:7px 10px;border-radius:6px;font-size:12px"><option value="">All Sectors</option><option>Healthcare</option><option>Finance & Banking</option><option>Government</option><option>Education</option><option>Manufacturing</option><option>Energy & Utilities</option></select>
+        <span id="victim-count" style="font-size:12px;color:#4a4a5a"></span>
+      </div>
+      <div id="victims-list" style="max-height:380px;overflow-y:auto"></div>
+      <div id="victims-load-more" style="text-align:center;padding:8px;display:none"><button onclick="loadMoreVictims()" style="padding:5px 18px;background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:12px;cursor:pointer">Load More</button></div>
+    </div>
+    <div id="dwtab-feed" class="dw-tab-panel">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <span style="font-size:11px;color:#4a4a5a">Auto-refreshes every 30s</span>
+        <select id="feed-filter" onchange="loadFeed()" style="background:#0e0e14;border:1px solid #2a2a30;color:#c8c8d2;padding:5px 10px;border-radius:6px;font-size:11px"><option value="">All Types</option><option value="ransomware_victim">Ransomware Victims</option><option value="cisa_kev">CISA KEV</option><option value="tor_search">Tor Search</option></select>
+      </div>
+      <div id="feed-list" style="max-height:380px;overflow-y:auto;background:#0e0e14;border:1px solid #2a2a30;border-radius:8px"><div style="padding:30px;text-align:center;color:#4a4a5a">Click Live Feed tab to load</div></div>
+    </div>
+    <div id="dwtab-search" class="dw-tab-panel">
+      <div style="font-size:11px;color:#4a4a5a;margin-bottom:10px">Search dark web via Tor in real-time</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="tor-search-input" type="text" placeholder="ransomware victims, exploit sale, credentials..." onkeydown="if(event.key==='Enter')runLiveSearch()" style="flex:1;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:8px 14px;border-radius:7px;font-size:13px;outline:none">
+        <button onclick="runLiveSearch()" style="padding:8px 18px;background:#ff4500;border:none;color:#fff;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">Search Tor</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        <button onclick="quickSearch('ransomware victims 2026')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">ransomware victims</button>
+        <button onclick="quickSearch('data breach sale')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">data breach</button>
+        <button onclick="quickSearch('zero day exploit')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">zero-day</button>
+        <button onclick="quickSearch('corporate network access')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">network access</button>
+        <button onclick="quickSearch('credentials dump')" style="padding:3px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">credentials</button>
+      </div>
+      <div id="search-status" style="font-size:12px;color:#4a4a5a;margin-bottom:8px;display:none"></div>
+      <div id="search-results" style="max-height:340px;overflow-y:auto;background:#0e0e14;border:1px solid #2a2a30;border-radius:8px"><div style="padding:30px;text-align:center;color:#4a4a5a">Enter query to search dark web via Tor</div></div>
+    </div>
+    <div id="dwtab-groups" class="dw-tab-panel">
+      <div id="groups-list" style="max-height:380px;overflow-y:auto;background:#0e0e14;border:1px solid #2a2a30;border-radius:8px"><div style="padding:30px;text-align:center;color:#4a4a5a">Click Groups tab to load</div></div>
+    </div>
+    <div id="dwtab-predictions" class="dw-tab-panel">
+      <div id="dw-predictions-list" style="max-height:380px;overflow-y:auto"></div>
+    </div>
+  </div>
+</div>
+<!-- END TOR PANEL -->
+
+<div class="dwv2-header">
+  <div>
+    <div class="dwv2-eyebrow">
+      <span class="live-pip"></span> LIVE MONITORING
+      <span class="tier-chips">
+        <span class="tier-chip">T1 Breach</span>
+        <span class="tier-chip">T2 Identity</span>
+        <span class="tier-chip">T3 Supply Chain</span>
+      </span>
+    </div>
+    <h1 class="dwv2-title">Dark Web Monitor <sup class="v2sup">v2</sup></h1>
+    <p class="dwv2-sub">Mempool Watcher &middot; Pre-Code Predictor &middot; Stealer Log Feed &middot; Kill Chain Pipeline</p>
+  </div>
+  <div>
+    <button class="btn-primary-action" onclick="document.getElementById('scan-modal').style.display='flex'">
+      <i class="fas fa-spider"></i> Run Scan
+    </button>
+  </div>
+</div>
+
+<!-- STAT GRID: 4x2 -->
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="sc-icon"><i class="fas fa-list-check"></i></div>
+    <div class="sc-body"><div class="sc-val" id="stat-watchlist">—</div><div class="sc-label">Watchlist Items</div></div>
+  </div>
+  <div class="stat-card accent-orange">
+    <div class="sc-icon"><i class="fas fa-crosshairs"></i></div>
+    <div class="sc-body"><div class="sc-val" id="stat-hits">—</div><div class="sc-label">Fresh Hits</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="sc-icon"><i class="fas fa-globe"></i></div>
+    <div class="sc-body"><div class="sc-val" id="stat-typo">—</div><div class="sc-label">Typosquats</div></div>
+  </div>
+  <div class="stat-card accent-red">
+    <div class="sc-icon"><i class="fas fa-bitcoin-sign"></i></div>
+    <div class="sc-body"><div class="sc-val" id="stat-mempool">—</div><div class="sc-label">Mempool Alerts</div></div>
+  </div>
+  <div class="stat-card accent-amber">
+    <div class="sc-icon"><i class="fas fa-code-branch"></i></div>
+    <div class="sc-body"><div class="sc-val" id="stat-precode">—</div><div class="sc-label">Pre-Code Alerts</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="sc-icon"><i class="fas fa-database"></i></div>
+    <div class="sc-body"><div class="sc-val" id="stat-stealer">—</div><div class="sc-label">Stealer Indicators</div></div>
+  </div>
+  <div class="stat-card accent-red" id="sc-killchain">
+    <div class="sc-icon"><i class="fas fa-skull-crossbones"></i></div>
+    <div class="sc-body"><div class="sc-val" id="stat-killchain">—</div><div class="sc-label">Pending Kill Chain</div></div>
+    <div class="sc-badge-urgent" id="kc-urgent" style="display:none">ACTION</div>
+  </div>
+  <div class="stat-card">
+    <div class="sc-icon"><i class="fas fa-link"></i></div>
+    <div class="sc-body"><div class="sc-val" id="stat-supply">—</div><div class="sc-label">Supply Chain Risks</div></div>
+  </div>
+</div>
+
+<!-- Kill Chain Banner -->
+<div id="kc-banner" class="kc-banner" style="display:none">
+  <div class="kc-banner-left">
+    <i class="fas fa-triangle-exclamation"></i>
+    <div>
+      <strong id="kc-banner-count">0 events</strong> pending human confirmation
+      <div class="kc-banner-sub">Kill chain events require your approval before any action is taken</div>
+    </div>
+  </div>
+  <button class="kc-review-btn" onclick="activateTab('killchain')">Review &amp; Confirm <i class="fas fa-arrow-right"></i></button>
+</div>
+
+<!-- LIVE ENGINES -->
+<div class="engines-row">
+  <div class="engine-card">
+    <div class="engine-header">
+      <div class="engine-icon btc"><i class="fas fa-bitcoin-sign"></i></div>
+      <div class="engine-info">
+        <div class="engine-name">Mempool Watcher</div>
+        <div class="engine-desc">Ransomware wallets &middot; BTC mempool &middot; Pre-confirmation alerts</div>
+      </div>
+      <div class="engine-live-dot"></div>
+    </div>
+    <div class="engine-input-row">
+      <input type="text" id="mp-wallet" class="engine-input" placeholder="Wallet address (optional)" />
+      <button class="engine-scan-btn" onclick="runMempool()"><i class="fas fa-play"></i> Scan</button>
+    </div>
+    <div id="mp-result" class="engine-result"><span class="text-muted">Ready</span></div>
+  </div>
+
+  <div class="engine-card">
+    <div class="engine-header">
+      <div class="engine-icon code"><i class="fas fa-code-branch"></i></div>
+      <div class="engine-info">
+        <div class="engine-name">Pre-Code Predictor</div>
+        <div class="engine-desc">GitHub security commits &middot; 13 patterns &middot; CVE before NVD</div>
+      </div>
+      <div class="engine-live-dot"></div>
+    </div>
+    <div class="engine-input-row">
+      <input type="text" id="pc-repo" class="engine-input" placeholder="owner/repo (e.g. curl/curl)" />
+      <button class="engine-scan-btn" onclick="runPrecode()"><i class="fas fa-play"></i> Scan</button>
+    </div>
+    <div id="pc-result" class="engine-result"><span class="text-muted">Ready</span></div>
+  </div>
+
+  <div class="engine-card">
+    <div class="engine-header">
+      <div class="engine-icon kc"><i class="fas fa-skull-crossbones"></i></div>
+      <div class="engine-info">
+        <div class="engine-name">Kill Chain Events</div>
+        <div class="engine-desc">Human-confirmed &middot; T+0 Ingest &rarr; T+200 Human &rarr; T+400 Notify</div>
+      </div>
+    </div>
+    <div class="kc-pipeline">
+      <div class="kc-step done"><span class="kc-t">T+0</span><span class="kc-l">Ingest</span></div>
+      <div class="kc-arrow">&rarr;</div>
+      <div class="kc-step done"><span class="kc-t">T+50ms</span><span class="kc-l">Validate</span></div>
+      <div class="kc-arrow">&rarr;</div>
+      <div class="kc-step human"><span class="kc-t">T+200ms</span><span class="kc-l">HUMAN</span></div>
+      <div class="kc-arrow">&rarr;</div>
+      <div class="kc-step"><span class="kc-t">T+400ms</span><span class="kc-l">Notify</span></div>
+    </div>
+    <div id="kc-engine-status" class="engine-result"><span class="text-muted">No pending events</span></div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="dwv2-tabs-wrap">
+  <div class="dwv2-tabs">
+    <button class="dwv2-tab active" data-tab="hits"><i class="fas fa-crosshairs"></i> Paste Hits</button>
+    <button class="dwv2-tab" data-tab="typosquat"><i class="fas fa-globe"></i> Typosquatting</button>
+    <button class="dwv2-tab" data-tab="supply"><i class="fas fa-link"></i> Supply Chain</button>
+    <button class="dwv2-tab" data-tab="memlog"><i class="fas fa-bitcoin-sign"></i> Mempool Log</button>
+    <button class="dwv2-tab" data-tab="prelog"><i class="fas fa-code-branch"></i> Pre-Code Log</button>
+    <button class="dwv2-tab" data-tab="watchlist"><i class="fas fa-list-check"></i> Watchlist</button>
+    <button class="dwv2-tab" data-tab="killchain"><i class="fas fa-skull-crossbones"></i> Kill Chain <span class="tab-badge" id="kc-tab-badge" style="display:none">!</span></button>
+    <button class="dwv2-tab" data-tab="telegram"><i class="fab fa-telegram"></i> Telegram Intel</button>
+    <button class="dwv2-tab" data-tab="quickintel"><i class="fas fa-bolt"></i> Quick Intel</button>
+  </div>
+
+  <div class="dwv2-tab-content active" id="tab-hits">
+    <div class="tab-toolbar">
+      <label class="mini-toggle">
+        <input type="checkbox" id="fresh-only" onchange="loadHits()">
+        <span class="mt-track"><span class="mt-thumb"></span></span>
+        Fresh only
+      </label>
+      <button class="btn-refresh" onclick="loadHits()"><i class="fas fa-sync"></i></button>
+      <span class="tab-count" id="hits-count"></span>
+    </div>
+    <div id="hits-list" class="results-list"><div class="empty-state"><i class="fas fa-spider"></i><p>No paste hits — run a scan first</p></div></div>
+  </div>
+
+  <div class="dwv2-tab-content" id="tab-typosquat" style="display:none">
+    <div class="tab-toolbar">
+      <input type="text" id="typo-domain" class="toolbar-input" placeholder="example.com" />
+      <button class="btn-refresh" onclick="runTyposquat()"><i class="fas fa-search"></i> Check</button>
+      <span class="tab-count" id="typo-count"></span>
+    </div>
+    <div id="typosquat-list" class="results-list"><div class="empty-state"><i class="fas fa-globe"></i><p>Enter a domain to detect typosquats</p></div></div>
+  </div>
+
+  <div class="dwv2-tab-content" id="tab-supply" style="display:none">
+    <div class="tab-toolbar">
+      <input type="text" id="sc-vendor-name" class="toolbar-input" placeholder="Vendor name" />
+      <input type="text" id="sc-vendor-domain" class="toolbar-input" placeholder="vendor.com" />
+      <button class="btn-refresh" onclick="runSupplyChain()"><i class="fas fa-search"></i> Check</button>
+    </div>
+    <div id="supply-list" class="results-list"><div class="empty-state"><i class="fas fa-link"></i><p>Check a vendor for supply chain exposure</p></div></div>
+  </div>
+
+  <div class="dwv2-tab-content" id="tab-memlog" style="display:none">
+    <div class="tab-toolbar">
+      <button class="btn-refresh" onclick="loadMempoolLog()"><i class="fas fa-sync"></i> Refresh</button>
+      <span class="tab-count" id="memlog-count"></span>
+    </div>
+    <div id="memlog-list" class="results-list"><div class="empty-state"><i class="fas fa-bitcoin-sign"></i><p>No mempool alerts logged</p></div></div>
+  </div>
+
+  <div class="dwv2-tab-content" id="tab-prelog" style="display:none">
+    <div class="tab-toolbar">
+      <button class="btn-refresh" onclick="loadPrecodeLog()"><i class="fas fa-sync"></i> Refresh</button>
+      <span class="tab-count" id="prelog-count"></span>
+    </div>
+    <div id="prelog-list" class="results-list"><div class="empty-state"><i class="fas fa-code-branch"></i><p>No pre-code alerts logged</p></div></div>
+  </div>
+
+  <div class="dwv2-tab-content" id="tab-watchlist" style="display:none">
+    <div class="tab-toolbar watchlist-add">
+      <input type="text" id="wl-value" class="toolbar-input" placeholder="email, domain, IP, keyword, wallet..." style="flex:2" />
+      <select id="wl-type" class="toolbar-select">
+        <option value="email">Email</option>
+        <option value="domain">Domain</option>
+        <option value="keyword">Keyword</option>
+        <option value="ip">IP</option>
+        <option value="wallet">Wallet</option>
+        <option value="executive">Executive</option>
+      </select>
+      <select id="wl-tier" class="toolbar-select">
+        <option value="1">Tier 1</option>
+        <option value="2">Tier 2</option>
+        <option value="3">Tier 3</option>
+      </select>
+      <input type="text" id="wl-org" class="toolbar-input" placeholder="Org" style="flex:0.8" />
+      <button class="btn-add" onclick="addToWatchlist()"><i class="fas fa-plus"></i> Add</button>
+    </div>
+    <div id="watchlist-list" class="results-list"><div class="empty-state"><i class="fas fa-list-check"></i><p>Watchlist is empty</p></div></div>
+  </div>
+
+  <div class="dwv2-tab-content" id="tab-killchain" style="display:none">
+    <div class="kc-detail-pipeline">
+      <div class="kcdp-step done">
+        <div class="kcdp-dot"></div>
+        <div class="kcdp-time">T+0ms</div>
+        <div class="kcdp-label">Event Ingested</div>
+        <div class="kcdp-desc">Source hit detected and logged</div>
+      </div>
+      <div class="kcdp-line done"></div>
+      <div class="kcdp-step done">
+        <div class="kcdp-dot"></div>
+        <div class="kcdp-time">T+50ms</div>
+        <div class="kcdp-label">Session Validated</div>
+        <div class="kcdp-desc">Token checked vs identity provider</div>
+      </div>
+      <div class="kcdp-line"></div>
+      <div class="kcdp-step human">
+        <div class="kcdp-dot"></div>
+        <div class="kcdp-time">T+200ms</div>
+        <div class="kcdp-label">Human Confirms</div>
+        <div class="kcdp-desc">You approve — not autonomous</div>
+      </div>
+      <div class="kcdp-line"></div>
+      <div class="kcdp-step">
+        <div class="kcdp-dot"></div>
+        <div class="kcdp-time">T+400ms</div>
+        <div class="kcdp-label">SOC Notified</div>
+        <div class="kcdp-desc">Alert dispatched to security team</div>
+      </div>
+    </div>
+    <div id="kc-events-list" class="results-list" style="margin-top:1rem">
+      <div class="empty-state"><i class="fas fa-check-circle" style="color:#64c864"></i><p>No pending events</p></div>
+    </div>
+  </div>
+
+  <!-- TAB: Telegram Intel -->
+  <div class="dwv2-tab-content" id="tab-telegram" style="display:none">
+    <div class="tg-header-row">
+      <div class="tg-engine-card">
+        <div class="engine-header">
+          <div class="engine-icon" style="background:rgba(42,171,238,0.1);color:#2AABEE;border:1px solid rgba(42,171,238,0.2)"><i class="fab fa-telegram"></i></div>
+          <div class="engine-info">
+            <div class="engine-name">Telegram Channel Monitor</div>
+            <div class="engine-desc">CTI channels &middot; IOC extraction &middot; Priority scoring &middot; vxunderground, darkfeed, ransomwaremap</div>
+          </div>
+          <div class="engine-live-dot"></div>
+        </div>
+        <div class="tg-stats-row">
+          <div class="tg-stat"><span id="tg-channels">—</span><label>Channels</label></div>
+          <div class="tg-stat"><span id="tg-messages">—</span><label>Messages</label></div>
+          <div class="tg-stat tg-high"><span id="tg-high">—</span><label>High Priority</label></div>
+          <div class="tg-stat"><span id="tg-iocs">—</span><label>IOCs Found</label></div>
+        </div>
+      </div>
+      <div class="tg-actions">
+        <button class="btn-live" onclick="fetchTelegram()"><i class="fas fa-download"></i> Fetch Now</button>
+        <div class="tg-fetch-progress" id="tg-fetch-area" style="display:none">
+          <div class="mprog-bar-track"><div class="mprog-bar" id="tg-fill" style="width:0%;background:linear-gradient(90deg,#2AABEE,#229ED9)"></div></div>
+          <div style="font-size:0.7rem;color:var(--muted);margin-top:0.3rem" id="tg-fetch-msg">Fetching...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Channel manager -->
+    <div class="tg-channel-bar">
+      <i class="fab fa-telegram" style="color:#2AABEE"></i>
+      <input type="text" id="tg-ch-input" class="engine-input" placeholder="@channel or channel_name" style="flex:1" />
+      <button class="btn-live" onclick="addTgChannel()"><i class="fas fa-plus"></i> Add Channel</button>
+      <div id="tg-channels-list" class="tg-ch-pills"></div>
+    </div>
+
+    <!-- Filter + message feed -->
+    <div class="tab-toolbar" style="margin-top:0.75rem">
+      <select id="tg-filter-priority" class="toolbar-select" onchange="loadTgMessages()">
+        <option value="">All Priority</option>
+        <option value="critical">Critical</option>
+        <option value="high">High</option>
+        <option value="normal">Normal</option>
+      </select>
+      <button class="btn-refresh" onclick="loadTgMessages()"><i class="fas fa-sync"></i></button>
+      <span class="tab-count" id="tg-msg-count"></span>
+    </div>
+    <div id="tg-messages-list" class="results-list">
+      <div class="empty-state"><i class="fab fa-telegram"></i><p>No Telegram messages — click <strong>Fetch Now</strong> to scan channels</p><p style="font-size:0.72rem;margin-top:0.5rem">Requires TELEGRAM_API_ID and TELEGRAM_API_HASH in .env</p></div>
+    </div>
+  </div>
+
+  <!-- TAB: Quick Intel (v1 upgraded) -->
+  <div class="dwv2-tab-content" id="tab-quickintel" style="display:none">
+    <div class="qi-header">
+      <div class="qi-desc">
+        <strong>Quick Intel Search</strong>
+        <span>Real-time search across GitHub Gists, RansomLook, paste sites and breach databases for any keyword or domain.</span>
+      </div>
+    </div>
+    <div class="qi-search-row">
+      <input type="text" id="qi-keyword" class="engine-input" placeholder="domain.com, company name, email, keyword..." style="flex:1;font-size:0.88rem;padding:0.5rem 0.75rem" />
+      <button class="btn-primary-action" style="padding:0.5rem 1.25rem" onclick="runQuickIntel()"><i class="fas fa-search"></i> Search</button>
+      <button class="btn-live" onclick="runFullMonitor()"><i class="fas fa-sync"></i> Scan All Keywords</button>
+    </div>
+
+    <div id="qi-progress" style="display:none;margin:0.75rem 0">
+      <div class="mprog-bar-track"><div class="mprog-bar" id="qi-fill" style="width:0%"></div></div>
+      <div style="font-size:0.72rem;color:var(--muted);margin-top:0.25rem" id="qi-msg">Searching...</div>
+    </div>
+
+    <!-- Results grid -->
+    <div id="qi-results" style="display:none;margin-top:0.75rem">
+      <!-- Summary row -->
+      <div class="qi-summary" id="qi-summary"></div>
+
+      <!-- RansomLook -->
+      <div class="qi-section" id="qi-ransomware-section" style="display:none">
+        <div class="qi-section-title"><i class="fas fa-skull" style="color:#ff4444"></i> Ransomware Leak Sites <span class="qi-badge critical" id="qi-ransom-count">0</span></div>
+        <div id="qi-ransomware-list" class="results-list"></div>
+      </div>
+
+      <!-- GitHub -->
+      <div class="qi-section" id="qi-github-section" style="display:none">
+        <div class="qi-section-title"><i class="fab fa-github" style="color:#64c864"></i> GitHub / Gists <span class="qi-badge" id="qi-github-count">0</span></div>
+        <div id="qi-github-list" class="results-list"></div>
+      </div>
+
+      <!-- Pastes -->
+      <div class="qi-section" id="qi-paste-section" style="display:none">
+        <div class="qi-section-title"><i class="fas fa-paste" style="color:#ffa500"></i> Paste Sites <span class="qi-badge" id="qi-paste-count">0</span></div>
+        <div id="qi-paste-list" class="results-list"></div>
+      </div>
+
+      <!-- Breach -->
+      <div class="qi-section">
+        <div class="qi-section-title"><i class="fas fa-database" style="color:#2AABEE"></i> Breach Check</div>
+        <div id="qi-breach-list" class="results-list"></div>
+      </div>
+
+      <!-- Dorks -->
+      <div class="qi-section">
+        <div class="qi-section-title"><i class="fas fa-search" style="color:var(--muted)"></i> Search Dorks <span style="font-size:0.7rem;color:var(--muted);font-weight:400">— click to open in browser</span></div>
+        <div id="qi-dorks-list" class="qi-dorks-grid"></div>
+      </div>
+    </div>
+
+    <div id="qi-empty" class="empty-state">
+      <i class="fas fa-bolt"></i>
+      <p>Enter a keyword, domain, or email above to search across all dark web intelligence sources</p>
+      <p style="font-size:0.72rem;margin-top:0.5rem">Sources: RansomLook &middot; GitHub Gists &middot; Paste Sites &middot; BreachDirectory</p>
+    </div>
+  </div></div>
+
+<!-- SCAN MODAL -->
+<div id="scan-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3><i class="fas fa-spider"></i> Configure Dark Web Scan</h3>
+      <button class="modal-close" onclick="document.getElementById('scan-modal').style.display='none'"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="scan-opts-grid">
+        <div class="scan-opt-group">
+          <div class="sog-title">Tier 1&ndash;3 Monitors</div>
+          <label class="scan-opt-row"><input type="checkbox" id="so-paste" checked><div class="sor-info"><span>Paste Site Monitor</span><small>Pastebin, Rentry, Ghostbin + AI freshness</small></div></label>
+          <label class="scan-opt-row"><input type="checkbox" id="so-typo" checked><div class="sor-info"><span>Typosquatting Detection</span><small>100+ permutations, DNS check</small></div></label>
+          <label class="scan-opt-row"><input type="checkbox" id="so-vendor"><div class="sor-info"><span>Supply Chain Risk</span><small>Vendor breach exposure scoring</small></div></label>
+        </div>
+        <div class="scan-opt-group">
+          <div class="sog-title">Live Engines</div>
+          <label class="scan-opt-row"><input type="checkbox" id="so-mempool" checked><div class="sor-info"><span><span class="live-label-sm">LIVE</span> Mempool Watcher</span><small>BTC ransomware wallets via mempool.space</small></div></label>
+          <label class="scan-opt-row"><input type="checkbox" id="so-precode" checked><div class="sor-info"><span><span class="live-label-sm">LIVE</span> Pre-Code Predictor</span><small>GitHub security commits, CVE prediction</small></div></label>
+          <label class="scan-opt-row"><input type="checkbox" id="so-stealer"><div class="sor-info"><span><span class="live-label-sm">LIVE</span> Stealer Log Feed</span><small>Credential dump domain matching</small></div></label>
+        </div>
+      </div>
+      <div class="modal-field">
+        <label>Libraries to watch <span class="opt-tag">Pre-Code</span></label>
+        <input type="text" id="so-libs" class="modal-input" placeholder="owner/repo, owner/repo2" />
+      </div>
+      <div class="modal-field">
+        <label>Wallets to watch <span class="opt-tag">Mempool</span></label>
+        <input type="text" id="so-wallets" class="modal-input" placeholder="Leave blank for known ransomware wallets" />
+      </div>
+      <div id="modal-progress" style="display:none">
+        <div class="mprog-bar-track"><div class="mprog-bar" id="mprog-fill" style="width:0%"></div></div>
+        <div class="mprog-log" id="mprog-log"></div>
+      </div>
+      <button class="btn-launch" id="btn-launch" onclick="launchScan()"><i class="fas fa-spider"></i> Launch Scan</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.dwv2-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.75rem;gap:1rem;flex-wrap:wrap}
+.dwv2-eyebrow{display:flex;align-items:center;gap:0.6rem;font-size:0.68rem;font-weight:700;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-bottom:0.4rem;font-family:'JetBrains Mono',monospace;flex-wrap:wrap}
+.live-pip{width:7px;height:7px;background:#64c864;border-radius:50%;animation:pip-pulse 2s infinite;flex-shrink:0}
+@keyframes pip-pulse{0%,100%{box-shadow:0 0 0 0 rgba(100,200,100,0.5)}50%{box-shadow:0 0 0 5px rgba(100,200,100,0)}}
+.tier-chips{display:flex;gap:0.3rem;flex-wrap:wrap}
+.tier-chip{background:rgba(255,255,255,0.04);border:1px solid var(--border);padding:1px 6px;border-radius:3px;font-size:0.6rem;color:var(--muted)}
+.dwv2-title{font-size:1.8rem;font-weight:800;margin:0 0 0.3rem;color:var(--text);letter-spacing:-0.02em}
+.v2sup{font-size:0.55em;font-weight:700;background:linear-gradient(135deg,#ff4500,#ff6b35);-webkit-background-clip:text;-webkit-text-fill-color:transparent;vertical-align:super}
+.dwv2-sub{color:var(--muted);font-size:0.82rem;margin:0}
+.btn-primary-action{display:flex;align-items:center;gap:0.5rem;padding:0.65rem 1.4rem;background:linear-gradient(135deg,#ff4500,#ff6b35);color:#fff;border:none;border-radius:8px;font-size:0.88rem;font-weight:700;cursor:pointer;letter-spacing:0.04em;transition:opacity 0.2s;white-space:nowrap}
+.btn-primary-action:hover{opacity:0.88}
+
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0.65rem;margin-bottom:1.1rem}
+@media(max-width:1100px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:550px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:0.9rem 1rem;display:flex;align-items:center;gap:0.75rem;position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:transparent}
+.stat-card.accent-orange::before{background:linear-gradient(90deg,#ff4500,#ff6b35)}
+.stat-card.accent-red::before{background:#ff4444}
+.stat-card.accent-amber::before{background:#ffa500}
+.sc-icon{width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,0.04);display:flex;align-items:center;justify-content:center;font-size:0.95rem;color:var(--muted);flex-shrink:0}
+.stat-card.accent-orange .sc-icon{color:#ff6b35;background:rgba(255,107,53,0.1)}
+.stat-card.accent-red .sc-icon{color:#ff4444;background:rgba(255,68,68,0.1)}
+.stat-card.accent-amber .sc-icon{color:#ffa500;background:rgba(255,165,0,0.1)}
+.sc-val{font-size:1.6rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--text);line-height:1}
+.stat-card.accent-orange .sc-val{color:#ff6b35}
+.stat-card.accent-red .sc-val{color:#ff4444}
+.stat-card.accent-amber .sc-val{color:#ffa500}
+.sc-label{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-top:0.12rem}
+.sc-badge-urgent{position:absolute;top:0.4rem;right:0.4rem;font-size:0.5rem;font-weight:700;letter-spacing:0.08em;background:#ff4444;color:#fff;padding:1px 4px;border-radius:3px;animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.35}}
+
+.kc-banner{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:rgba(255,68,68,0.06);border:1px solid rgba(255,68,68,0.3);border-left:3px solid #ff4444;border-radius:8px;padding:0.8rem 1rem;margin-bottom:1.1rem;flex-wrap:wrap}
+.kc-banner-left{display:flex;align-items:center;gap:0.75rem;color:var(--text);font-size:0.85rem}
+.kc-banner-left i{color:#ff4444;font-size:1rem}
+.kc-banner-left strong{display:block}
+.kc-banner-sub{font-size:0.72rem;color:var(--muted);margin-top:0.1rem}
+.kc-review-btn{padding:0.4rem 0.9rem;background:#ff4444;color:#fff;border:none;border-radius:6px;font-size:0.8rem;font-weight:700;cursor:pointer;white-space:nowrap}
+
+.engines-row{display:grid;grid-template-columns:repeat(3,1fr);gap:0.65rem;margin-bottom:1.1rem}
+@media(max-width:900px){.engines-row{grid-template-columns:1fr}}
+.engine-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:0.9rem 1rem}
+.engine-header{display:flex;align-items:center;gap:0.65rem;margin-bottom:0.75rem}
+.engine-icon{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:0.9rem;flex-shrink:0}
+.engine-icon.btc{background:rgba(255,165,0,0.1);color:#ffa500;border:1px solid rgba(255,165,0,0.2)}
+.engine-icon.code{background:rgba(100,200,100,0.1);color:#64c864;border:1px solid rgba(100,200,100,0.2)}
+.engine-icon.kc{background:rgba(255,68,68,0.1);color:#ff4444;border:1px solid rgba(255,68,68,0.2)}
+.engine-name{font-size:0.85rem;font-weight:700;color:var(--text)}
+.engine-desc{font-size:0.7rem;color:var(--muted);margin-top:0.08rem}
+.engine-live-dot{margin-left:auto;width:7px;height:7px;background:#64c864;border-radius:50%;animation:pip-pulse 2s infinite;flex-shrink:0}
+.engine-input-row{display:flex;gap:0.4rem}
+.engine-input{flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.38rem 0.6rem;border-radius:6px;font-size:0.78rem;font-family:'JetBrains Mono',monospace;min-width:0}
+.engine-input:focus{outline:none;border-color:var(--accent)}
+.engine-scan-btn{padding:0.38rem 0.75rem;background:rgba(255,69,0,0.12);border:1px solid rgba(255,69,0,0.3);color:var(--accent);border-radius:6px;cursor:pointer;font-size:0.78rem;font-weight:600;white-space:nowrap;transition:background 0.2s}
+.engine-scan-btn:hover{background:rgba(255,69,0,0.22)}
+.engine-result{margin-top:0.55rem;font-size:0.76rem;color:var(--muted);font-family:'JetBrains Mono',monospace;min-height:1.1rem}
+.text-muted{color:var(--muted)}
+
+.kc-pipeline{display:flex;align-items:center;gap:0.2rem;margin:0.5rem 0;font-size:0.65rem;flex-wrap:nowrap;overflow-x:auto}
+.kc-step{display:flex;flex-direction:column;align-items:center;gap:0.08rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:5px;padding:0.22rem 0.35rem;min-width:46px}
+.kc-step.active{border-color:rgba(100,200,100,0.35)}
+.kc-step.human{border-color:rgba(255,68,68,0.35);background:rgba(255,68,68,0.04)}
+.kc-t{color:var(--muted);font-size:0.58rem}
+.kc-l{color:var(--text);font-weight:700;font-size:0.6rem}
+.kc-step.human .kc-l{color:#ff4444}
+.kc-arrow{color:var(--muted);flex-shrink:0}
+
+.dwv2-tabs-wrap{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.dwv2-tabs{display:flex;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.dwv2-tabs::-webkit-scrollbar{display:none}
+.dwv2-tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);padding:0.75rem 1rem;font-size:0.8rem;cursor:pointer;white-space:nowrap;transition:all 0.18s;display:flex;align-items:center;gap:0.35rem}
+.dwv2-tab:hover{color:var(--text);background:rgba(255,255,255,0.02)}
+.dwv2-tab.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(255,69,0,0.04);font-weight:600}
+.tab-badge{background:#ff4444;color:#fff;font-size:0.58rem;font-weight:700;width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.dwv2-tab-content{padding:0.9rem 1rem}
+
+.tab-toolbar{display:flex;align-items:center;gap:0.45rem;margin-bottom:0.8rem;flex-wrap:wrap}
+.mini-toggle{display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.8rem;color:var(--text)}
+.mini-toggle input{display:none}
+.mt-track{width:30px;height:16px;background:var(--border);border-radius:8px;position:relative;transition:background 0.2s;flex-shrink:0}
+.mini-toggle input:checked+.mt-track{background:var(--accent)}
+.mt-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;background:#fff;border-radius:50%;transition:left 0.2s}
+.mini-toggle input:checked+.mt-track .mt-thumb{left:16px}
+.toolbar-input{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.36rem 0.6rem;border-radius:6px;font-size:0.8rem;flex:1;min-width:100px}
+.toolbar-input:focus{outline:none;border-color:var(--accent)}
+.toolbar-select{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.36rem 0.5rem;border-radius:6px;font-size:0.78rem}
+.btn-refresh{padding:0.36rem 0.75rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);color:var(--muted);border-radius:6px;cursor:pointer;font-size:0.78rem;transition:all 0.18s}
+.btn-refresh:hover{color:var(--text);border-color:var(--accent)}
+.btn-add{padding:0.36rem 0.8rem;background:rgba(255,69,0,0.12);border:1px solid rgba(255,69,0,0.3);color:var(--accent);border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;white-space:nowrap}
+.tab-count{font-size:0.73rem;color:var(--muted);margin-left:auto}
+
+.results-list{display:flex;flex-direction:column;gap:0.4rem}
+.empty-state{text-align:center;padding:2.5rem 1rem;color:var(--muted)}
+.empty-state i{font-size:1.8rem;opacity:0.2;display:block;margin-bottom:0.5rem}
+.empty-state p{margin:0;font-size:0.82rem}
+
+.hit-card{background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--border);border-radius:7px;padding:0.65rem 0.85rem}
+.hit-card.sev-critical{border-left-color:#ff4444}
+.hit-card.sev-high{border-left-color:#ff8800}
+.hit-card.sev-medium{border-left-color:#ffcc00}
+.hit-card.sev-low{border-left-color:#64c864}
+.hit-top{display:flex;align-items:center;gap:0.45rem;margin-bottom:0.25rem}
+.hit-source{font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:var(--accent)}
+.fresh-badge{font-size:0.6rem;padding:1px 5px;border-radius:3px;background:rgba(100,200,100,0.12);color:#64c864;border:1px solid rgba(100,200,100,0.25)}
+.hit-snippet{font-size:0.78rem;color:var(--text);line-height:1.5}
+.hit-footer{display:flex;gap:0.75rem;font-size:0.7rem;color:var(--muted);margin-top:0.28rem;flex-wrap:wrap}
+
+.mp-card{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:0.65rem 0.85rem;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0.65rem}
+.mp-card.high-risk{border-color:rgba(255,68,68,0.35)}
+.mp-amount{font-size:0.95rem;font-weight:700;color:#ffa500;font-family:'JetBrains Mono',monospace}
+.mp-usd{font-size:0.68rem;color:var(--muted)}
+.mp-tx{font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--text);word-break:break-all}
+.mp-actor{font-size:0.7rem;color:#ff4444;font-weight:700}
+.mp-risk{font-size:0.72rem;color:var(--muted);text-align:right;font-family:'JetBrains Mono',monospace}
+
+.pc-card{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:0.65rem 0.85rem}
+.pc-card.sev-high{border-left:3px solid #ff4444}
+.pc-card.sev-medium{border-left:3px solid #ffcc00}
+.pc-top{display:flex;align-items:center;gap:0.45rem;margin-bottom:0.2rem;flex-wrap:wrap}
+.pc-repo{font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#64c864}
+.pc-cve{font-size:0.68rem;padding:1px 5px;border-radius:3px;background:rgba(255,69,0,0.1);color:var(--accent);font-family:'JetBrains Mono',monospace}
+.pc-conf{font-size:0.68rem;color:var(--muted);margin-left:auto}
+.pc-diff{font-size:0.78rem;color:var(--text)}
+
+.typo-card{display:flex;align-items:center;gap:0.65rem;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:0.5rem 0.85rem}
+.typo-domain{font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.typo-resolves{font-size:0.68rem;padding:2px 6px;border-radius:3px;font-weight:700;white-space:nowrap}
+.typo-resolves.yes{background:rgba(255,68,68,0.1);color:#ff4444;border:1px solid rgba(255,68,68,0.25)}
+.typo-resolves.no{background:rgba(255,255,255,0.03);color:var(--muted);border:1px solid var(--border)}
+.typo-risk{font-size:0.68rem;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.risk-high{color:#ff4444}.risk-medium{color:#ffa500}.risk-low{color:#64c864}
+
+.wl-row{display:flex;align-items:center;gap:0.5rem;padding:0.45rem 0.3rem;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.8rem}
+.wl-type-badge{font-size:0.6rem;padding:2px 5px;border-radius:3px;background:rgba(255,69,0,0.08);color:var(--accent);border:1px solid rgba(255,69,0,0.18);font-family:'JetBrains Mono',monospace;text-transform:uppercase;flex-shrink:0}
+.wl-tier-badge{font-size:0.6rem;padding:2px 4px;border-radius:3px;background:var(--bg);color:var(--muted);border:1px solid var(--border);flex-shrink:0}
+.wl-value{font-family:'JetBrains Mono',monospace;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl-org{color:var(--muted);font-size:0.72rem;white-space:nowrap}
+
+.kc-detail-pipeline{display:flex;align-items:flex-start;overflow-x:auto;padding:0.5rem 0}
+.kcdp-step{display:flex;flex-direction:column;align-items:center;gap:0.25rem;min-width:120px;text-align:center;padding:0 0.4rem}
+.kcdp-dot{width:13px;height:13px;border-radius:50%;background:var(--border);border:2px solid var(--border);margin-bottom:0.15rem}
+.kcdp-step.done .kcdp-dot{background:#64c864;border-color:#64c864}
+.kcdp-step.human .kcdp-dot{background:#ff4444;border-color:#ff4444;animation:blink 1.5s infinite}
+.kcdp-time{font-size:0.65rem;font-family:'JetBrains Mono',monospace;color:var(--muted)}
+.kcdp-label{font-size:0.75rem;font-weight:700;color:var(--text)}
+.kcdp-step.human .kcdp-label{color:#ff4444}
+.kcdp-desc{font-size:0.67rem;color:var(--muted);line-height:1.35}
+.kcdp-line{flex:1;height:2px;background:var(--border);margin-top:20px;min-width:25px}
+.kcdp-line.done{background:#64c864}
+.kc-event-card{background:var(--bg);border:1px solid rgba(255,68,68,0.28);border-radius:8px;padding:0.8rem 0.9rem}
+.kce-type{font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:var(--accent)}
+.kce-detail{font-size:0.8rem;color:var(--text);margin:0.25rem 0}
+.kce-time{font-size:0.7rem;color:var(--muted);margin-bottom:0.5rem}
+.kce-actions{display:flex;gap:0.45rem}
+.btn-confirm-kc{padding:0.38rem 0.85rem;background:rgba(255,68,68,0.12);border:1px solid #ff4444;color:#ff4444;border-radius:6px;cursor:pointer;font-size:0.78rem;font-weight:700}
+.btn-dismiss-kc{padding:0.38rem 0.85rem;background:var(--card);border:1px solid var(--border);color:var(--muted);border-radius:6px;cursor:pointer;font-size:0.78rem}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:12px;width:100%;max-width:620px;max-height:88vh;overflow-y:auto}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.2rem;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card)}
+.modal-header h3{margin:0;font-size:0.95rem;color:var(--text)}
+.modal-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem}
+.modal-body{padding:1.2rem}
+.scan-opts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:0.9rem}
+@media(max-width:500px){.scan-opts-grid{grid-template-columns:1fr}}
+.sog-title{font-size:0.68rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:0.45rem;font-weight:700}
+.scan-opt-row{display:flex;align-items:flex-start;gap:0.55rem;padding:0.4rem 0;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.03)}
+.scan-opt-row input[type=checkbox]{margin-top:2px;accent-color:var(--accent);width:13px;height:13px;flex-shrink:0}
+.sor-info span{display:block;font-size:0.8rem;color:var(--text)}
+.sor-info small{font-size:0.7rem;color:var(--muted)}
+.live-label-sm{font-size:0.56rem;font-weight:700;padding:1px 4px;border-radius:2px;background:rgba(100,200,100,0.12);color:#64c864;border:1px solid rgba(100,200,100,0.25);vertical-align:middle;margin-right:0.2rem}
+.modal-field{margin-bottom:0.7rem}
+.modal-field label{display:block;font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.28rem}
+.opt-tag{font-size:0.6rem;font-weight:400;text-transform:none;letter-spacing:0;background:var(--bg);color:var(--muted);padding:1px 4px;border-radius:3px;border:1px solid var(--border);vertical-align:middle;margin-left:0.2rem}
+.modal-input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.45rem 0.7rem;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;box-sizing:border-box}
+.modal-input:focus{outline:none;border-color:var(--accent)}
+.mprog-bar-track{height:3px;background:var(--border);border-radius:2px;margin:0.7rem 0 0.35rem;overflow:hidden}
+.mprog-bar{height:100%;background:linear-gradient(90deg,#8b00ff,#ff4500);border-radius:2px;transition:width 0.4s}
+.mprog-log{font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--muted);max-height:70px;overflow-y:auto}
+.mprog-log .ok{color:#64c864}
+.btn-launch{width:100%;margin-top:0.9rem;padding:0.7rem;background:linear-gradient(135deg,#8b00ff,#ff4500);color:#fff;border:none;border-radius:8px;font-size:0.9rem;font-weight:700;cursor:pointer;letter-spacing:0.04em;transition:opacity 0.2s}
+.btn-launch:hover{opacity:0.9}
+.btn-launch:disabled{opacity:0.5;cursor:not-allowed}
+.watchlist-add{flex-wrap:wrap}
+.ok{color:#64c864}.err{color:#ff4444}
+
+/* ── Telegram styles ── */
+.tg-header-row{display:grid;grid-template-columns:1fr auto;gap:0.75rem;margin-bottom:0.75rem;align-items:start}
+@media(max-width:700px){.tg-header-row{grid-template-columns:1fr}}
+.tg-engine-card{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.85rem 1rem}
+.tg-stats-row{display:flex;gap:1.25rem;margin-top:0.65rem;padding-top:0.65rem;border-top:1px solid var(--border);flex-wrap:wrap}
+.tg-stat{text-align:center}
+.tg-stat span{display:block;font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--text)}
+.tg-stat.tg-high span{color:#ff8800}
+.tg-stat label{font-size:0.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em}
+.tg-actions{display:flex;flex-direction:column;gap:0.5rem;min-width:130px}
+.tg-fetch-progress{width:100%}
+.tg-channel-bar{display:flex;align-items:center;gap:0.5rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.85rem;flex-wrap:wrap}
+.tg-ch-pills{display:flex;gap:0.3rem;flex-wrap:wrap;min-width:0}
+.tg-ch-pill{display:inline-flex;align-items:center;gap:0.3rem;background:rgba(42,171,238,0.08);border:1px solid rgba(42,171,238,0.2);color:#2AABEE;font-size:0.68rem;padding:2px 7px;border-radius:12px;font-family:'JetBrains Mono',monospace}
+.tg-ch-pill button{background:none;border:none;color:#2AABEE;cursor:pointer;font-size:0.65rem;padding:0;line-height:1;opacity:0.7}
+.tg-ch-pill button:hover{opacity:1}
+.tg-msg-card{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:0.65rem 0.85rem;margin-bottom:0.4rem}
+.tg-msg-card.pri-critical{border-left:3px solid #ff4444}
+.tg-msg-card.pri-high{border-left:3px solid #ff8800}
+.tg-msg-card.pri-normal{border-left:3px solid #2AABEE}
+.tg-msg-top{display:flex;align-items:center;gap:0.45rem;margin-bottom:0.3rem;flex-wrap:wrap}
+.tg-ch-name{font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:#2AABEE}
+.tg-pri-badge{font-size:0.6rem;font-weight:700;padding:1px 5px;border-radius:3px;text-transform:uppercase}
+.tg-pri-badge.critical{background:rgba(255,68,68,0.12);color:#ff4444;border:1px solid rgba(255,68,68,0.25)}
+.tg-pri-badge.high{background:rgba(255,136,0,0.12);color:#ff8800;border:1px solid rgba(255,136,0,0.25)}
+.tg-pri-badge.normal{background:rgba(42,171,238,0.08);color:#2AABEE;border:1px solid rgba(42,171,238,0.2)}
+.tg-msg-date{font-size:0.65rem;color:var(--muted);margin-left:auto}
+.tg-msg-text{font-size:0.8rem;color:var(--text);line-height:1.55;word-break:break-word}
+.tg-ioc-chips{display:flex;flex-wrap:wrap;gap:0.25rem;margin-top:0.35rem}
+.tg-ioc-chip{font-family:'JetBrains Mono',monospace;font-size:0.6rem;padding:1px 5px;border-radius:3px}
+.tg-ioc-chip.ipv4{background:rgba(255,68,68,0.08);color:#ff5555;border:1px solid rgba(255,68,68,0.2)}
+.tg-ioc-chip.cve{background:rgba(255,165,0,0.08);color:#ffa500;border:1px solid rgba(255,165,0,0.2)}
+.tg-ioc-chip.domain{background:rgba(255,69,0,0.08);color:var(--accent);border:1px solid rgba(255,69,0,0.15)}
+.tg-ioc-chip.sha256,.tg-ioc-chip.md5{background:rgba(100,200,100,0.08);color:#64c864;border:1px solid rgba(100,200,100,0.2)}
+
+/* ── Quick Intel styles ── */
+.qi-header{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.75rem 1rem;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.75rem}
+.qi-desc strong{display:block;font-size:0.85rem;color:var(--text)}
+.qi-desc span{font-size:0.75rem;color:var(--muted)}
+.qi-search-row{display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap}
+.qi-summary{display:flex;gap:0.75rem;margin-bottom:0.75rem;flex-wrap:wrap}
+.qi-stat-box{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:0.5rem 0.85rem;text-align:center;min-width:90px}
+.qi-stat-box .qsv{font-size:1.4rem;font-weight:800;font-family:"JetBrains Mono",monospace;color:var(--text)}
+.qi-stat-box .qsl{font-size:0.65rem;color:var(--muted);text-transform:uppercase}
+.qi-stat-box.crit .qsv{color:#ff4444}
+.qi-section{margin-bottom:0.85rem}
+.qi-section-title{font-size:0.82rem;font-weight:700;color:var(--text);margin-bottom:0.4rem;display:flex;align-items:center;gap:0.4rem}
+.qi-badge{font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:3px;background:rgba(255,255,255,0.08);color:var(--text);font-family:"JetBrains Mono",monospace}
+.qi-badge.critical{background:rgba(255,68,68,0.15);color:#ff4444;border:1px solid rgba(255,68,68,0.25)}
+.qi-result-card{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:0.6rem 0.85rem;margin-bottom:0.35rem}
+.qi-result-card.critical{border-left:3px solid #ff4444}
+.qi-result-card.high{border-left:3px solid #ff8800}
+.qi-result-card.medium{border-left:3px solid #2AABEE}
+.qi-result-top{display:flex;align-items:center;gap:0.5rem;margin-bottom:0.2rem;flex-wrap:wrap}
+.qi-src-badge{font-size:0.62rem;padding:1px 5px;border-radius:3px;background:rgba(255,255,255,0.06);color:var(--muted);border:1px solid var(--border);font-family:"JetBrains Mono",monospace}
+.qi-title{font-size:0.82rem;color:var(--text);flex:1}
+.qi-snippet{font-size:0.75rem;color:var(--muted);line-height:1.4}
+.qi-link{font-size:0.7rem;color:var(--accent);text-decoration:none}
+.qi-link:hover{text-decoration:underline}
+.qi-breach-box{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:0.75rem}
+.qi-breach-links{display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.5rem}
+.qi-breach-link{font-size:0.75rem;padding:3px 10px;border-radius:5px;background:rgba(42,171,238,0.08);border:1px solid rgba(42,171,238,0.2);color:#2AABEE;text-decoration:none}
+.qi-breach-link:hover{background:rgba(42,171,238,0.15)}
+.qi-dorks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0.35rem}
+.qi-dork-link{font-size:0.72rem;padding:4px 8px;border-radius:5px;background:rgba(255,255,255,0.03);border:1px solid var(--border);color:var(--muted);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;transition:all 0.18s}
+.qi-dork-link:hover{color:var(--text);border-color:var(--accent)}
+
+
+
+
+</style>
+
+{%- raw -%}
+<script>
+document.querySelectorAll('.dwv2-tab').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.dwv2-tab').forEach(function(t){t.classList.remove('active');});
+    document.querySelectorAll('.dwv2-tab-content').forEach(function(c){c.style.display='none';});
+    btn.classList.add('active');
+    var tid = btn.getAttribute('data-tab');
+    var el = document.getElementById('tab-'+tid);
+    if(el) el.style.display='';
+    if(tid==='hits')      loadHits();
+    if(tid==='memlog')    loadMempoolLog();
+    if(tid==='prelog')    loadPrecodeLog();
+    if(tid==='watchlist') loadWatchlist();
+    if(tid==='killchain') loadKillChain();
+    if(tid==='telegram')  { loadTgStats(); loadTgChannels(); loadTgMessages(); }
+  });
+});
+function activateTab(tid){
+  var b=document.querySelector('.dwv2-tab[data-tab="'+tid+'"]');
+  if(b) b.click();
+}
+async function launchScan(){
+  var btn=document.getElementById('btn-launch');
+  btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Scanning...';
+  var prog=document.getElementById('modal-progress'); prog.style.display='';
+  setMP(10,'Starting...');
+  var lr=document.getElementById('so-libs').value.trim();
+  var wr=document.getElementById('so-wallets').value.trim();
+  var payload={
+    paste:document.getElementById('so-paste').checked,
+    typosquat:document.getElementById('so-typo').checked,
+    mempool:document.getElementById('so-mempool').checked,
+    precode:document.getElementById('so-precode').checked,
+    vendors:document.getElementById('so-vendor').checked,
+    libraries:lr?lr.split(',').map(function(s){return s.trim();}):[], 
+    wallets:wr?wr.split(',').map(function(s){return s.trim();}):[]
+  };
+  try{
+    setMP(20,'Querying paste sites...');
+    var resp=await fetch('/api/darkweb-v2/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    setMP(55,'Running live engines...');
+    var data=await resp.json();
+    if(data.error) throw new Error(data.error);
+    setMP(90,'Finalizing...');
+    await sleep(400); setMP(100,'Done!');
+    loadStats(); checkKCP();
+    setTimeout(function(){
+      document.getElementById('scan-modal').style.display='none';
+      prog.style.display='none'; setMP(0,'');
+    },1200);
+  }catch(e){logMP('ERROR: '+e.message,'err'); setMP(0,'');}
+  btn.disabled=false; btn.innerHTML='<i class="fas fa-spider"></i> Launch Scan';
+}
+function setMP(pct,msg){
+  document.getElementById('mprog-fill').style.width=pct+'%';
+  if(msg) logMP(msg,pct===100?'ok':'');
+}
+function logMP(msg,cls){
+  var log=document.getElementById('mprog-log');
+  var d=document.createElement('div'); if(cls) d.className=cls;
+  d.textContent=msg; log.appendChild(d); log.scrollTop=log.scrollHeight;
+}
+async function runMempool(){
+  var r=document.getElementById('mp-result');
+  r.innerHTML='<i class="fas fa-spinner fa-spin"></i> Querying...';
+  var w=document.getElementById('mp-wallet').value.trim();
+  try{
+    var data=await fetch('/api/darkweb-v2/mempool',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wallets:w?[w]:[],limit:50})}).then(function(x){return x.json();});
+    var c=(data.alerts||[]).length;
+    r.innerHTML=c>0?'<span class="err">'+c+' alert(s) — check Mempool Log</span>':'<span class="ok">No suspicious transactions</span>';
+    loadStats(); loadMempoolLog();
+  }catch(e){r.innerHTML='<span class="err">'+esc(e.message)+'</span>';}
+}
+async function runPrecode(){
+  var r=document.getElementById('pc-result');
+  r.innerHTML='<i class="fas fa-spinner fa-spin"></i> Scanning commits...';
+  var repo=document.getElementById('pc-repo').value.trim();
+  try{
+    var data=await fetch('/api/darkweb-v2/precode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({libraries:repo?[repo]:[]})}).then(function(x){return x.json();});
+    var c=(data.alerts||[]).length;
+    r.innerHTML=c>0?'<span class="err">'+c+' potential CVE(s) — check Pre-Code Log</span>':'<span class="ok">No suspicious commits</span>';
+    loadStats(); loadPrecodeLog();
+  }catch(e){r.innerHTML='<span class="err">'+esc(e.message)+'</span>';}
+}
+async function loadHits(){
+  var fo=document.getElementById('fresh-only').checked;
+  var url='/api/darkweb-v2/hits?limit=200'+(fo?'&fresh_only=1':'');
+  try{
+    var data=await fetch(url).then(function(r){return r.json();});
+    var hits=data.hits||[];
+    document.getElementById('hits-count').textContent=hits.length+' results';
+    var list=document.getElementById('hits-list');
+    if(!hits.length){list.innerHTML=empt('fas fa-spider','No paste hits — run a scan first');return;}
+    list.innerHTML=hits.map(function(h){
+      var sev=(h.severity||'low').toLowerCase();
+      var fr=h.freshness_score>0.7?'<span class="fresh-badge">Fresh</span>':'';
+      var su=h.source_url?'<a href="'+esc(h.source_url)+'" target="_blank" style="color:var(--accent)">Source</a>':'';
+      return '<div class="hit-card sev-'+sev+'"><div class="hit-top"><span class="hit-source">'+esc(h.source||'?')+'</span>'+fr+'</div>'+
+        '<div class="hit-snippet">'+esc((h.content_snippet||'').substring(0,200))+'</div>'+
+        '<div class="hit-footer"><span>'+fd(h.detected_at)+'</span><span>'+esc(h.hit_type||'')+'</span>'+su+'</div></div>';
+    }).join('');
+  }catch(e){document.getElementById('hits-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+async function loadMempoolLog(){
+  try{
+    var data=await fetch('/api/darkweb-v2/mempool/alerts').then(function(r){return r.json();});
+    var a=data.alerts||[];
+    document.getElementById('memlog-count').textContent=a.length+' alerts';
+    var list=document.getElementById('memlog-list');
+    if(!a.length){list.innerHTML=empt('fas fa-bitcoin-sign','No mempool alerts logged');return;}
+    list.innerHTML=a.map(function(x){
+      return '<div class="mp-card '+(x.risk_score>=7?'high-risk':'')+'">'+
+        '<div><div class="mp-amount">'+(x.amount_btc||'?')+' BTC</div><div class="mp-usd">$'+fu(x.amount_usd)+'</div></div>'+
+        '<div><div class="mp-tx">'+esc(x.tx_hash||'—')+'</div>'+(x.actor_tag?'<div class="mp-actor">'+esc(x.actor_tag)+'</div>':'')+'</div>'+
+        '<div class="mp-risk">Risk '+(x.risk_score||'—')+'<br><small>'+fd(x.detected_at)+'</small></div></div>';
+    }).join('');
+  }catch(e){document.getElementById('memlog-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+async function loadPrecodeLog(){
+  try{
+    var data=await fetch('/api/darkweb-v2/precode/alerts').then(function(r){return r.json();});
+    var a=data.alerts||[];
+    document.getElementById('prelog-count').textContent=a.length+' alerts';
+    var list=document.getElementById('prelog-list');
+    if(!a.length){list.innerHTML=empt('fas fa-code-branch','No pre-code alerts logged');return;}
+    list.innerHTML=a.map(function(x){
+      var sev=(x.severity||'medium').toLowerCase();
+      var conf=Math.round((x.confidence||0)*100);
+      return '<div class="pc-card sev-'+sev+'"><div class="pc-top">'+
+        '<span class="pc-repo">'+esc(x.repo_url||x.library||'—')+'</span>'+
+        (x.predicted_cve?'<span class="pc-cve">'+esc(x.predicted_cve)+'</span>':'')+
+        '<span class="pc-conf">'+conf+'% conf</span></div>'+
+        '<div class="pc-diff">'+esc(x.diff_summary||'—')+'</div>'+
+        '<div style="font-size:0.68rem;color:var(--muted);margin-top:0.2rem">'+fd(x.detected_at)+'</div></div>';
+    }).join('');
+  }catch(e){document.getElementById('prelog-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+async function runTyposquat(){
+  var domain=document.getElementById('typo-domain').value.trim();
+  if(!domain) return;
+  var list=document.getElementById('typosquat-list');
+  list.innerHTML=empt('fas fa-spinner fa-spin','Generating permutations...');
+  try{
+    var data=await fetch('/api/darkweb-v2/typosquat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:domain,check_dns:true})}).then(function(r){return r.json();});
+    var res=data.typosquats||[];
+    document.getElementById('typo-count').textContent=res.length+' found';
+    if(!res.length){list.innerHTML=empt('fas fa-check-circle','No typosquats for '+domain);return;}
+    list.innerHTML=res.map(function(t){
+      var rc=(t.risk_level||'low').toLowerCase();
+      return '<div class="typo-card">'+
+        '<span class="typo-domain">'+esc(t.squatted_domain)+'</span>'+
+        '<span class="typo-resolves '+(t.resolves?'yes':'no')+'">'+(t.resolves?'Resolves':'No DNS')+'</span>'+
+        '<span class="typo-risk risk-'+rc+'">'+rc.toUpperCase()+'</span>'+
+        '<span style="font-size:0.68rem;color:var(--muted)">'+((t.similarity_score||0)*100).toFixed(0)+'%</span></div>';
+    }).join('');
+  }catch(e){list.innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+async function runSupplyChain(){
+  var name=document.getElementById('sc-vendor-name').value.trim();
+  var domain=document.getElementById('sc-vendor-domain').value.trim();
+  if(!name) return;
+  var list=document.getElementById('supply-list');
+  list.innerHTML=empt('fas fa-spinner fa-spin','Checking vendor...');
+  try{
+    var data=await fetch('/api/darkweb-v2/supply-chain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,domain:domain})}).then(function(r){return r.json();});
+    var risk=data.risk_score||0;
+    var rc=risk>=7?'#ff4444':risk>=4?'#ffa500':'#64c864';
+    list.innerHTML='<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.9rem">'+
+      '<div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.4rem">'+
+      '<strong>'+esc(name)+'</strong><span style="font-weight:800;color:'+rc+';font-family:JetBrains Mono,monospace">Risk '+risk+'/10</span></div>'+
+      '<div style="font-size:0.78rem;color:var(--muted)">'+esc(data.evidence||'No evidence found')+'</div>'+
+      (data.breach_detected?'<div style="margin-top:0.4rem;font-size:0.78rem;color:#ff4444;font-weight:700">Breach detected in V Hunt intel</div>':'')+
+      '</div>';
+  }catch(e){list.innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+async function loadWatchlist(){
+  try{
+    var data=await fetch('/api/darkweb-v2/watchlist').then(function(r){return r.json();});
+    var items=data.watchlist||[];
+    var list=document.getElementById('watchlist-list');
+    if(!items.length){list.innerHTML=empt('fas fa-list-check','Watchlist is empty — add items above');return;}
+    list.innerHTML=items.map(function(w){
+      return '<div class="wl-row">'+
+        '<span class="wl-type-badge">'+esc(w.type)+'</span>'+
+        '<span class="wl-tier-badge">T'+(w.tier||1)+'</span>'+
+        '<span class="wl-value">'+esc(w.value)+'</span>'+
+        (w.org?'<span class="wl-org">'+esc(w.org)+'</span>':'')+
+        '<span style="font-size:0.68rem;color:var(--muted);margin-left:auto;white-space:nowrap">'+fd(w.added_at)+'</span>'+
+        '<button onclick="deleteWatchlist('+w.id+')" style="margin-left:8px;background:rgba(255,51,51,0.1);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:2px 8px;border-radius:4px;cursor:pointer;font-size:11px">✕</button></div>';
+    }).join('');
+  }catch(e){document.getElementById('watchlist-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+async function addToWatchlist(){
+  var val=document.getElementById('wl-value').value.trim();
+  if(!val) return;
+  try{
+    await fetch('/api/darkweb-v2/watchlist/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      value:val,type:document.getElementById('wl-type').value,
+      tier:parseInt(document.getElementById('wl-tier').value),
+      org:document.getElementById('wl-org').value.trim()
+    })});
+    document.getElementById('wl-value').value='';
+    loadWatchlist(); loadStats();
+  }catch(e){alert('Error: '+e.message);}
+}
+async function deleteWatchlist(id){
+  try{
+    await fetch('/api/darkweb-v2/watchlist/'+id,{method:'DELETE'});
+    loadWatchlist(); loadStats();
+  }catch(e){alert('Error: '+e.message);}
+}
+async function loadKillChain(){
+  try{
+    var data=await fetch('/api/darkweb-v2/killchain/pending').then(function(r){return r.json();});
+    var evs=data.events||[];
+    var list=document.getElementById('kc-events-list');
+    if(!evs.length){list.innerHTML=empt('fas fa-check-circle','No pending events');return;}
+    list.innerHTML=evs.map(function(ev){
+      return '<div class="kc-event-card">'+
+        '<div class="kce-type">'+esc(ev.event_type||'Unknown')+'</div>'+
+        '<div class="kce-detail">'+esc(ev.details||'')+'</div>'+
+        '<div class="kce-time">'+fd(ev.created_at)+'</div>'+
+        '<div class="kce-actions">'+
+        '<button class="btn-confirm-kc" onclick="confirmKC('+ev.id+',\'revoke\')">Confirm Revoke</button>'+
+        '<button class="btn-dismiss-kc" onclick="confirmKC('+ev.id+',\'dismiss\')">Dismiss</button>'+
+        '</div></div>';
+    }).join('');
+  }catch(e){document.getElementById('kc-events-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+async function confirmKC(id,action){
+  try{
+    await fetch('/api/darkweb-v2/killchain/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event_id:id,action:action})});
+    loadKillChain(); checkKCP();
+  }catch(e){alert('Error: '+e.message);}
+}
+async function loadStats(){
+  try{
+    var data=await fetch('/api/darkweb-v2/stats').then(function(r){return r.json();});
+    st('stat-watchlist',data.watchlist_count||0);
+    st('stat-hits',data.total_hits||0);
+    if(data.total_victims){ const el=document.getElementById('tor-stat-victims'); if(el) el.textContent=Number(data.total_victims).toLocaleString(); }
+    st('stat-typo',data.typosquats||0);
+    st('stat-mempool',data.mempool_alerts||0);
+    st('stat-precode',data.precode_alerts||0);
+    st('stat-stealer',data.stealer_indicators||0);
+    st('stat-killchain',data.pending_kill_chain||0);
+    st('stat-supply',data.supply_chain_risks||0);
+  }catch(e){}
+}
+async function checkKCP(){
+  try{
+    var data=await fetch('/api/darkweb-v2/killchain/pending').then(function(r){return r.json();});
+    var c=(data.events||[]).length;
+    var banner=document.getElementById('kc-banner');
+    var badge=document.getElementById('kc-tab-badge');
+    var urgent=document.getElementById('kc-urgent');
+    var kcs=document.getElementById('kc-engine-status');
+    if(c>0){
+      banner.style.display='flex';
+      document.getElementById('kc-banner-count').textContent=c+(c===1?' event':' events');
+      badge.style.display='inline-flex';
+      urgent.style.display='';
+      kcs.innerHTML='<span class="err">'+c+' pending — review required</span>';
+    } else {
+      banner.style.display='none';
+      badge.style.display='none';
+      urgent.style.display='none';
+      kcs.innerHTML='<span class="ok">No pending events</span>';
+    }
+  }catch(e){}
+}
+function st(id,val){var e=document.getElementById(id);if(e) e.textContent=val;}
+function esc(s){if(s===null||s===undefined)return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fd(s){if(!s)return '—';try{return new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}catch(e){return s;}}
+function fu(v){if(!v)return '?';return Number(v).toLocaleString('en-US',{maximumFractionDigits:0});}
+function empt(icon,msg){return '<div class="empty-state"><i class="'+icon+'"></i><p>'+esc(msg)+'</p></div>';}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+
+// ── Telegram Intel ────────────────────────────────────────────────
+async function loadTgStats(){
+  try{
+    var d=await fetch('/api/telegram/stats').then(function(r){return r.json();});
+    st('tg-channels', d.active_channels||0);
+    st('tg-messages', d.total_messages||0);
+    st('tg-high',     d.high_priority||0);
+    st('tg-iocs',     d.total_iocs||0);
+  }catch(e){}
+}
+async function loadTgChannels(){
+  try{
+    var d=await fetch('/api/telegram/channels').then(function(r){return r.json();});
+    var el=document.getElementById('tg-channels-list');
+    if(!el) return;
+    el.innerHTML=(d.channels||[]).map(function(c){
+      return '<span class="tg-ch-pill">@'+esc(c.username)+
+        '<button onclick="removeTgChannel(\''+esc(c.username)+'\')">&times;</button></span>';
+    }).join('');
+  }catch(e){}
+}
+async function addTgChannel(){
+  var inp=document.getElementById('tg-ch-input');
+  var val=(inp.value||'').trim().replace(/^@/,'');
+  if(!val) return;
+  try{
+    await fetch('/api/telegram/channels/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:val})});
+    inp.value=''; loadTgChannels();
+  }catch(e){alert('Error: '+e.message);}
+}
+async function removeTgChannel(u){
+  if(!confirm('Remove @'+u+'?')) return;
+  await fetch('/api/telegram/channels/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u})});
+  loadTgChannels();
+}
+async function fetchTelegram(){
+  var area=document.getElementById('tg-fetch-area');
+  area.style.display='';
+  var fill=document.getElementById('tg-fill');
+  var msg=document.getElementById('tg-fetch-msg');
+  fill.style.width='20%'; msg.textContent='Connecting to Telegram...';
+  try{
+    var d=await fetch('/api/telegram/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({limit:50})}).then(function(r){return r.json();});
+    if(d.error) throw new Error(d.error);
+    fill.style.width='100%'; msg.textContent='Done! '+d.processed+' new messages';
+    loadTgStats(); loadTgMessages();
+    setTimeout(function(){area.style.display='none'; fill.style.width='0%';},2000);
+  }catch(e){
+    msg.textContent='Error: '+e.message;
+    setTimeout(function(){area.style.display='none';},3000);
+  }
+}
+async function loadTgMessages(){
+  var priority=document.getElementById('tg-filter-priority');
+  var pri=priority?priority.value:'';
+  var url='/api/telegram/messages?limit=200'+(pri?'&priority='+pri:'');
+  try{
+    var d=await fetch(url).then(function(r){return r.json();});
+    var msgs=d.messages||[];
+    var countEl=document.getElementById('tg-msg-count');
+    if(countEl) countEl.textContent=msgs.length+' messages';
+    var list=document.getElementById('tg-messages-list');
+    if(!list) return;
+    if(!msgs.length){
+      list.innerHTML='<div class="empty-state"><i class="fab fa-telegram"></i><p>No messages — click Fetch Now</p></div>';
+      return;
+    }
+    list.innerHTML=msgs.map(function(m){
+      var iocs={};
+      try{iocs=JSON.parse(m.iocs||'{}');}catch(e){}
+      var chips=[];
+      Object.keys(iocs).forEach(function(type){
+        (iocs[type]||[]).slice(0,3).forEach(function(val){
+          chips.push('<span class="tg-ioc-chip '+type+'">'+esc(val.substring(0,35))+'</span>');
+        });
+      });
+      var p=m.priority||'normal';
+      return '<div class="tg-msg-card pri-'+p+'">'+
+        '<div class="tg-msg-top"><span class="tg-ch-name">@'+esc(m.channel||'')+'</span>'+
+        '<span class="tg-pri-badge '+p+'">'+p+'</span>'+
+        '<span class="tg-msg-date">'+fd(m.date||m.created_at)+'</span></div>'+
+        '<div class="tg-msg-text">'+esc((m.text||'').substring(0,400))+(m.text&&m.text.length>400?'…':'')+'</div>'+
+        (chips.length?'<div class="tg-ioc-chips">'+chips.join('')+'</div>':'')+
+        '</div>';
+    }).join('');
+  }catch(e){
+    var list=document.getElementById('tg-messages-list');
+    if(list) list.innerHTML='<div class="empty-state"><p>'+esc(e.message)+'</p></div>';
+  }
+}
+
+// ── Quick Intel (v1 upgraded) ─────────────────────────────────────
+async function runQuickIntel(){
+  var kw = document.getElementById('qi-keyword').value.trim();
+  if(!kw) return;
+  showQIProgress(20, 'Searching GitHub, RansomLook, paste sites...');
+  document.getElementById('qi-empty').style.display='none';
+  document.getElementById('qi-results').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/quick-intel', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({keyword: kw})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total + ' results');
+    renderQuickIntel(d);
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 1500);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+async function runFullMonitor(){
+  showQIProgress(10, 'Scanning all watchlist keywords...');
+  document.getElementById('qi-empty').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/scan', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({hours:24})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total_findings + ' findings saved to Paste Hits');
+    loadHits();
+    activateTab('hits');
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 2000);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+function showQIProgress(pct, msg){
+  var p = document.getElementById('qi-progress');
+  p.style.display = '';
+  document.getElementById('qi-fill').style.width = pct+'%';
+  document.getElementById('qi-msg').textContent = msg;
+}
+
+function renderQuickIntel(d){
+  document.getElementById('qi-results').style.display = '';
+  // Summary
+  document.getElementById('qi-summary').innerHTML =
+    qiStat(d.critical || d.ransomware.length, 'Critical', true) +
+    qiStat(d.github.length, 'GitHub') +
+    qiStat(d.pastes.length, 'Pastes') +
+    qiStat(d.total, 'Total');
+
+  // Ransomware
+  var rl = d.ransomware || [];
+  document.getElementById('qi-ransom-count').textContent = rl.length;
+  if(rl.length){
+    document.getElementById('qi-ransomware-section').style.display='';
+    document.getElementById('qi-ransomware-list').innerHTML = rl.map(function(r){
+      return '<div class="qi-result-card critical">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'ransomlook')+'</span>'+
+        '<span style="font-size:0.62rem;font-weight:700;color:#ff4444">'+esc(r.group||'')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">View ↗</a>':'')+
+        '</div>'+
+        '<div class="qi-title">'+esc(r.title||'')+'</div>'+
+        (r.snippet?'<div class="qi-snippet">'+esc(r.snippet)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // GitHub
+  var gh = d.github || [];
+  document.getElementById('qi-github-count').textContent = gh.length;
+  if(gh.length){
+    document.getElementById('qi-github-section').style.display='';
+    document.getElementById('qi-github-list').innerHTML = gh.map(function(r){
+      return '<div class="qi-result-card '+(r.severity||'medium')+'">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'github')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||r.repo||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div>'+
+        (r.repo?'<div class="qi-snippet">Repo: '+esc(r.repo)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // Pastes
+  var ps = d.pastes || [];
+  document.getElementById('qi-paste-count').textContent = ps.length;
+  if(ps.length){
+    document.getElementById('qi-paste-section').style.display='';
+    document.getElementById('qi-paste-list').innerHTML = ps.map(function(r){
+      return '<div class="qi-result-card medium">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'paste')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div></div>';
+    }).join('');
+  }
+
+  // Breach
+  var br = d.breach || {};
+  var bHtml = '<div class="qi-breach-box">';
+  if(br.found !== null && br.found !== undefined){
+    bHtml += '<div style="font-size:0.85rem;color:'+(br.found>0?'#ff4444':'#64c864')+';font-weight:700">'+(br.found>0?br.found+' breach records found':'No breaches found')+'</div>';
+    if(br.sources && br.sources.length){
+      bHtml += '<div style="font-size:0.75rem;color:var(--muted);margin-top:0.25rem">Sources: '+esc(br.sources.slice(0,5).join(', '))+'</div>';
+    }
+  }
+  if(br.check_urls){
+    bHtml += '<div class="qi-breach-links">';
+    Object.keys(br.check_urls).forEach(function(name){
+      bHtml += '<a class="qi-breach-link" href="'+esc(br.check_urls[name])+'" target="_blank">'+esc(name)+'</a>';
+    });
+    bHtml += '</div>';
+  }
+  bHtml += '</div>';
+  document.getElementById('qi-breach-list').innerHTML = bHtml;
+
+  // Dorks
+  var dorks = d.dorks || {};
+  document.getElementById('qi-dorks-list').innerHTML = Object.keys(dorks).map(function(site){
+    return '<a class="qi-dork-link" href="'+esc(dorks[site])+'" target="_blank">'+esc(site)+'</a>';
+  }).join('');
+}
+
+function qiStat(val, label, crit){
+  return '<div class="qi-stat-box'+(crit?' crit':'')+'"><div class="qsv">'+(val||0)+'</div><div class="qsl">'+label+'</div></div>';
+}
+
+// ── Quick Intel (v1 upgraded) ─────────────────────────────────────
+async function runQuickIntel(){
+  var kw = document.getElementById('qi-keyword').value.trim();
+  if(!kw) return;
+  showQIProgress(20, 'Searching GitHub, RansomLook, paste sites...');
+  document.getElementById('qi-empty').style.display='none';
+  document.getElementById('qi-results').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/quick-intel', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({keyword: kw})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total + ' results');
+    renderQuickIntel(d);
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 1500);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+async function runFullMonitor(){
+  showQIProgress(10, 'Scanning all watchlist keywords...');
+  document.getElementById('qi-empty').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/scan', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({hours:24})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total_findings + ' findings saved to Paste Hits');
+    loadHits();
+    activateTab('hits');
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 2000);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+function showQIProgress(pct, msg){
+  var p = document.getElementById('qi-progress');
+  p.style.display = '';
+  document.getElementById('qi-fill').style.width = pct+'%';
+  document.getElementById('qi-msg').textContent = msg;
+}
+
+function renderQuickIntel(d){
+  document.getElementById('qi-results').style.display = '';
+  // Summary
+  document.getElementById('qi-summary').innerHTML =
+    qiStat(d.critical || d.ransomware.length, 'Critical', true) +
+    qiStat(d.github.length, 'GitHub') +
+    qiStat(d.pastes.length, 'Pastes') +
+    qiStat(d.total, 'Total');
+
+  // Ransomware
+  var rl = d.ransomware || [];
+  document.getElementById('qi-ransom-count').textContent = rl.length;
+  if(rl.length){
+    document.getElementById('qi-ransomware-section').style.display='';
+    document.getElementById('qi-ransomware-list').innerHTML = rl.map(function(r){
+      return '<div class="qi-result-card critical">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'ransomlook')+'</span>'+
+        '<span style="font-size:0.62rem;font-weight:700;color:#ff4444">'+esc(r.group||'')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">View ↗</a>':'')+
+        '</div>'+
+        '<div class="qi-title">'+esc(r.title||'')+'</div>'+
+        (r.snippet?'<div class="qi-snippet">'+esc(r.snippet)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // GitHub
+  var gh = d.github || [];
+  document.getElementById('qi-github-count').textContent = gh.length;
+  if(gh.length){
+    document.getElementById('qi-github-section').style.display='';
+    document.getElementById('qi-github-list').innerHTML = gh.map(function(r){
+      return '<div class="qi-result-card '+(r.severity||'medium')+'">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'github')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||r.repo||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div>'+
+        (r.repo?'<div class="qi-snippet">Repo: '+esc(r.repo)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // Pastes
+  var ps = d.pastes || [];
+  document.getElementById('qi-paste-count').textContent = ps.length;
+  if(ps.length){
+    document.getElementById('qi-paste-section').style.display='';
+    document.getElementById('qi-paste-list').innerHTML = ps.map(function(r){
+      return '<div class="qi-result-card medium">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'paste')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div></div>';
+    }).join('');
+  }
+
+  // Breach
+  var br = d.breach || {};
+  var bHtml = '<div class="qi-breach-box">';
+  if(br.found !== null && br.found !== undefined){
+    bHtml += '<div style="font-size:0.85rem;color:'+(br.found>0?'#ff4444':'#64c864')+';font-weight:700">'+(br.found>0?br.found+' breach records found':'No breaches found')+'</div>';
+    if(br.sources && br.sources.length){
+      bHtml += '<div style="font-size:0.75rem;color:var(--muted);margin-top:0.25rem">Sources: '+esc(br.sources.slice(0,5).join(', '))+'</div>';
+    }
+  }
+  if(br.check_urls){
+    bHtml += '<div class="qi-breach-links">';
+    Object.keys(br.check_urls).forEach(function(name){
+      bHtml += '<a class="qi-breach-link" href="'+esc(br.check_urls[name])+'" target="_blank">'+esc(name)+'</a>';
+    });
+    bHtml += '</div>';
+  }
+  bHtml += '</div>';
+  document.getElementById('qi-breach-list').innerHTML = bHtml;
+
+  // Dorks
+  var dorks = d.dorks || {};
+  document.getElementById('qi-dorks-list').innerHTML = Object.keys(dorks).map(function(site){
+    return '<a class="qi-dork-link" href="'+esc(dorks[site])+'" target="_blank">'+esc(site)+'</a>';
+  }).join('');
+}
+
+function qiStat(val, label, crit){
+  return '<div class="qi-stat-box'+(crit?' crit':'')+'"><div class="qsv">'+(val||0)+'</div><div class="qsl">'+label+'</div></div>';
+}
+
+// ── Quick Intel (v1 upgraded) ─────────────────────────────────────
+async function runQuickIntel(){
+  var kw = document.getElementById('qi-keyword').value.trim();
+  if(!kw) return;
+  showQIProgress(20, 'Searching GitHub, RansomLook, paste sites...');
+  document.getElementById('qi-empty').style.display='none';
+  document.getElementById('qi-results').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/quick-intel', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({keyword: kw})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total + ' results');
+    renderQuickIntel(d);
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 1500);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+async function runFullMonitor(){
+  showQIProgress(10, 'Scanning all watchlist keywords...');
+  document.getElementById('qi-empty').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/scan', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({hours:24})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total_findings + ' findings saved to Paste Hits');
+    loadHits();
+    activateTab('hits');
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 2000);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+function showQIProgress(pct, msg){
+  var p = document.getElementById('qi-progress');
+  p.style.display = '';
+  document.getElementById('qi-fill').style.width = pct+'%';
+  document.getElementById('qi-msg').textContent = msg;
+}
+
+function renderQuickIntel(d){
+  document.getElementById('qi-results').style.display = '';
+  // Summary
+  document.getElementById('qi-summary').innerHTML =
+    qiStat(d.critical || d.ransomware.length, 'Critical', true) +
+    qiStat(d.github.length, 'GitHub') +
+    qiStat(d.pastes.length, 'Pastes') +
+    qiStat(d.total, 'Total');
+
+  // Ransomware
+  var rl = d.ransomware || [];
+  document.getElementById('qi-ransom-count').textContent = rl.length;
+  if(rl.length){
+    document.getElementById('qi-ransomware-section').style.display='';
+    document.getElementById('qi-ransomware-list').innerHTML = rl.map(function(r){
+      return '<div class="qi-result-card critical">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'ransomlook')+'</span>'+
+        '<span style="font-size:0.62rem;font-weight:700;color:#ff4444">'+esc(r.group||'')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">View ↗</a>':'')+
+        '</div>'+
+        '<div class="qi-title">'+esc(r.title||'')+'</div>'+
+        (r.snippet?'<div class="qi-snippet">'+esc(r.snippet)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // GitHub
+  var gh = d.github || [];
+  document.getElementById('qi-github-count').textContent = gh.length;
+  if(gh.length){
+    document.getElementById('qi-github-section').style.display='';
+    document.getElementById('qi-github-list').innerHTML = gh.map(function(r){
+      return '<div class="qi-result-card '+(r.severity||'medium')+'">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'github')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||r.repo||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div>'+
+        (r.repo?'<div class="qi-snippet">Repo: '+esc(r.repo)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // Pastes
+  var ps = d.pastes || [];
+  document.getElementById('qi-paste-count').textContent = ps.length;
+  if(ps.length){
+    document.getElementById('qi-paste-section').style.display='';
+    document.getElementById('qi-paste-list').innerHTML = ps.map(function(r){
+      return '<div class="qi-result-card medium">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'paste')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div></div>';
+    }).join('');
+  }
+
+  // Breach
+  var br = d.breach || {};
+  var bHtml = '<div class="qi-breach-box">';
+  if(br.found !== null && br.found !== undefined){
+    bHtml += '<div style="font-size:0.85rem;color:'+(br.found>0?'#ff4444':'#64c864')+';font-weight:700">'+(br.found>0?br.found+' breach records found':'No breaches found')+'</div>';
+    if(br.sources && br.sources.length){
+      bHtml += '<div style="font-size:0.75rem;color:var(--muted);margin-top:0.25rem">Sources: '+esc(br.sources.slice(0,5).join(', '))+'</div>';
+    }
+  }
+  if(br.check_urls){
+    bHtml += '<div class="qi-breach-links">';
+    Object.keys(br.check_urls).forEach(function(name){
+      bHtml += '<a class="qi-breach-link" href="'+esc(br.check_urls[name])+'" target="_blank">'+esc(name)+'</a>';
+    });
+    bHtml += '</div>';
+  }
+  bHtml += '</div>';
+  document.getElementById('qi-breach-list').innerHTML = bHtml;
+
+  // Dorks
+  var dorks = d.dorks || {};
+  document.getElementById('qi-dorks-list').innerHTML = Object.keys(dorks).map(function(site){
+    return '<a class="qi-dork-link" href="'+esc(dorks[site])+'" target="_blank">'+esc(site)+'</a>';
+  }).join('');
+}
+
+function qiStat(val, label, crit){
+  return '<div class="qi-stat-box'+(crit?' crit':'')+'"><div class="qsv">'+(val||0)+'</div><div class="qsl">'+label+'</div></div>';
+}
+
+// ── Quick Intel (v1 upgraded) ─────────────────────────────────────
+async function runQuickIntel(){
+  var kw = document.getElementById('qi-keyword').value.trim();
+  if(!kw) return;
+  showQIProgress(20, 'Searching GitHub, RansomLook, paste sites...');
+  document.getElementById('qi-empty').style.display='none';
+  document.getElementById('qi-results').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/quick-intel', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({keyword: kw})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total + ' results');
+    renderQuickIntel(d);
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 1500);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+async function runFullMonitor(){
+  showQIProgress(10, 'Scanning all watchlist keywords...');
+  document.getElementById('qi-empty').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/scan', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({hours:24})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total_findings + ' findings saved to Paste Hits');
+    loadHits();
+    activateTab('hits');
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 2000);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+function showQIProgress(pct, msg){
+  var p = document.getElementById('qi-progress');
+  p.style.display = '';
+  document.getElementById('qi-fill').style.width = pct+'%';
+  document.getElementById('qi-msg').textContent = msg;
+}
+
+function renderQuickIntel(d){
+  document.getElementById('qi-results').style.display = '';
+  // Summary
+  document.getElementById('qi-summary').innerHTML =
+    qiStat(d.critical || d.ransomware.length, 'Critical', true) +
+    qiStat(d.github.length, 'GitHub') +
+    qiStat(d.pastes.length, 'Pastes') +
+    qiStat(d.total, 'Total');
+
+  // Ransomware
+  var rl = d.ransomware || [];
+  document.getElementById('qi-ransom-count').textContent = rl.length;
+  if(rl.length){
+    document.getElementById('qi-ransomware-section').style.display='';
+    document.getElementById('qi-ransomware-list').innerHTML = rl.map(function(r){
+      return '<div class="qi-result-card critical">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'ransomlook')+'</span>'+
+        '<span style="font-size:0.62rem;font-weight:700;color:#ff4444">'+esc(r.group||'')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">View ↗</a>':'')+
+        '</div>'+
+        '<div class="qi-title">'+esc(r.title||'')+'</div>'+
+        (r.snippet?'<div class="qi-snippet">'+esc(r.snippet)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // GitHub
+  var gh = d.github || [];
+  document.getElementById('qi-github-count').textContent = gh.length;
+  if(gh.length){
+    document.getElementById('qi-github-section').style.display='';
+    document.getElementById('qi-github-list').innerHTML = gh.map(function(r){
+      return '<div class="qi-result-card '+(r.severity||'medium')+'">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'github')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||r.repo||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div>'+
+        (r.repo?'<div class="qi-snippet">Repo: '+esc(r.repo)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // Pastes
+  var ps = d.pastes || [];
+  document.getElementById('qi-paste-count').textContent = ps.length;
+  if(ps.length){
+    document.getElementById('qi-paste-section').style.display='';
+    document.getElementById('qi-paste-list').innerHTML = ps.map(function(r){
+      return '<div class="qi-result-card medium">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'paste')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div></div>';
+    }).join('');
+  }
+
+  // Breach
+  var br = d.breach || {};
+  var bHtml = '<div class="qi-breach-box">';
+  if(br.found !== null && br.found !== undefined){
+    bHtml += '<div style="font-size:0.85rem;color:'+(br.found>0?'#ff4444':'#64c864')+';font-weight:700">'+(br.found>0?br.found+' breach records found':'No breaches found')+'</div>';
+    if(br.sources && br.sources.length){
+      bHtml += '<div style="font-size:0.75rem;color:var(--muted);margin-top:0.25rem">Sources: '+esc(br.sources.slice(0,5).join(', '))+'</div>';
+    }
+  }
+  if(br.check_urls){
+    bHtml += '<div class="qi-breach-links">';
+    Object.keys(br.check_urls).forEach(function(name){
+      bHtml += '<a class="qi-breach-link" href="'+esc(br.check_urls[name])+'" target="_blank">'+esc(name)+'</a>';
+    });
+    bHtml += '</div>';
+  }
+  bHtml += '</div>';
+  document.getElementById('qi-breach-list').innerHTML = bHtml;
+
+  // Dorks
+  var dorks = d.dorks || {};
+  document.getElementById('qi-dorks-list').innerHTML = Object.keys(dorks).map(function(site){
+    return '<a class="qi-dork-link" href="'+esc(dorks[site])+'" target="_blank">'+esc(site)+'</a>';
+  }).join('');
+}
+
+function qiStat(val, label, crit){
+  return '<div class="qi-stat-box'+(crit?' crit':'')+'"><div class="qsv">'+(val||0)+'</div><div class="qsl">'+label+'</div></div>';
+}
+
+// ── Quick Intel (v1 upgraded) ─────────────────────────────────────
+async function runQuickIntel(){
+  var kw = document.getElementById('qi-keyword').value.trim();
+  if(!kw) return;
+  showQIProgress(20, 'Searching GitHub, RansomLook, paste sites...');
+  document.getElementById('qi-empty').style.display='none';
+  document.getElementById('qi-results').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/quick-intel', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({keyword: kw})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total + ' results');
+    renderQuickIntel(d);
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 1500);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+async function runFullMonitor(){
+  showQIProgress(10, 'Scanning all watchlist keywords...');
+  document.getElementById('qi-empty').style.display='none';
+  try{
+    var d = await fetch('/api/darkweb/scan', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({hours:24})
+    }).then(function(r){return r.json();});
+    showQIProgress(100, 'Done! ' + d.total_findings + ' findings saved to Paste Hits');
+    loadHits();
+    activateTab('hits');
+    setTimeout(function(){document.getElementById('qi-progress').style.display='none';}, 2000);
+  }catch(e){
+    showQIProgress(0, 'Error: '+e.message);
+  }
+}
+
+function showQIProgress(pct, msg){
+  var p = document.getElementById('qi-progress');
+  p.style.display = '';
+  document.getElementById('qi-fill').style.width = pct+'%';
+  document.getElementById('qi-msg').textContent = msg;
+}
+
+function renderQuickIntel(d){
+  document.getElementById('qi-results').style.display = '';
+  // Summary
+  document.getElementById('qi-summary').innerHTML =
+    qiStat(d.critical || d.ransomware.length, 'Critical', true) +
+    qiStat(d.github.length, 'GitHub') +
+    qiStat(d.pastes.length, 'Pastes') +
+    qiStat(d.total, 'Total');
+
+  // Ransomware
+  var rl = d.ransomware || [];
+  document.getElementById('qi-ransom-count').textContent = rl.length;
+  if(rl.length){
+    document.getElementById('qi-ransomware-section').style.display='';
+    document.getElementById('qi-ransomware-list').innerHTML = rl.map(function(r){
+      return '<div class="qi-result-card critical">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'ransomlook')+'</span>'+
+        '<span style="font-size:0.62rem;font-weight:700;color:#ff4444">'+esc(r.group||'')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">View ↗</a>':'')+
+        '</div>'+
+        '<div class="qi-title">'+esc(r.title||'')+'</div>'+
+        (r.snippet?'<div class="qi-snippet">'+esc(r.snippet)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // GitHub
+  var gh = d.github || [];
+  document.getElementById('qi-github-count').textContent = gh.length;
+  if(gh.length){
+    document.getElementById('qi-github-section').style.display='';
+    document.getElementById('qi-github-list').innerHTML = gh.map(function(r){
+      return '<div class="qi-result-card '+(r.severity||'medium')+'">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'github')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||r.repo||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div>'+
+        (r.repo?'<div class="qi-snippet">Repo: '+esc(r.repo)+'</div>':'')+
+        '</div>';
+    }).join('');
+  }
+
+  // Pastes
+  var ps = d.pastes || [];
+  document.getElementById('qi-paste-count').textContent = ps.length;
+  if(ps.length){
+    document.getElementById('qi-paste-section').style.display='';
+    document.getElementById('qi-paste-list').innerHTML = ps.map(function(r){
+      return '<div class="qi-result-card medium">'+
+        '<div class="qi-result-top"><span class="qi-src-badge">'+esc(r.source||'paste')+'</span>'+
+        (r.url?'<a class="qi-link" href="'+esc(r.url)+'" target="_blank">'+esc(r.title||'View')+'</a>':'<span class="qi-title">'+esc(r.title||'')+'</span>')+
+        '</div></div>';
+    }).join('');
+  }
+
+  // Breach
+  var br = d.breach || {};
+  var bHtml = '<div class="qi-breach-box">';
+  if(br.found !== null && br.found !== undefined){
+    bHtml += '<div style="font-size:0.85rem;color:'+(br.found>0?'#ff4444':'#64c864')+';font-weight:700">'+(br.found>0?br.found+' breach records found':'No breaches found')+'</div>';
+    if(br.sources && br.sources.length){
+      bHtml += '<div style="font-size:0.75rem;color:var(--muted);margin-top:0.25rem">Sources: '+esc(br.sources.slice(0,5).join(', '))+'</div>';
+    }
+  }
+  if(br.check_urls){
+    bHtml += '<div class="qi-breach-links">';
+    Object.keys(br.check_urls).forEach(function(name){
+      bHtml += '<a class="qi-breach-link" href="'+esc(br.check_urls[name])+'" target="_blank">'+esc(name)+'</a>';
+    });
+    bHtml += '</div>';
+  }
+  bHtml += '</div>';
+  document.getElementById('qi-breach-list').innerHTML = bHtml;
+
+  // Dorks
+  var dorks = d.dorks || {};
+  document.getElementById('qi-dorks-list').innerHTML = Object.keys(dorks).map(function(site){
+    return '<a class="qi-dork-link" href="'+esc(dorks[site])+'" target="_blank">'+esc(site)+'</a>';
+  }).join('');
+}
+
+function qiStat(val, label, crit){
+  return '<div class="qi-stat-box'+(crit?' crit':'')+'"><div class="qsv">'+(val||0)+'</div><div class="qsl">'+label+'</div></div>';
+}
+
+loadStats();
+checkKCP();
+loadTgStats();
+setInterval(checkKCP,30000);
+
+// ── TOR DARK WEB INTELLIGENCE JS ─────────────────────────────────────────────
+let _allVictims=[], _shownVictims=50;
+
+function showDWTab(name){
+  document.querySelectorAll('.dw-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.dw-tab-panel').forEach(p=>p.classList.remove('active'));
+  const tabs = ['victims','feed','search','groups','predictions'];
+  document.querySelectorAll('.dw-tab').forEach((t,i)=>{
+    if(tabs[i]===name) t.classList.add('active');
+  });
+  const panel = document.getElementById('dwtab-'+name);
+  if(panel) panel.classList.add('active');
+  if(name==='feed') loadFeed();
+  if(name==='groups') loadGroups();
+  if(name==='predictions') loadDWPredictions();
+}
+
+function severityColor(s){
+  if(s==='CRITICAL') return '#ff3333';
+  if(s==='HIGH') return '#ff6b35';
+  if(s==='MEDIUM') return '#ffc107';
+  return '#22c55e';
+}
+
+function fmtDate(d){
+  if(!d) return '';
+  try{ return new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+  catch{ return String(d).slice(0,10); }
+}
+
+function loadTorStatus(){
+  fetch('/api/darkweb/tor/status',{credentials:'include'})
+    .then(r=>r.json()).then(d=>{
+      const tor=d.tor||{};
+      const chip=document.getElementById('tor-status-chip');
+      const ipEl=document.getElementById('tor-ip-display');
+      const lastEl=document.getElementById('tor-last-scan');
+      if(!chip) return;
+      if(tor.is_connected){
+        chip.textContent='● TOR ACTIVE';
+        chip.style.cssText='padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)';
+        if(tor.tor_ip && ipEl) ipEl.textContent='Exit: '+tor.tor_ip;
+      } else {
+        chip.textContent='● TOR OFFLINE';
+        chip.style.cssText='padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;background:rgba(239,68,68,0.1);color:#ef4444;border:1px solid rgba(239,68,68,0.2)';
+      }
+      if(tor.last_check && lastEl) lastEl.textContent='Last: '+new Date(tor.last_check).toLocaleTimeString();
+      if(tor.total_victims){ const el=document.getElementById('tor-stat-victims'); if(el) el.textContent=Number(tor.total_victims).toLocaleString(); }
+      if(tor.sites_checked){ const el=document.getElementById('tor-stat-online'); if(el) el.textContent=tor.sites_checked; }
+    }).catch(()=>{});
+}
+
+function loadVictims(){
+  fetch('/api/darkweb/tor/victims?limit=500',{credentials:'include'})
+    .then(r=>r.json()).then(d=>{
+      _allVictims=d.victims||[];
+      const groupNames=[...new Set(_allVictims.map(v=>v.group_name).filter(Boolean))].sort();
+      const sel=document.getElementById('victim-group-filter');
+      if(sel){
+        const cur=sel.value;
+        sel.innerHTML='<option value="">All Groups ('+groupNames.length+')</option>';
+        groupNames.forEach(g=>{
+          const cnt=_allVictims.filter(v=>v.group_name===g).length;
+          sel.innerHTML+=`<option value="${g}">${g} (${cnt})</option>`;
+        });
+        sel.value=cur;
+      }
+      const el=document.getElementById('tor-stat-groups');
+      if(el) el.textContent=groupNames.length;
+      const crit=_allVictims.filter(v=>['Healthcare','Government','Energy & Utilities','Finance & Banking'].includes(v.victim_sector)).length;
+      const critEl=document.getElementById('tor-stat-crit');
+      if(critEl) critEl.textContent=crit.toLocaleString();
+      filterVictims('');
+    }).catch(()=>{});
+}
+
+function filterVictims(q){
+  const groupSel=document.getElementById('victim-group-filter');
+  const sectorSel=document.getElementById('victim-sector-filter');
+  const group=groupSel?groupSel.value:'';
+  const sector=sectorSel?sectorSel.value:'';
+  const ql=(q||'').toLowerCase();
+  let filtered=_allVictims.filter(v=>{
+    if(group && v.group_name!==group) return false;
+    if(sector && v.victim_sector!==sector) return false;
+    if(ql && !String(v.victim_name||'').toLowerCase().includes(ql) &&
+       !String(v.group_name||'').toLowerCase().includes(ql) &&
+       !String(v.victim_sector||'').toLowerCase().includes(ql)) return false;
+    return true;
+  });
+  const countEl=document.getElementById('victim-count');
+  if(countEl) countEl.textContent=filtered.length.toLocaleString()+' victims';
+  const list=document.getElementById('victims-list');
+  if(!list) return;
+  const shown=filtered.slice(0,_shownVictims);
+  const isCrit=v=>['Healthcare','Government','Energy & Utilities','Finance & Banking'].includes(v.victim_sector);
+  list.innerHTML=shown.map((v,i)=>{
+    const crit=isCrit(v);
+    const col=crit?'#ff3333':'#ff6b35';
+    const bg=crit?'rgba(255,51,51,0.08)':'rgba(255,107,53,0.08)';
+    const id='vic-'+i+'-'+Date.now();
+    return `<div style="background:#0e0e14;border:1px solid #2a2a30;border-left:3px solid ${col};border-radius:8px;margin-bottom:6px;overflow:hidden">
+      <div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'" style="padding:10px 14px;display:flex;align-items:center;gap:10px;cursor:pointer">
+        <span style="padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;background:${bg};color:${col};border:1px solid ${col}30;white-space:nowrap;flex-shrink:0">${v.group_name||'unknown'}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600;color:#e8e8ec;margin-bottom:2px">${v.victim_name||''}</div>
+          <div style="display:flex;gap:10px;font-size:11px;color:#8e8e9e;flex-wrap:wrap">
+            ${v.victim_sector&&v.victim_sector!='Unknown'?`<span>🎯 ${v.victim_sector}</span>`:''}
+            ${v.victim_country?`<span>🌍 ${v.victim_country}</span>`:''}
+            ${v.published_at?`<span>📅 ${fmtDate(v.published_at)}</span>`:''}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+          <span style="padding:2px 7px;border-radius:3px;font-size:9px;font-weight:700;background:${bg};color:${col}">${crit?'CRITICAL':'HIGH'}</span>
+          <span style="color:#4a4a5a;font-size:14px">▶</span>
+        </div>
+      </div>
+      <div style="display:none;padding:12px 14px;border-top:1px solid #1a1a1e;background:#080810">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
+          <div>
+            <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px">Ransomware Group</div>
+            <div style="font-size:13px;font-weight:700;color:${col}">${v.group_name||'unknown'}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px">Target Sector</div>
+            <div style="font-size:13px;color:#e8e8ec">${v.victim_sector||'Unknown'}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px">Country</div>
+            <div style="font-size:13px;color:#e8e8ec">${v.victim_country||'Unknown'}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px">Discovered</div>
+            <div style="font-size:13px;color:#e8e8ec">${fmtDate(v.published_at)||'Unknown'}</div>
+          </div>
+        </div>
+        ${v.description&&v.description!='Victim posted by '+v.group_name+' ransomware group'?`
+        <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px">Description</div>
+        <div style="font-size:12px;color:#c8c8d2;line-height:1.6;padding:8px;background:#0e0e14;border-radius:6px;margin-bottom:8px">${v.description||''}</div>`:''}
+        ${v.website?`<div style="font-size:11px;color:#3b82f6;margin-bottom:6px">🌐 ${v.website}</div>`:''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+          <button onclick="window.open('https://www.google.com/search?q=${encodeURIComponent((v.victim_name||'')+ ' ransomware breach')}','_blank')" style="padding:4px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">🔍 Search</button>
+          <button onclick="navigator.clipboard.writeText('${(v.victim_name||'').replace(/'/g,'')}')" style="padding:4px 10px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:4px;font-size:11px;cursor:pointer">📋 Copy</button>
+          <span style="padding:4px 10px;background:${bg};color:${col};border-radius:4px;font-size:11px;border:1px solid ${col}30">Source: ${v.source||'ransomwatch'}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  const moreEl=document.getElementById('victims-load-more');
+  if(moreEl) moreEl.style.display=filtered.length>_shownVictims?'block':'none';
+}
+
+function loadMoreVictims(){
+  _shownVictims+=50;
+  const inp=document.getElementById('victim-search');
+  filterVictims(inp?inp.value:'');
+}
+
+function loadFeed(){
+  const filterEl=document.getElementById('feed-filter');
+  const filter=filterEl?filterEl.value:'';
+  fetch('/api/darkweb/tor/feed?limit=100',{credentials:'include'})
+    .then(r=>r.json()).then(d=>{
+      let items=d.feed||[];
+      if(filter) items=items.filter(i=>i.feed_type===filter);
+      const statEl=document.getElementById('tor-stat-feed');
+      if(statEl) statEl.textContent=items.length;
+      const list=document.getElementById('feed-list');
+      if(!list) return;
+      list.innerHTML=items.length
+        ?items.map(item=>{
+            const col=severityColor(item.severity||'HIGH');
+            return `<div style="border-bottom:1px solid #1a1a1e;overflow:hidden">
+              <div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'" style="padding:10px 14px;display:flex;align-items:flex-start;gap:10px;font-size:12px;cursor:pointer">
+                <div style="width:4px;border-radius:2px;background:${col};flex-shrink:0;align-self:stretch;min-height:20px"></div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:12px;font-weight:600;color:#e8e8ec;margin-bottom:3px">${item.title||''}</div>
+                  <div style="font-size:11px;color:#8e8e9e;margin-bottom:3px">${String(item.content||'').slice(0,120)}</div>
+                  <div style="font-size:10px;color:#4a4a5a">${item.source||''} · ${item.feed_type||''} · ${fmtDate(item.created_at)}</div>
+                </div>
+                <span style="padding:2px 7px;border-radius:3px;font-size:9px;font-weight:700;background:${col}20;color:${col};flex-shrink:0">${item.severity||'HIGH'}</span>
+              </div>
+              <div style="display:none;padding:10px 14px;background:#080810;font-size:12px;border-top:1px solid #1a1a1e">
+                <div style="color:#c8c8d2;line-height:1.6;margin-bottom:8px">${String(item.content||'')}</div>
+                ${item.url?`<a href="${item.url}" target="_blank" style="color:#3b82f6;font-size:11px;text-decoration:none">🔗 ${item.url.slice(0,80)}</a>`:''}
+                ${item.extra_data?`<div style="margin-top:8px;padding:8px;background:#0e0e14;border-radius:4px;font-size:10px;color:#4a4a5a;font-family:monospace">${JSON.stringify(typeof item.extra_data==='string'?JSON.parse(item.extra_data||'{}'):item.extra_data,null,2).slice(0,200)}</div>`:''}
+              </div>
+            </div>`;
+          }).join('')
+        :'<div style="padding:30px;text-align:center;color:#4a4a5a">No feed items yet — run a scan</div>';
+    }).catch(()=>{});
+}
+
+function quickSearch(q){
+  const inp=document.getElementById('tor-search-input');
+  if(inp) inp.value=q;
+  runLiveSearch();
+}
+
+function runLiveSearch(){
+  const inp=document.getElementById('tor-search-input');
+  const q=inp?inp.value.trim():'';
+  if(!q) return;
+  const status=document.getElementById('search-status');
+  const results=document.getElementById('search-results');
+  if(status){ status.style.display='block'; status.innerHTML='<span style="color:#ff6b35">⟳ Searching dark web via Tor for: <b>'+q+'</b>... (15-30 sec)</span>'; }
+  if(results) results.innerHTML='<div style="padding:20px;text-align:center;color:#4a4a5a">Searching through Tor network...</div>';
+  fetch('/api/darkweb/tor/search',{
+    method:'POST',credentials:'include',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({query:q})
+  }).then(r=>r.json()).then(d=>{
+    const items=d.results||[];
+    if(status) status.innerHTML=`<span style="color:#22c55e">✓ Found ${items.length} results for: <b>${q}</b></span>`;
+    if(results) results.innerHTML=items.length
+      ?items.map(r=>`
+        <div style="padding:12px 14px;border-bottom:1px solid #1a1a1e">
+          <div style="font-size:12px;font-weight:600;color:#e8e8ec;margin-bottom:4px">${r.title||''}</div>
+          <div style="font-size:11px;color:#8e8e9e;margin-bottom:4px">${String(r.desc||r.content||'').slice(0,200)}</div>
+          <div style="font-size:10px;color:#4a4a5a">${r.source||'Ahmia'} ${r.url?'· '+r.url.slice(0,60):''}</div>
+        </div>`).join('')
+      :'<div style="padding:30px;text-align:center;color:#4a4a5a">No results — try different keywords</div>';
+  }).catch(e=>{
+    if(status) status.innerHTML=`<span style="color:#ef4444">Error: ${e.message}</span>`;
+    if(results) results.innerHTML='<div style="padding:20px;text-align:center;color:#4a4a5a">Search failed — Tor may be slow, try again</div>';
+  });
+}
+
+function loadGroups(){
+  fetch('/api/darkweb/tor/groups?limit=100',{credentials:'include'})
+    .then(r=>r.json()).then(d=>{
+      const groups=d.groups||[];
+      const list=document.getElementById('groups-list');
+      if(!list) return;
+      list.innerHTML=groups.length
+        ?groups.map(g=>`
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #1a1a1e;font-size:12px">
+            <div style="width:8px;height:8px;border-radius:50%;background:${g.is_online?'#22c55e':'#2a2a30'};flex-shrink:0"></div>
+            <div style="flex:1;min-width:0">
+              <span style="font-weight:600;color:#e8e8ec">${g.group_name||''}</span>
+              ${g.last_post?`<span style="font-size:11px;color:#8e8e9e;margin-left:8px">${String(g.last_post).slice(0,50)}</span>`:''}
+            </div>
+            <span style="font-size:10px;color:#4a4a5a;font-family:monospace">${String(g.onion_url||'').slice(0,35)}</span>
+            <span style="font-size:10px;padding:2px 7px;border-radius:3px;background:${g.is_online?'rgba(34,197,94,0.1)':'rgba(74,74,90,0.1)'};color:${g.is_online?'#22c55e':'#4a4a5a'}">${g.is_online?'ONLINE':'OFFLINE'}</span>
+          </div>`).join('')
+        :'<div style="padding:30px;text-align:center;color:#4a4a5a">Run a scan to probe group sites</div>';
+    }).catch(()=>{});
+}
+
+function loadDWPredictions(){
+  fetch('/api/predictions?limit=50',{credentials:'include'})
+    .then(r=>r.json()).then(d=>{
+      const preds=(d.predictions||[]).filter(p=>
+        p.ai_model==='ransomwatch-live'||p.ai_model==='darkweb-intel'||
+        (p.darkweb_signal&&p.darkweb_signal!=='none'&&p.darkweb_signal!=='')
+      ).slice(0,20);
+      const list=document.getElementById('dw-predictions-list');
+      if(!list) return;
+      list.innerHTML=preds.length
+        ?preds.map(p=>{
+            const col=p.prediction_type==='CRITICAL'?'#ff3333':p.prediction_type==='HIGH'?'#ff6b35':'#ffc107';
+            return `<div style="background:#0e0e14;border:1px solid #2a2a30;border-left:3px solid ${col};border-radius:8px;padding:12px 14px;margin-bottom:8px">
+              <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+                <span style="padding:2px 7px;border-radius:3px;font-size:10px;font-weight:700;background:${col}20;color:${col}">${p.prediction_type||'HIGH'}</span>
+                <span style="padding:2px 7px;border-radius:3px;font-size:10px;font-weight:600;background:rgba(168,85,247,0.1);color:#a855f7">DARKWEB SOURCE</span>
+              </div>
+              <div style="font-size:13px;font-weight:600;color:#e8e8ec;margin-bottom:5px">${p.title||''}</div>
+              <div style="font-size:11px;color:#8e8e9e;margin-bottom:4px">${String(p.reasoning||'').slice(0,180)}</div>
+              <div style="font-size:10px;color:#4a4a5a">${p.darkweb_signal||''}</div>
+            </div>`;
+          }).join('')
+        :'<div style="padding:30px;text-align:center;color:#4a4a5a">No dark web-sourced predictions yet</div>';
+    }).catch(()=>{});
+}
+
+function runTorScan(){
+  const btn=document.getElementById('tor-scan-btn');
+  if(btn){ btn.textContent='⟳ Scanning...'; btn.disabled=true; }
+  fetch('/api/darkweb/tor/scan',{method:'POST',credentials:'include'})
+    .then(()=>{
+      setTimeout(()=>{
+        loadTorStatus(); loadVictims(); loadFeed();
+        if(btn){ btn.textContent='⟳ Scan Now'; btn.disabled=false; }
+      },25000);
+    }).catch(()=>{ if(btn){ btn.textContent='⟳ Scan Now'; btn.disabled=false; } });
+}
+
+// Init on load
+document.addEventListener('DOMContentLoaded',()=>{
+  loadTorStatus();
+  loadVictims();
+  setInterval(loadTorStatus, 30000);
+  setInterval(loadVictims, 120000);
+  setInterval(()=>{
+    const activeTab=document.querySelector('#dwtab-feed.active');
+    if(activeTab) loadFeed();
+  },30000);
+});
+// ── END TOR DARK WEB JS ───────────────────────────────────────────────────────
+
+</script>
+{%- endraw -%}
+{% endblock %}

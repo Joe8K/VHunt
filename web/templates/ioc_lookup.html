@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}IOC Lookup{% endblock %}
+{% block breadcrumb %}IOC Lookup & Enrichment{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.ph2{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;font-size:12.5px;color:#c8c8d4;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:520px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.sr4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sr3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>IOC Lookup &amp; Enrichment</h2><p>AI-powered indicator analysis · Geo · Reverse DNS · Shodan · Risk scoring</p></div>
+</div>
+
+<div class="panel" style="margin-bottom:20px">
+  <div class="pb">
+    <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <div style="font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px">IOC Value</div>
+        <input type="text" id="lookupVal" placeholder="Enter IP, domain, URL, or hash..." style="width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:10px 14px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s" onfocus="this.style.borderColor='#ff4500'" onblur="this.style.borderColor='#2a2a30'" onkeydown="if(event.key==='Enter')lookup()">
+      </div>
+      <div style="min-width:140px">
+        <div style="font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px">Type</div>
+        <select id="lookupType" style="width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:10px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none">
+          <option value="auto">Auto-detect</option>
+          <option value="ip">IP Address</option>
+          <option value="domain">Domain</option>
+          <option value="url">URL</option>
+          <option value="hash">File Hash</option>
+        </select>
+      </div>
+      <button onclick="lookup()" class="ab ab-p" id="lookupBtn" style="padding:10px 24px">⊕ Analyze</button>
+    </div>
+    <!-- Quick examples -->
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span style="font-size:11px;color:#4a4a5a">Try:</span>
+      {% for example in ['8.8.8.8', 'malware-site.com', 'https://phishing.example.com/login', '44d88612fea8a8f36de82e1278abb02f'] %}
+      <button onclick="document.getElementById('lookupVal').value='{{ example }}';lookup()" style="background:#202025;border:1px solid #2a2a30;color:#4a4a5a;padding:3px 10px;border-radius:5px;font-size:11.5px;cursor:pointer;font-family:'JetBrains Mono',monospace;transition:all 0.15s" onmouseover="this.style.borderColor='#ff4500';this.style.color='#ff6b35'" onmouseout="this.style.borderColor='#2a2a30';this.style.color='#4a4a5a'">{{ example }}</button>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div id="lookupResult"></div>
+
+<!-- History -->
+<div id="lookupHistory" style="display:none">
+  <div class="panel">
+    <div class="ph2"><div class="pht"><span class="dot" style="background:#4a4a5a"></span>Lookup History</div></div>
+    <div id="historyList" class="pbf"></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+const history = [];
+
+async function lookup() {
+  const val = document.getElementById('lookupVal').value.trim();
+  if (!val) return;
+  const btn = document.getElementById('lookupBtn');
+  const res = document.getElementById('lookupResult');
+  btn.textContent = '⏳ Analyzing...'; btn.disabled = true;
+  res.innerHTML = '<div class="panel"><div class="pb" style="text-align:center;padding:40px"><div class="spinner-border" style="color:#ff4500;width:28px;height:28px;border-width:3px"></div><p style="color:#8e8e9e;margin-top:16px;font-size:13px">Analyzing IOC with AI...</p></div></div>';
+  try {
+    const r = await fetch('/api/ioc/lookup', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({value: val, type: document.getElementById('lookupType').value})});
+    const d = await r.json();
+    if (d.error) { res.innerHTML = `<div class="panel"><div class="pb"><div class="err">❌ ${d.error}</div></div></div>`; return; }
+
+    history.unshift({value: val, type: d.type, risk: d.analysis?.risk_level||'UNKNOWN', time: new Date().toISOString().substring(0,16)});
+    updateHistory();
+
+    const an = d.analysis || {};
+    const en = d.enrichment || {};
+    const rl = (an.risk_level||'UNKNOWN').toUpperCase();
+    const rColors = {CRITICAL:'#ff5555',HIGH:'#ff6b35',MEDIUM:'#f59e0b',LOW:'#22c55e',UNKNOWN:'#4a4a5a'};
+    const rc = rColors[rl] || '#4a4a5a';
+
+    res.innerHTML = `<div class="panel">
+      <div class="ph2">
+        <div class="pht"><span class="dot" style="background:${rc}"></span>Analysis: <span style="font-family:'JetBrains Mono',monospace;color:#ff6b35">${val}</span></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="bk bk-${rl.toLowerCase()}">${rl} RISK</span>
+          <span class="bk bk-dim">${d.type||'unknown'}</span>
+        </div>
+      </div>
+      <div class="pb">
+        ${an.summary ? `<div style="margin-bottom:18px"><div class="sl">AI Analysis Summary</div><div style="font-size:13px;color:#c8c8d4;line-height:1.7;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px">${an.summary}</div></div>` : ''}
+
+        ${Object.keys(en).length > 0 ? `<div style="margin-bottom:18px"><div class="sl">Enrichment Data</div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
+            ${Object.entries(en).map(([k,v])=>`
+              <div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:12px">
+                <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">${k.replace(/_/g,' ')}</div>
+                <div style="font-size:12.5px;color:#8e8e9e;line-height:1.5;white-space:pre-wrap;max-height:100px;overflow:hidden">${typeof v==='object'?JSON.stringify(v,null,2).substring(0,200):String(v).substring(0,200)}</div>
+              </div>`).join('')}
+          </div></div>` : ''}
+
+        ${an.indicators && an.indicators.length ? `<div style="margin-bottom:18px"><div class="sl">Threat Indicators</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            ${an.indicators.map(i=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:7px">
+              <span style="color:#ff5555;flex-shrink:0">⚠</span>
+              <span style="font-size:13px;color:#c8c8d4">${i}</span>
+            </div>`).join('')}
+          </div></div>` : ''}
+
+        ${an.recommendations && an.recommendations.length ? `<div style="margin-bottom:18px"><div class="sl" style="--c:#22c55e">Recommendations</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            ${an.recommendations.map((rec,i)=>`<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.15);border-radius:7px">
+              <span style="color:#22c55e;font-weight:700;flex-shrink:0;font-family:'JetBrains Mono',monospace">${i+1}.</span>
+              <span style="font-size:13px;color:#c8c8d4;line-height:1.5">${rec}</span>
+            </div>`).join('')}
+          </div></div>` : ''}
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="/osint" class="ab ab-g" style="font-size:12px;padding:6px 14px">🕵️ Full OSINT</a>
+          <a href="/sigma" class="ab ab-g" style="font-size:12px;padding:6px 14px">⚡ Sigma Rule</a>
+          <a href="/abuseipdb" class="ab ab-g" style="font-size:12px;padding:6px 14px">🛡 AbuseIPDB</a>
+        </div>
+      </div>
+    </div>`;
+  } catch(e) { res.innerHTML = `<div class="panel"><div class="pb"><div class="err">❌ ${e.message}</div></div></div>`; }
+  btn.textContent = '⊕ Analyze'; btn.disabled = false;
+}
+
+function updateHistory() {
+  if (!history.length) return;
+  document.getElementById('lookupHistory').style.display = '';
+  const rC = {CRITICAL:'#ff5555',HIGH:'#ff6b35',MEDIUM:'#f59e0b',LOW:'#22c55e',UNKNOWN:'#4a4a5a'};
+  document.getElementById('historyList').innerHTML = history.slice(0,10).map(h =>
+    `<div style="padding:10px 20px;border-bottom:1px solid #2a2a30;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:background 0.1s" onclick="document.getElementById('lookupVal').value='${h.value}';lookup()" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+      <span class="mv" style="color:#ff6b35">${h.value}</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="bk bk-dim">${h.type}</span>
+        <span style="color:${rC[h.risk]||'#4a4a5a'};font-size:11px;font-weight:600">${h.risk}</span>
+        <span style="font-size:11px;color:#4a4a5a">${h.time}</span>
+      </div>
+    </div>`).join('');
+}
+</script>
+{% endblock %}

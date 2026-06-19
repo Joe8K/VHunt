@@ -1,0 +1,657 @@
+{% extends "base.html" %}
+{% block title %}Kill Chain Timeline — V Hunt{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+
+<!-- Header -->
+<div class="d-flex align-items-center mb-3">
+  <div class="me-3" style="width:44px;height:44px;background:linear-gradient(135deg,#dc2626,#d97706);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+    <i class="fas fa-stream text-white fs-5"></i>
+  </div>
+  <div>
+    <h4 class="mb-0 fw-bold">Kill Chain Timeline</h4>
+    <small class="text-muted">Visual attack progression — campaign Gantt, phase timeline, TTP mapping</small>
+  </div>
+  <div class="ms-auto d-flex gap-2">
+    <select id="kc-actor" class="form-select form-select-sm" style="background:#1a1a1e;border-color:#333;color:#fff;width:160px;">
+      <option value="">All Actors</option>
+      <option value="LockBit">LockBit</option>
+      <option value="APT28">APT28</option>
+      <option value="APT29">APT29</option>
+      <option value="Lazarus">Lazarus Group</option>
+      <option value="Emotet">Emotet</option>
+      <option value="QakBot">QakBot</option>
+    </select>
+    <button class="btn btn-sm btn-outline-warning" onclick="generateTimeline()"><i class="fas fa-magic me-1"></i>AI Generate</button>
+    <button class="btn btn-sm" style="background:#dc2626;color:#fff;" onclick="loadTimeline()"><i class="fas fa-sync-alt me-1"></i>Load Data</button>
+  </div>
+</div>
+
+<!-- View Tabs -->
+<div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;">
+  {% for tid,tlabel,ticon in [('killchain','Kill Chain Phases','fa-link'),('gantt','Campaign Gantt','fa-chart-gantt'),('heatmap','TTP Heatmap','fa-th'),('timeline','Event Timeline','fa-timeline')] %}
+  <button class="kc-tab-btn {% if tid=='killchain' %}active{% endif %}"
+          onclick="switchKC('{{tid}}',this)"
+          style="display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:8px;border:1px solid {% if tid=='killchain' %}#dc2626{% else %}var(--border){% endif %};background:{% if tid=='killchain' %}#dc2626{% else %}var(--bg3){% endif %};color:{% if tid=='killchain' %}#fff{% else %}var(--text2){% endif %};font-size:13px;cursor:pointer;white-space:nowrap;transition:all 0.2s;">
+    <i class="fas {{ticon}}" style="font-size:12px;"></i>{{tlabel}}
+  </button>
+  {% endfor %}
+</div>
+
+<!-- ── KILL CHAIN PHASES VIEW ──────────────────────────────── -->
+<div id="kc-killchain" class="kc-pane">
+  <div class="row g-3 mb-3">
+    <!-- Input panel -->
+    <div class="col-lg-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-cog me-2 text-warning"></i>Analyze Attack</h6>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Attack Description</label>
+            <textarea id="kc-input" class="form-control form-control-sm" rows="4"
+                      style="background:#0e0e10;border-color:#333;color:#fff;"
+                      placeholder="e.g. LockBit ransomware attack on hospital via phishing email with malicious Excel attachment, lateral movement via SMB, data exfiltration before encryption"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Framework</label>
+            <select id="kc-framework" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="killchain">Lockheed Martin Kill Chain (7)</option>
+              <option value="unified">Unified Kill Chain (18)</option>
+              <option value="mitre">MITRE ATT&CK Tactics</option>
+            </select>
+          </div>
+          <button class="btn w-100 btn-danger" onclick="analyzeKillChain()">
+            <i class="fas fa-play me-2"></i>Map to Kill Chain
+          </button>
+
+          <!-- Quick presets -->
+          <div class="mt-3">
+            <div class="text-muted small mb-2">Quick attack presets:</div>
+            {% for attack in ['LockBit Ransomware','APT28 Spearphishing','Emotet Banking Trojan','Supply Chain Attack','BEC Email Fraud'] %}
+            <button class="btn btn-sm w-100 mb-1" style="background:#0e0e10;border:1px solid #333;color:#aaa;font-size:11px;text-align:left;"
+                    onclick="setPreset('{{attack}}')">{{attack}}</button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kill chain visual -->
+    <div class="col-lg-8">
+      <div class="card border-0" style="background:#1a1a1e;min-height:400px;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0" id="kc-title"><i class="fas fa-link me-2 text-danger"></i>Kill Chain Map</h6>
+          <div id="kc-meta" class="small text-muted"></div>
+        </div>
+        <div class="card-body" id="kc-visual">
+          <p class="text-muted text-center py-5">Select an attack preset or enter description and click Map to Kill Chain</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase detail cards -->
+  <div id="kc-phase-cards" class="row g-2"></div>
+</div>
+
+<!-- ── CAMPAIGN GANTT ──────────────────────────────────────── -->
+<div id="kc-gantt" class="kc-pane d-none">
+  <div class="card border-0" style="background:#1a1a1e;">
+    <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+      <h6 class="mb-0"><i class="fas fa-chart-gantt me-2 text-warning"></i>Campaign Gantt Timeline</h6>
+      <div class="d-flex gap-2">
+        <select id="gantt-days" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;width:130px;"
+                onchange="renderGantt()">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="90">Last 90 days</option>
+        </select>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div id="gantt-container" style="overflow-x:auto;">
+        <svg id="gantt-svg" style="min-width:900px;height:400px;background:#0e0e10;display:block;"></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TTP HEATMAP ──────────────────────────────────────────── -->
+<div id="kc-heatmap" class="kc-pane d-none">
+  <div class="card border-0" style="background:#1a1a1e;">
+    <div class="card-header border-0 pb-0" style="background:transparent;">
+      <h6 class="mb-0"><i class="fas fa-th me-2" style="color:#7c3aed;"></i>TTP Frequency Heatmap — Predictions vs ATT&CK Tactics</h6>
+    </div>
+    <div class="card-body">
+      <div id="ttp-heatmap-container"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EVENT TIMELINE ──────────────────────────────────────── -->
+<div id="kc-timeline" class="kc-pane d-none">
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-timeline me-2 text-info"></i>IOC/Prediction Event Timeline</h6>
+        </div>
+        <div class="card-body p-0">
+          <svg id="timeline-svg" style="width:100%;height:450px;background:#0e0e10;display:block;"></svg>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-list me-2 text-muted"></i>Recent Events</h6>
+        </div>
+        <div class="card-body p-0" id="event-list" style="max-height:450px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────
+function switchKC(id, btn) {
+  document.querySelectorAll('.kc-pane').forEach(p => p.classList.add('d-none'));
+  document.querySelectorAll('.kc-tab-btn').forEach(b => {
+    b.classList.remove('active');
+    b.style.background = 'var(--bg3)';
+    b.style.color = 'var(--text2)';
+    b.style.borderColor = 'var(--border)';
+  });
+  const p = document.getElementById('kc-' + id);
+  if (p) p.classList.remove('d-none');
+  if (btn) {
+    btn.classList.add('active');
+    btn.style.background = '#dc2626';
+    btn.style.color = '#fff';
+    btn.style.borderColor = '#dc2626';
+  }
+  if (id === 'gantt')    renderGantt();
+  if (id === 'heatmap')  renderTTPHeatmap();
+  if (id === 'timeline') renderEventTimeline();
+}
+
+// ── Kill Chain Analysis ────────────────────────────────────────
+const KC_PHASES = [
+  {id:'reconnaissance',   label:'Reconnaissance',       icon:'fa-search',         color:'#6b7280', desc:'Information gathering about target'},
+  {id:'weaponization',    label:'Weaponization',         icon:'fa-bomb',           color:'#7c3aed', desc:'Creating attack weapon/payload'},
+  {id:'delivery',         label:'Delivery',              icon:'fa-envelope-open',  color:'#2563eb', desc:'Transmitting weapon to target'},
+  {id:'exploitation',     label:'Exploitation',          icon:'fa-bug',            color:'#d97706', desc:'Triggering vulnerability'},
+  {id:'installation',     label:'Installation',          icon:'fa-download',       color:'#dc2626', desc:'Backdoor/implant installation'},
+  {id:'c2',              label:'Command & Control',      icon:'fa-broadcast-tower', color:'#db2777', desc:'Remote control of compromised system'},
+  {id:'actions_on_objectives', label:'Actions on Objectives', icon:'fa-crosshairs', color:'#991b1b', desc:'Attacker achieves goal'},
+];
+
+const PRESETS = {
+  'LockBit Ransomware':    'LockBit ransomware gang conducting double extortion attack on Finance company via phishing email with malicious Excel macro, lateral movement using PsExec, exfiltration via RClone, then file encryption',
+  'APT28 Spearphishing':   'APT28 nation-state actor conducting spearphishing campaign against government officials, exploiting Office macros, installing Sofacy implant, maintaining persistence via registry keys, exfiltrating classified documents',
+  'Emotet Banking Trojan': 'Emotet banking trojan delivered via malicious Word document email attachment, downloading QakBot secondary payload, establishing C2 over HTTPS, credential harvesting from browsers and email clients',
+  'Supply Chain Attack':   'Supply chain compromise via malicious update to legitimate software, installing backdoor signed with stolen certificate, C2 communication using DNS tunneling, lateral movement to high-value targets',
+  'BEC Email Fraud':       'Business Email Compromise attack using spoofed CEO email domain, social engineering finance team, fraudulent wire transfer request, money mule account in multiple jurisdictions',
+};
+
+function setPreset(name) {
+  const text = PRESETS[name] || name;
+  document.getElementById('kc-input').value = text;
+  analyzeKillChain();
+}
+
+async function analyzeKillChain() {
+  const attack    = document.getElementById('kc-input').value.trim();
+  const framework = document.getElementById('kc-framework').value;
+  if (!attack) { alert('Enter attack description'); return; }
+
+  document.getElementById('kc-visual').innerHTML = `
+    <div class="text-center py-4">
+      <div class="spinner-border text-danger mb-2"></div>
+      <p class="text-muted small">AI mapping attack to kill chain...</p>
+    </div>`;
+  document.getElementById('kc-phase-cards').innerHTML = '';
+
+  const endpoint = framework === 'killchain' ? '/api/cti/killchain' :
+                   framework === 'unified'   ? '/api/cti/unified-killchain' :
+                   '/api/cti/killchain';
+  const body     = framework === 'unified'   ? {threat: attack} : {attack};
+
+  try {
+    const r = await fetch(endpoint, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    if (d.error) { document.getElementById('kc-visual').innerHTML=`<p class="text-danger">${d.error}</p>`; return; }
+    renderKillChainVisual(d, framework);
+  } catch(e) {
+    document.getElementById('kc-visual').innerHTML=`<p class="text-danger">Error: ${e.message}</p>`;
+  }
+}
+
+function renderKillChainVisual(data, framework) {
+  // Build SVG kill chain flow
+  const phases   = KC_PHASES;
+  const observed = phases.filter(p => data[p.id]?.observed);
+  const total    = phases.length;
+
+  document.getElementById('kc-meta').textContent =
+    `${observed.length}/${total} phases observed · ${data.attack_maturity||'unknown'} maturity`;
+
+  // SVG Timeline
+  const svgHtml = `
+    <svg viewBox="0 0 800 120" xmlns="http://www.w3.org/2000/svg" style="width:100%;overflow:visible;">
+      <!-- Background line -->
+      <line x1="40" y1="60" x2="760" y2="60" stroke="#374151" stroke-width="2"/>
+      ${phases.map((ph, i) => {
+        const x       = 40 + i * 103;
+        const phData  = data[ph.id] || {};
+        const obs     = phData.observed;
+        const fill    = obs ? ph.color : '#1f2937';
+        const stroke  = obs ? ph.color : '#374151';
+        const textCol = obs ? '#f9fafb' : '#6b7280';
+        return `
+          <g transform="translate(${x},60)" style="cursor:pointer;" onclick="showPhaseDetail('${ph.id}')">
+            <circle cx="0" cy="0" r="${obs?18:14}" fill="${fill}" stroke="${stroke}" stroke-width="2" opacity="${obs?1:0.5}"/>
+            ${obs ? `<circle cx="0" cy="0" r="22" fill="none" stroke="${ph.color}" stroke-width="1" opacity="0.3"/>` : ''}
+            <text x="0" y="4" text-anchor="middle" font-size="9" fill="${textCol}" font-weight="${obs?'bold':'normal'}">${obs?'●':'○'}</text>
+            <text x="0" y="36" text-anchor="middle" font-size="8" fill="${textCol}">${ph.label.split(' ')[0]}</text>
+            ${obs && phData.techniques?.length ? `<text x="0" y="-26" text-anchor="middle" font-size="7" fill="${ph.color}">${phData.techniques[0]?.split(':')[0]||''}</text>` : ''}
+          </g>`;
+      }).join('')}
+    </svg>`;
+
+  document.getElementById('kc-visual').innerHTML = svgHtml;
+
+  // Phase detail cards
+  let cardsHtml = '';
+  phases.forEach(ph => {
+    const phData = data[ph.id] || {};
+    const obs    = phData.observed;
+    if (!obs && !phData.techniques?.length) return;
+    cardsHtml += `
+      <div class="col-md-6 col-lg-4" id="phase-${ph.id}">
+        <div class="card border-0 h-100" style="background:#0e0e10;border-left:3px solid ${obs?ph.color:'#374151'}!important;">
+          <div class="card-body p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <i class="fas ${ph.icon}" style="color:${ph.color};font-size:12px;"></i>
+                <strong class="small">${ph.label}</strong>
+              </div>
+              <span class="badge" style="background:${obs?ph.color:'#374151'};font-size:9px;">${obs?'OBSERVED':'NOT SEEN'}</span>
+            </div>
+            ${phData.techniques?.length ? `
+              <div class="mb-2">
+                <div class="text-muted" style="font-size:10px;">Techniques:</div>
+                ${phData.techniques.slice(0,2).map(t=>`<div class="small" style="color:#9ca3af;">${t}</div>`).join('')}
+              </div>` : ''}
+            ${phData.detection_opportunity ? `
+              <div class="p-2 rounded mt-1" style="background:#0a0a0c;">
+                <div style="font-size:10px;color:#6ee7b7;"><i class="fas fa-eye me-1"></i>${phData.detection_opportunity}</div>
+              </div>` : ''}
+            ${phData.mitigations?.length ? `
+              <div class="mt-2" style="font-size:10px;color:#60a5fa;">
+                <i class="fas fa-shield-alt me-1"></i>${phData.mitigations[0]}
+              </div>` : ''}
+          </div>
+        </div>
+      </div>`;
+  });
+
+  // Defender actions summary
+  if (data.defender_actions?.length) {
+    cardsHtml += `<div class="col-12">
+      <div class="card border-0" style="background:#05996011;border:1px solid #05996044;">
+        <div class="card-body p-3">
+          <h6 class="text-success small mb-2"><i class="fas fa-shield-alt me-2"></i>Defender Actions</h6>
+          <div class="row g-2">
+            ${data.defender_actions.slice(0,4).map(a=>`<div class="col-md-6"><div class="small" style="color:#6ee7b7;">✓ ${a}</div></div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('kc-phase-cards').innerHTML = cardsHtml;
+}
+
+function showPhaseDetail(phaseId) {
+  const el = document.getElementById('phase-' + phaseId);
+  if (el) el.scrollIntoView({behavior:'smooth'});
+}
+
+// ── Campaign Gantt ─────────────────────────────────────────────
+async function renderGantt() {
+  const days = parseInt(document.getElementById('gantt-days').value);
+  const svg  = d3.select('#gantt-svg');
+  svg.selectAll('*').remove();
+
+  const w   = 900;
+  const h   = 400;
+  const margin = {top:40, right:30, bottom:40, left:140};
+
+  // Generate campaign data from predictions
+  let campaigns = [];
+  try {
+    const r = await fetch('/api/predictions?limit=50');
+    const d = await r.json();
+    const preds = Array.isArray(d) ? d : (d.predictions || []);
+
+    // Group by actor
+    const actorMap = {};
+    preds.forEach(p => {
+      const actor = p.actor || p.threat_actor || 'Unknown Actor';
+      if (!actorMap[actor]) {
+        actorMap[actor] = {
+          name:  actor,
+          start: new Date(p.generated_at || Date.now()),
+          end:   new Date(p.generated_at || Date.now()),
+          count: 0,
+          sectors: new Set(),
+          color: `hsl(${Math.abs(actor.split('').reduce((a,c)=>a+c.charCodeAt(0),0)) % 360}, 70%, 55%)`,
+        };
+      }
+      const g = actorMap[actor];
+      const date = new Date(p.generated_at || Date.now());
+      if (date < g.start) g.start = date;
+      if (date > g.end)   g.end   = date;
+      g.count++;
+      if (p.target_sector) g.sectors.add(p.target_sector);
+    });
+    campaigns = Object.values(actorMap).sort((a,b) => b.count - a.count).slice(0,12);
+  } catch(e) {
+    // Demo data
+    const now = new Date();
+    campaigns = [
+      {name:'LockBit',   start:new Date(now-20*864e5), end:new Date(now-2*864e5),  count:45, sectors:new Set(['Finance','Healthcare']), color:'#dc2626'},
+      {name:'APT28',     start:new Date(now-25*864e5), end:new Date(now-5*864e5),  count:30, sectors:new Set(['Government']),           color:'#7c3aed'},
+      {name:'Emotet',    start:new Date(now-15*864e5), end:new Date(now),           count:55, sectors:new Set(['Finance']),              color:'#d97706'},
+      {name:'QakBot',    start:new Date(now-18*864e5), end:new Date(now-3*864e5),  count:28, sectors:new Set(['Banking']),              color:'#2563eb'},
+      {name:'Lazarus',   start:new Date(now-30*864e5), end:new Date(now-10*864e5), count:15, sectors:new Set(['Crypto','Finance']),     color:'#059669'},
+    ];
+  }
+
+  const endDate   = new Date();
+  const startDate = new Date(endDate - days * 864e5);
+
+  const x = d3.scaleTime().domain([startDate, endDate]).range([margin.left, w - margin.right]);
+  const y = d3.scaleBand().domain(campaigns.map(c=>c.name)).range([margin.top, h-margin.bottom]).padding(0.3);
+
+  // Grid lines
+  svg.append('g')
+    .selectAll('line').data(x.ticks(7)).join('line')
+    .attr('x1', d=>x(d)).attr('x2', d=>x(d))
+    .attr('y1', margin.top).attr('y2', h-margin.bottom)
+    .attr('stroke', '#1f2937').attr('stroke-dasharray', '4,4');
+
+  // Today line
+  svg.append('line')
+    .attr('x1', x(new Date())).attr('x2', x(new Date()))
+    .attr('y1', margin.top).attr('y2', h-margin.bottom)
+    .attr('stroke', '#dc2626').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,2');
+  svg.append('text')
+    .attr('x', x(new Date())).attr('y', margin.top - 8)
+    .attr('text-anchor', 'middle').attr('font-size', '10px').attr('fill', '#dc2626')
+    .text('TODAY');
+
+  // Axes
+  svg.append('g').attr('transform', `translate(0,${h-margin.bottom})`)
+    .call(d3.axisBottom(x).ticks(7).tickFormat(d3.timeFormat('%b %d')))
+    .call(g => g.select('.domain').attr('stroke','#374151'))
+    .call(g => g.selectAll('text').attr('fill','#6b7280').attr('font-size','10px'))
+    .call(g => g.selectAll('.tick line').attr('stroke','#374151'));
+
+  svg.append('g').attr('transform', `translate(${margin.left},0)`)
+    .call(d3.axisLeft(y))
+    .call(g => g.select('.domain').remove())
+    .call(g => g.selectAll('text').attr('fill','#9ca3af').attr('font-size','11px'))
+    .call(g => g.selectAll('.tick line').remove());
+
+  // Campaign bars
+  campaigns.forEach(c => {
+    const x1 = Math.max(x(new Date(Math.max(c.start, startDate))), margin.left);
+    const x2 = Math.min(x(new Date(Math.min(c.end, endDate))), w - margin.right);
+    const bw  = Math.max(x2 - x1, 4);
+    const by  = y(c.name);
+    const bh  = y.bandwidth();
+
+    // Bar
+    svg.append('rect')
+      .attr('x', x1).attr('y', by)
+      .attr('width', bw).attr('height', bh)
+      .attr('rx', 4)
+      .attr('fill', c.color).attr('fill-opacity', 0.7)
+      .attr('stroke', c.color).attr('stroke-width', 1);
+
+    // Count badge
+    svg.append('text')
+      .attr('x', x1 + bw/2).attr('y', by + bh/2 + 4)
+      .attr('text-anchor', 'middle').attr('font-size', '10px')
+      .attr('fill', '#fff').attr('font-weight', 'bold')
+      .text(`${c.count} events`);
+
+    // Sector tags
+    if (c.sectors.size > 0) {
+      svg.append('text')
+        .attr('x', x1 + bw + 6).attr('y', by + bh/2 + 4)
+        .attr('font-size', '9px').attr('fill', '#6b7280')
+        .text([...c.sectors].slice(0,2).join(', '));
+    }
+  });
+
+  // Title
+  svg.append('text').attr('x', w/2).attr('y', 18)
+    .attr('text-anchor', 'middle').attr('font-size', '12px').attr('fill', '#9ca3af')
+    .text(`Campaign Activity — Last ${days} Days`);
+}
+
+// ── TTP Heatmap ────────────────────────────────────────────────
+async function renderTTPHeatmap() {
+  const container = document.getElementById('ttp-heatmap-container');
+
+  const tactics = [
+    'Initial Access', 'Execution', 'Persistence', 'Privilege Escalation',
+    'Defense Evasion', 'Credential Access', 'Discovery', 'Lateral Movement',
+    'Collection', 'C2', 'Exfiltration', 'Impact'
+  ];
+
+  // Fetch predictions and map to tactics
+  let tacticCounts = {};
+  tactics.forEach(t => tacticCounts[t] = 0);
+
+  try {
+    const r = await fetch('/api/predictions?limit=100');
+    const d = await r.json();
+    const preds = Array.isArray(d) ? d : (d.predictions || []);
+
+    // Map kill chain steps to tactics
+    const stepMap = {
+      'reconnaissance': 'Initial Access',
+      'delivery': 'Initial Access',
+      'exploitation': 'Execution',
+      'installation': 'Persistence',
+      'c2': 'C2',
+      'actions_on_objectives': 'Impact',
+      'lateral_movement': 'Lateral Movement',
+      'exfiltration': 'Exfiltration',
+    };
+
+    preds.forEach(p => {
+      const step = (p.kill_chain_step||p.phase||'').toLowerCase().replace(/ /g,'_');
+      const tactic = stepMap[step] || 'Execution';
+      if (tacticCounts[tactic] !== undefined) tacticCounts[tactic]++;
+    });
+  } catch(e) {
+    // Demo counts
+    tacticCounts = {'Initial Access':45,'Execution':38,'Persistence':22,'Privilege Escalation':15,
+                    'Defense Evasion':28,'Credential Access':19,'Discovery':31,'Lateral Movement':24,
+                    'Collection':12,'C2':40,'Exfiltration':18,'Impact':35};
+  }
+
+  const max = Math.max(...Object.values(tacticCounts));
+
+  let html = '<div class="row g-2">';
+  tactics.forEach(tactic => {
+    const count = tacticCounts[tactic] || 0;
+    const pct   = max > 0 ? (count / max) : 0;
+    const intensity = Math.floor(pct * 255);
+    const color = `rgb(${Math.floor(220 * pct)}, ${Math.floor(30 * (1-pct))}, ${Math.floor(30 * (1-pct))})`;
+    const textColor = pct > 0.5 ? '#fff' : '#9ca3af';
+
+    html += `<div class="col-md-3 col-6">
+      <div class="p-3 rounded text-center" style="background:${color};opacity:${0.3 + pct * 0.7};">
+        <div class="h4 mb-0 fw-bold" style="color:${textColor};">${count}</div>
+        <div style="font-size:11px;color:${textColor};">${tactic}</div>
+        <div class="progress mt-2" style="height:3px;background:rgba(0,0,0,0.3);">
+          <div class="progress-bar bg-white" style="width:${pct*100}%;"></div>
+        </div>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  html += `<div class="mt-3 text-muted small text-center">Based on ${Object.values(tacticCounts).reduce((a,b)=>a+b,0)} predictions · Higher intensity = more activity</div>`;
+  container.innerHTML = html;
+}
+
+// ── Event Timeline ─────────────────────────────────────────────
+async function renderEventTimeline() {
+  const svg  = d3.select('#timeline-svg');
+  svg.selectAll('*').remove();
+
+  const w      = svg.node().clientWidth || 700;
+  const h      = 450;
+  const margin = {top:30, right:30, bottom:50, left:60};
+
+  let events = [];
+  try {
+    // Get recent IOCs and predictions
+    const [iocR, predR] = await Promise.all([
+      fetch('/api/iocs?limit=100&sort=created_at'),
+      fetch('/api/predictions?limit=50')
+    ]);
+    const iocs  = await iocR.json();
+    const preds = await predR.json();
+
+    const iocArr  = Array.isArray(iocs)  ? iocs  : (iocs.iocs||[]);
+    const predArr = Array.isArray(preds) ? preds : (preds.predictions||[]);
+
+    iocArr.forEach(i => events.push({
+      date: new Date(i.created_at||Date.now()),
+      type: 'ioc', value: 1,
+      label: i.value?.substring(0,30)||'IOC',
+      color: '#2563eb',
+    }));
+    predArr.forEach(p => events.push({
+      date: new Date(p.generated_at||Date.now()),
+      type: 'prediction', value: p.confidence||50,
+      label: (p.actor||'Unknown')?.substring(0,25),
+      color: '#dc2626',
+    }));
+  } catch(e) {
+    // Demo events
+    const now = new Date();
+    for(let i=0;i<30;i++) {
+      events.push({date:new Date(now-i*8*3.6e6), type:'ioc', value:Math.floor(10+Math.random()*50), label:'IOC batch', color:'#2563eb'});
+    }
+    for(let i=0;i<15;i++) {
+      events.push({date:new Date(now-i*16*3.6e6), type:'prediction', value:Math.floor(60+Math.random()*35), label:'Attack prediction', color:'#dc2626'});
+    }
+  }
+
+  if (!events.length) {
+    svg.append('text').attr('x',w/2).attr('y',h/2)
+      .attr('text-anchor','middle').attr('fill','#6b7280').text('No events to display');
+    return;
+  }
+
+  const dates = events.map(e=>e.date);
+  const x = d3.scaleTime().domain(d3.extent(dates)).range([margin.left, w-margin.right]);
+  const y = d3.scaleLinear().domain([0, 100]).range([h-margin.bottom, margin.top]);
+
+  // Grid
+  svg.append('g').selectAll('line').data(y.ticks(5)).join('line')
+    .attr('x1',margin.left).attr('x2',w-margin.right)
+    .attr('y1',d=>y(d)).attr('y2',d=>y(d))
+    .attr('stroke','#1f2937').attr('stroke-dasharray','3,3');
+
+  // IOC area
+  const iocEvents  = events.filter(e=>e.type==='ioc').sort((a,b)=>a.date-b.date);
+  const predEvents = events.filter(e=>e.type==='prediction').sort((a,b)=>a.date-b.date);
+
+  if (iocEvents.length > 1) {
+    const area = d3.area().x(d=>x(d.date)).y0(h-margin.bottom).y1(d=>y(d.value))
+      .curve(d3.curveCatmullRom);
+    svg.append('path').datum(iocEvents)
+      .attr('d',area).attr('fill','#2563eb').attr('fill-opacity',0.1);
+    const line = d3.line().x(d=>x(d.date)).y(d=>y(d.value)).curve(d3.curveCatmullRom);
+    svg.append('path').datum(iocEvents)
+      .attr('d',line).attr('fill','none').attr('stroke','#2563eb').attr('stroke-width',1.5);
+  }
+
+  // Prediction dots
+  svg.selectAll('.pred-dot').data(predEvents).join('circle')
+    .attr('class','pred-dot')
+    .attr('cx',d=>x(d.date)).attr('cy',d=>y(d.value))
+    .attr('r',5).attr('fill','#dc2626').attr('fill-opacity',0.8)
+    .append('title').text(d=>`${d.label} — ${d.value}%`);
+
+  // Axes
+  svg.append('g').attr('transform',`translate(0,${h-margin.bottom})`)
+    .call(d3.axisBottom(x).ticks(6).tickFormat(d3.timeFormat('%b %d')))
+    .call(g=>g.selectAll('text').attr('fill','#6b7280').attr('font-size','10px'))
+    .call(g=>g.select('.domain').attr('stroke','#374151'));
+
+  svg.append('g').attr('transform',`translate(${margin.left},0)`)
+    .call(d3.axisLeft(y).ticks(5).tickFormat(d=>`${d}`))
+    .call(g=>g.selectAll('text').attr('fill','#6b7280').attr('font-size','10px'))
+    .call(g=>g.select('.domain').attr('stroke','#374151'));
+
+  // Legend
+  [{c:'#2563eb',l:'IOC Volume'},{c:'#dc2626',l:'Predictions'}].forEach(({c,l},i) => {
+    svg.append('circle').attr('cx',margin.left+i*120).attr('cy',16).attr('r',5).attr('fill',c);
+    svg.append('text').attr('x',margin.left+i*120+12).attr('y',20)
+      .attr('font-size','10px').attr('fill','#9ca3af').text(l);
+  });
+
+  // Event list
+  const sorted = [...events].sort((a,b)=>b.date-a.date).slice(0,20);
+  let listHtml = '';
+  sorted.forEach(e => {
+    listHtml += `<div class="p-2 border-bottom" style="border-color:#333!important;">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="small fw-semibold">${e.label}</div>
+          <div class="text-muted" style="font-size:10px;">${e.date.toLocaleString()}</div>
+        </div>
+        <span class="badge" style="background:${e.color}22;color:${e.color};">${e.type}</span>
+      </div>
+    </div>`;
+  });
+  document.getElementById('event-list').innerHTML = listHtml;
+}
+
+async function generateTimeline() {
+  const actor = document.getElementById('kc-actor').value;
+  const desc  = actor
+    ? `${actor} threat actor conducting advanced cyber attack campaign`
+    : 'Advanced persistent threat conducting multi-stage cyber attack';
+  document.getElementById('kc-input').value = desc;
+  analyzeKillChain();
+  switchKC('killchain', document.querySelector('.kc-tab-btn'));
+}
+
+async function loadTimeline() {
+  renderGantt();
+}
+
+// Init
+renderGantt();
+</script>
+{% endblock %}

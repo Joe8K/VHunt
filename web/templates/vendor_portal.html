@@ -1,0 +1,389 @@
+{% extends "base.html" %}
+{% block title %}Vendor Portal{% endblock %}
+{% block breadcrumb %}Vendor Portal — External Access Management{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-building me-2" style="color:var(--accent)"></i>Vendor Portal</div>
+        <div class="page-desc">Manage external vendor access — generate tokens, share reports, track activity</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-secondary btn-sm" onclick="loadVendors()"><i class="fas fa-sync me-1"></i>Refresh</button>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newVendorModal"><i class="fas fa-plus me-1"></i>Add Vendor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Total Vendors</div><div class="stat-card-icon"><i class="fas fa-building" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="vp-total">—</div>
+      <div class="stat-card-sub">registered</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Active Tokens</div><div class="stat-card-icon"><i class="fas fa-key" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="vp-active">—</div>
+      <div class="stat-card-sub">valid access</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Reports Shared</div><div class="stat-card-icon"><i class="fas fa-file-alt" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="vp-reports">—</div>
+      <div class="stat-card-sub">total</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Expiring Soon</div><div class="stat-card-icon"><i class="fas fa-clock" style="color:var(--red)"></i></div></div>
+      <div class="stat-card-value" id="vp-expiring">—</div>
+      <div class="stat-card-sub">within 7 days</div>
+      <div class="stat-card-bar red"></div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Vendor list -->
+    <div class="col-lg-7">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Vendors</div>
+          <input class="form-control" id="vendor-search" placeholder="Search..." style="width:180px;" onkeyup="filterVendors()">
+        </div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead>
+              <tr><th>VENDOR</th><th>EMAIL</th><th>STATUS</th><th>EXPIRES</th><th>LAST LOGIN</th><th>ACTIONS</th></tr>
+            </thead>
+            <tbody id="vendors-tbody">
+              <tr><td colspan="6" class="text-center py-4"><span class="spinner-border"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right panel -->
+    <div class="col-lg-5">
+      <!-- Share report -->
+      <div class="panel mb-3">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Share Report with Vendor</div></div>
+        <div class="panel-body">
+          <div class="mb-3">
+            <label class="form-label">Vendor Email</label>
+            <select class="form-select" id="share-vendor-email">
+              <option value="">Select vendor...</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Report Type</label>
+            <select class="form-select" id="share-report-type">
+              <option value="ioc_summary">IOC Summary</option>
+              <option value="vulnerability_report">Vulnerability Report</option>
+              <option value="threat_actor_brief">Threat Actor Brief</option>
+              <option value="sector_risk">Sector Risk Report</option>
+              <option value="custom">Custom Content</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">TLP Level</label>
+            <select class="form-select" id="share-tlp">
+              <option value="WHITE">TLP:WHITE — Unlimited</option>
+              <option value="GREEN">TLP:GREEN — Community</option>
+              <option value="AMBER" selected>TLP:AMBER — Limited</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Custom Content (optional)</label>
+            <textarea class="form-control" id="share-content" rows="3" placeholder="Additional intelligence or context to share..."></textarea>
+          </div>
+          <button class="btn btn-primary w-100" onclick="shareReport()"><i class="fas fa-share me-2"></i>Share Report</button>
+          <div id="share-result" class="mt-2"></div>
+        </div>
+      </div>
+
+      <!-- Token generator -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Token Management</div></div>
+        <div class="panel-body" style="font-size:12px;">
+          <div class="alert alert-info mb-3" style="font-size:12px;">
+            <i class="fas fa-info-circle me-2"></i>Vendors access their reports via:<br>
+            <code style="font-size:11px;">/vendor/portal?token=TOKEN</code>
+          </div>
+          <div class="section-label">Permissions Available</div>
+          <div class="d-flex flex-column gap-1 mb-3">
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge badge-info">read_own_reports</span>
+              <span class="text-muted">View shared reports</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge badge-medium">read_iocs</span>
+              <span class="text-muted">View IOC summaries</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge badge-high">read_vulnerabilities</span>
+              <span class="text-muted">View CVE data</span>
+            </div>
+          </div>
+          <div id="generated-token" style="display:none;">
+            <div class="section-label">Generated Token</div>
+            <div class="code-block" id="token-display" style="font-size:10px;word-break:break-all;"></div>
+            <button class="btn btn-secondary btn-xs mt-2" onclick="copyToken()"><i class="fas fa-copy me-1"></i>Copy Token</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- New Vendor Modal -->
+<div class="modal fade" id="newVendorModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);">Add Vendor</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">Contact Name</label><input class="form-control" id="new-vendor-name" placeholder="John Smith"></div>
+          <div class="col-md-6"><label class="form-label">Email</label><input class="form-control" id="new-vendor-email" type="email" placeholder="john@vendor.com"></div>
+          <div class="col-12"><label class="form-label">Vendor / Organization</label><input class="form-control" id="new-vendor-org" placeholder="Vendor Company Name"></div>
+          <div class="col-md-6"><label class="form-label">Access Duration (days)</label><input class="form-control" id="new-vendor-days" type="number" value="30" min="1" max="365"></div>
+          <div class="col-md-6"><label class="form-label">Permissions</label>
+            <select class="form-select" id="new-vendor-perms" multiple style="height:80px;">
+              <option value="read_own_reports" selected>Read Own Reports</option>
+              <option value="read_iocs">Read IOCs</option>
+              <option value="read_vulnerabilities">Read Vulnerabilities</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-sm" onclick="addVendor()">Create & Generate Token</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Vendor detail modal -->
+<div class="modal fade" id="vendorDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="vendor-detail-title" style="font-size:14px;font-weight:600;color:var(--accent2);"></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="vendor-detail-body"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allVendors = [];
+let generatedToken = '';
+
+async function loadVendors() {
+  try {
+    const r = await fetch('/api/vendor/vendors');
+    allVendors = r.ok ? await r.json() : [];
+    updateStats();
+    renderVendors(allVendors);
+    updateVendorSelect();
+  } catch(e) {
+    document.getElementById('vendors-tbody').innerHTML = `<tr><td colspan="6"><div class="alert alert-error m-3">${e.message}</div></td></tr>`;
+  }
+}
+
+function updateStats() {
+  const now = new Date();
+  const week = new Date(now.getTime() + 7 * 86400000);
+  document.getElementById('vp-total').textContent = allVendors.length;
+  document.getElementById('vp-active').textContent = allVendors.filter(v => v.active && new Date(v.token_expires) > now).length;
+  const expiring = allVendors.filter(v => { const e = new Date(v.token_expires); return e > now && e < week; }).length;
+  document.getElementById('vp-expiring').textContent = expiring;
+  document.getElementById('vp-reports').textContent = '—';
+}
+
+function updateVendorSelect() {
+  const sel = document.getElementById('share-vendor-email');
+  sel.innerHTML = '<option value="">Select vendor...</option>' +
+    allVendors.filter(v => v.active).map(v =>
+      `<option value="${esc(v.email)}">${esc(v.name || v.email)} — ${esc(v.vendor_name || '')}</option>`
+    ).join('');
+}
+
+function filterVendors() {
+  const q = document.getElementById('vendor-search').value.toLowerCase();
+  const filtered = q ? allVendors.filter(v =>
+    (v.email || '').toLowerCase().includes(q) ||
+    (v.name || '').toLowerCase().includes(q) ||
+    (v.vendor_name || '').toLowerCase().includes(q)
+  ) : allVendors;
+  renderVendors(filtered);
+}
+
+function renderVendors(vendors) {
+  const tbody = document.getElementById('vendors-tbody');
+  if (!vendors.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No vendors registered. Add one above.</td></tr>';
+    return;
+  }
+  const now = new Date();
+  tbody.innerHTML = vendors.map(v => {
+    const expires = new Date(v.token_expires);
+    const isExpired = expires < now;
+    const isExpiringSoon = !isExpired && expires < new Date(now.getTime() + 7 * 86400000);
+    const daysLeft = Math.ceil((expires - now) / 86400000);
+    return `
+      <tr>
+        <td>
+          <div style="font-size:13px;font-weight:500;color:var(--text);">${esc(v.vendor_name || '—')}</div>
+          <div style="font-size:11px;color:var(--text2);">${esc(v.name || '—')}</div>
+        </td>
+        <td style="font-size:12px;color:var(--accent2);font-family:'JetBrains Mono',monospace;">${esc(v.email)}</td>
+        <td><span class="badge ${v.active && !isExpired ? 'badge-low' : 'badge-critical'}">${isExpired ? 'Expired' : v.active ? 'Active' : 'Disabled'}</span></td>
+        <td style="font-size:11px;font-family:'JetBrains Mono',monospace;color:${isExpired ? 'var(--red)' : isExpiringSoon ? 'var(--yellow)' : 'var(--text2)'};">
+          ${isExpired ? 'Expired' : `${daysLeft}d left`}
+        </td>
+        <td style="font-size:11px;color:var(--text3);">${v.last_login ? esc(v.last_login.substring(0,10)) : 'Never'}</td>
+        <td class="d-flex gap-1">
+          <button class="btn btn-secondary btn-xs" onclick="viewVendor('${esc(v.email)}')"><i class="fas fa-eye"></i></button>
+          <button class="btn btn-primary btn-xs" onclick="renewToken('${esc(v.email)}')"><i class="fas fa-key"></i></button>
+          <button class="btn btn-danger btn-xs" onclick="revokeVendor(${v.id})"><i class="fas fa-times"></i></button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+async function addVendor() {
+  const email = document.getElementById('new-vendor-email').value.trim();
+  const name = document.getElementById('new-vendor-name').value.trim();
+  const org = document.getElementById('new-vendor-org').value.trim();
+  const days = parseInt(document.getElementById('new-vendor-days').value) || 30;
+  const permsEl = document.getElementById('new-vendor-perms');
+  const perms = [...permsEl.selectedOptions].map(o => o.value);
+
+  if (!email || !org) { alert('Email and organization required'); return; }
+
+  try {
+    const r = await fetch('/api/vendor/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, name, vendor_name: org, days, permissions: perms })
+    });
+    const data = await r.json();
+    if (data.status === 'created') {
+      bootstrap.Modal.getInstance(document.getElementById('newVendorModal')).hide();
+      generatedToken = data.token;
+      document.getElementById('generated-token').style.display = 'block';
+      document.getElementById('token-display').textContent = `Token: ${data.token}\n\nPortal URL: ${window.location.origin}${data.portal_url}\n\nExpires: ${data.expires.substring(0, 10)}`;
+      loadVendors();
+      alert(`Vendor created!\nToken: ${data.token}\nShare the portal URL with the vendor.`);
+    } else {
+      alert('Error: ' + (data.error || JSON.stringify(data)));
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function renewToken(email) {
+  if (!confirm(`Renew token for ${email}?`)) return;
+  try {
+    const r = await fetch('/api/vendor/renew', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, days: 30 })
+    });
+    const data = await r.json();
+    if (data.token) {
+      generatedToken = data.token;
+      document.getElementById('generated-token').style.display = 'block';
+      document.getElementById('token-display').textContent = `New Token: ${data.token}\n\nPortal URL: ${window.location.origin}/vendor/portal?token=${data.token}\n\nExpires: ${data.expires.substring(0, 10)}`;
+      loadVendors();
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function revokeVendor(id) {
+  if (!confirm('Revoke this vendor access?')) return;
+  try {
+    await fetch(`/api/vendor/revoke/${id}`, { method: 'POST' });
+    loadVendors();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function viewVendor(email) {
+  document.getElementById('vendor-detail-title').textContent = email;
+  document.getElementById('vendor-detail-body').innerHTML = '<div class="text-center py-3"><span class="spinner-border"></span></div>';
+  new bootstrap.Modal(document.getElementById('vendorDetailModal')).show();
+  try {
+    const r = await fetch(`/api/vendor/reports?email=${encodeURIComponent(email)}`);
+    const reports = r.ok ? await r.json() : [];
+    const vendor = allVendors.find(v => v.email === email) || {};
+    document.getElementById('vendor-detail-body').innerHTML = `
+      <div class="row g-3 mb-3">
+        <div class="col-md-6"><div class="form-label">Name</div><div style="font-size:13px;">${esc(vendor.name || '—')}</div></div>
+        <div class="col-md-6"><div class="form-label">Organization</div><div style="font-size:13px;">${esc(vendor.vendor_name || '—')}</div></div>
+        <div class="col-md-6"><div class="form-label">Last Login</div><div style="font-size:12px;font-family:'JetBrains Mono',monospace;">${esc(vendor.last_login || 'Never')}</div></div>
+        <div class="col-md-6"><div class="form-label">Token Expires</div><div style="font-size:12px;font-family:'JetBrains Mono',monospace;">${esc((vendor.token_expires || '—').substring(0, 10))}</div></div>
+      </div>
+      <div class="section-label">Shared Reports (${reports.length})</div>
+      ${reports.length ? `
+        <div class="panel-body-flush table-responsive"><table class="table data-table mb-0">
+          <thead><tr><th>TYPE</th><th>TLP</th><th>SHARED</th><th>VIEWED</th></tr></thead>
+          <tbody>${reports.map(r => `
+            <tr>
+              <td><span class="badge badge-neutral">${r.report_type}</span></td>
+              <td><span class="badge badge-medium">TLP:${r.tlp_level}</span></td>
+              <td class="mono-cell" style="font-size:11px;">${esc((r.shared_at||'').substring(0,16).replace('T',' '))}</td>
+              <td><span class="badge ${r.viewed ? 'badge-low' : 'badge-neutral'}">${r.viewed ? 'Yes' : 'No'}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>` : '<div class="text-muted py-3 text-center" style="font-size:13px;">No reports shared yet</div>'}`;
+  } catch(e) {
+    document.getElementById('vendor-detail-body').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function shareReport() {
+  const email = document.getElementById('share-vendor-email').value;
+  const type  = document.getElementById('share-report-type').value;
+  const tlp   = document.getElementById('share-tlp').value;
+  const content = document.getElementById('share-content').value;
+  if (!email) { alert('Select a vendor'); return; }
+
+  const resultDiv = document.getElementById('share-result');
+  resultDiv.innerHTML = '<span class="spinner-border" style="width:14px;height:14px;"></span> Sharing...';
+
+  try {
+    const r = await fetch('/api/vendor/share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, report_type: type, tlp_level: tlp, content: { summary: content, generated_at: new Date().toISOString() } })
+    });
+    const data = await r.json();
+    resultDiv.innerHTML = data.status === 'shared'
+      ? '<div class="alert alert-success py-1 px-2" style="font-size:12px;"><i class="fas fa-check me-1"></i>Report shared successfully</div>'
+      : `<div class="alert alert-error py-1 px-2" style="font-size:12px;">${data.error || 'Failed'}</div>`;
+  } catch(e) {
+    resultDiv.innerHTML = `<div class="alert alert-error py-1 px-2" style="font-size:12px;">${e.message}</div>`;
+  }
+}
+
+function copyToken() {
+  if (generatedToken) {
+    navigator.clipboard.writeText(generatedToken).then(() => alert('Token copied to clipboard'));
+  }
+}
+
+function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+document.addEventListener('DOMContentLoaded', loadVendors);
+</script>
+{% endblock %}

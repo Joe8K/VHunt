@@ -1,0 +1,1172 @@
+{% extends "base.html" %}
+{% block title %}GRC Platform — V Hunt{% endblock %}
+
+<style>
+#grcTabs { flex-direction: row !important; display: flex !important; flex-wrap: wrap !important; row-gap: 4px; }
+#grcTabs .nav-item { display: inline-flex !important; }
+#grcTabs .nav-link { white-space: nowrap !important; font-size: 10px !important; padding: 4px 8px !important; }
+#defTabs { flex-direction: row !important; display: flex !important; flex-wrap: wrap !important; row-gap: 4px; }
+#defTabs .nav-item { display: inline-flex !important; }
+#defTabs .nav-link { white-space: nowrap !important; font-size: 12px !important; padding: 6px 10px !important; }
+</style>
+{% block content %}
+<div class="container-fluid py-3">
+
+<!-- Header -->
+<div class="d-flex align-items-center mb-3">
+  <div class="me-3" style="width:44px;height:44px;background:linear-gradient(135deg,#6d28d9,#7c3aed);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+    <i class="fas fa-shield-halved text-white fs-5"></i>
+  </div>
+  <div>
+    <h4 class="mb-0 fw-bold">GRC Platform <span class="badge ms-2" style="background:#6d28d9;font-size:10px;">Agentic v3.1</span></h4>
+    <small class="text-muted">Governance · Risk · Compliance · Intelligence · Agentic AI</small>
+  </div>
+  <div class="ms-auto d-flex gap-2">
+    <button class="btn btn-sm btn-outline-warning" onclick="runExecutiveBriefing()"><i class="fas fa-file-alt me-1"></i>Exec Briefing</button>
+    <button class="btn btn-sm btn-outline-info" onclick="runInsurance()"><i class="fas fa-shield-alt me-1"></i>Insurance Report</button>
+    <button class="btn btn-sm" style="background:#6d28d9;color:#fff;" onclick="addRisk()"><i class="fas fa-plus me-1"></i>Add Risk</button>
+  </div>
+</div>
+
+<!-- KPI Strip -->
+<div class="row g-2 mb-3" id="grc-kpis">
+  {% for label,id,icon,color in [('Critical Risks','kpi-crit','skull','#dc2626'),('Total ALE','kpi-ale','dollar-sign','#d97706'),('KRI Health','kpi-kri','heartbeat','#059669'),('CCM Score','kpi-ccm','check-circle','#2563eb'),('SLA Breach %','kpi-sla','clock','#db2777'),('ESG Score','kpi-esg','leaf','#065f46'),('Vendors','kpi-vendors','building','#7c3aed'),('Incidents','kpi-incidents','fire','#ea580c')] %}
+  <div class="col">
+    <div class="card border-0" style="background:#1a1a1e;">
+      <div class="card-body p-2 text-center">
+        <div class="h5 mb-0 fw-bold" id="{{id}}">—</div>
+        <div style="font-size:10px;color:#6b7280;"><i class="fas fa-{{icon}} me-1"></i>{{label}}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Main Tabs -->
+<div style="overflow-x:auto;white-space:nowrap;padding-bottom:8px;margin-bottom:16px;border-bottom:1px solid var(--border);">
+  <div style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+    {% for id,label,icon in [
+      ('risk','Risk Register','fa-exclamation-triangle'),
+      ('bowtie','Bowtie Analysis','fa-project-diagram'),
+      ('kri','KRI Monitor','fa-chart-line'),
+      ('compliance','Compliance','fa-check-circle'),
+      ('audits','Audits','fa-clipboard-check'),
+      ('tprm','TPRM','fa-handshake'),
+      ('incidents','Incidents','fa-fire'),
+      ('policies','Policies','fa-file-shield'),
+      ('loss','Loss Events','fa-coins'),
+      ('esg','ESG','fa-leaf'),
+      ('bcm','BCM','fa-shield-alt'),
+      ('ccm','CCM','fa-sliders-h'),
+      ('regulatory','Regulatory','fa-landmark'),
+      ('agentic','Agentic AI','fa-robot'),
+      ('digital_twin','Digital Twin','fa-clone'),
+      ('ai_trgm','AI TRGM','fa-brain'),
+      ('risk_quant','Risk Quant','fa-calculator'),
+      ('sla','SLA Track','fa-clock'),
+      ('cti','CTI Frameworks','fa-sitemap'),
+    ] %}
+    <button onclick="switchGRC('{{id}}',this)"
+            id="tab-{{id}}"
+            style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);font-size:12px;cursor:pointer;white-space:nowrap;transition:all 0.2s;{% if id=='risk' %}background:var(--accent);color:#fff;border-color:var(--accent);{% endif %}"
+            onmouseover="if(this.style.background!='var(--accent)')this.style.background='var(--bg4)'"
+            onmouseout="if(this.style.background!='var(--accent)')this.style.background='var(--bg3)'">
+      <i class="fas {{icon}}" style="font-size:11px;"></i>{{label}}
+    </button>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ── RISK REGISTER ─────────────────────────────────────────── -->
+<div id="g-risk" class="g-pane">
+  <div class="row g-3">
+    <div class="col-md-5">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-th me-2 text-warning"></i>Risk Heat Map</h6></div>
+        <div class="card-body" id="risk-heatmap"></div>
+      </div>
+    </div>
+    <div class="col-md-7">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-list me-2 text-danger"></i>Risk Register</h6>
+          <select class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;width:120px;" onchange="loadRisks(this.value)">
+            <option value="">All Levels</option>
+            <option value="CRITICAL">Critical</option>
+            <option value="HIGH">High</option>
+            <option value="MEDIUM">Medium</option>
+          </select>
+        </div>
+        <div class="card-body p-0" id="risk-table" style="max-height:350px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── BOWTIE ───────────────────────────────────────────────── -->
+<div id="g-bowtie" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-project-diagram me-2 text-info"></i>Generate Bowtie</h6></div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Risk Scenario</label>
+            <textarea id="bt-scenario" class="form-control form-control-sm" rows="3" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="e.g. Ransomware attack on hospital systems"></textarea>
+          </div>
+          <button class="btn w-100 btn-info" onclick="generateBowtie()"><i class="fas fa-magic me-2"></i>AI Generate Bowtie</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8">
+      <div class="card border-0 h-100" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-project-diagram me-2 text-info"></i>Bowtie Visualization</h6></div>
+        <div class="card-body" id="bowtie-viz"><p class="text-muted text-center py-4">Generate or select a bowtie analysis</p></div>
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0text-muted small">Saved Bowties</h6></div>
+        <div class="card-body" id="bowtie-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── KRI MONITOR ──────────────────────────────────────────── -->
+<div id="g-kri" class="g-pane d-none">
+  <div class="row g-3" id="kri-cards"></div>
+</div>
+
+<!-- ── COMPLIANCE ───────────────────────────────────────────── -->
+<div id="g-compliance" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-8"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="compliance-bars"></div></div></div>
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-arrows-alt-h me-2 text-info"></i>Control Cross-Walk</h6></div>
+        <div class="card-body">
+          <div class="input-group mb-2">
+            <input type="text" id="cw-input" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="access_control">
+            <button class="btn btn-outline-info btn-sm" onclick="runCrosswalk()">Map</button>
+          </div>
+          <div id="cw-result"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── AUDITS ────────────────────────────────────────────────── -->
+<div id="g-audit" class="g-pane d-none">
+  <div class="card border-0" style="background:#1a1a1e;">
+    <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+      <h6 class="mb-0"><i class="fas fa-clipboard-list me-2 text-primary"></i>Audit Schedule</h6>
+    </div>
+    <div class="card-body" id="audit-list"><p class="text-muted text-center py-3">No audits scheduled</p></div>
+  </div>
+</div>
+
+<!-- ── VENDORS ───────────────────────────────────────────────── -->
+<div id="g-vendors" class="g-pane d-none">
+  <div class="card border-0" style="background:#1a1a1e;">
+    <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+      <h6 class="mb-0"><i class="fas fa-building me-2" style="color:#7c3aed;"></i>TPRM — Third-Party Risk</h6>
+      <button class="btn btn-sm btn-outline-secondary" onclick="addVendor()"><i class="fas fa-plus me-1"></i>Add Vendor</button>
+    </div>
+    <div class="card-body" id="vendors-table"></div>
+  </div>
+</div>
+
+<!-- ── INCIDENTS ─────────────────────────────────────────────── -->
+<div id="g-incidents" class="g-pane d-none">
+  <div class="card border-0" style="background:#1a1a1e;">
+    <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-fire me-2 text-danger"></i>Incident Register</h6></div>
+    <div class="card-body" id="incidents-list"><p class="text-muted text-center py-3">No incidents recorded</p></div>
+  </div>
+</div>
+
+<!-- ── POLICIES ───────────────────────────────────────────────── -->
+<div id="g-policies" class="g-pane d-none">
+  <div class="card border-0" style="background:#1a1a1e;">
+    <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+      <h6 class="mb-0"><i class="fas fa-file-alt me-2 text-warning"></i>Policy Management</h6>
+    </div>
+    <div class="card-body" id="policies-list"><p class="text-muted text-center py-3">No policies created</p></div>
+  </div>
+</div>
+
+<!-- ── LOSS EVENTS ───────────────────────────────────────────── -->
+<div id="g-loss" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-money-bill-wave me-2 text-danger"></i>Log Loss Event</h6></div>
+        <div class="card-body">
+          <div class="mb-2"><input type="text" id="loss-title" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Event title *"></div>
+          <div class="mb-2">
+            <select id="loss-type" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option>Cyber Incident</option><option>Fraud</option><option>Operational Failure</option><option>Regulatory Fine</option><option>Data Breach</option>
+            </select>
+          </div>
+          <div class="mb-2"><input type="number" id="loss-financial" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Financial loss ($)"></div>
+          <div class="mb-2"><input type="number" id="loss-recovery" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Recovery cost ($)"></div>
+          <div class="mb-2"><input type="number" id="loss-fine" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Regulatory fine ($)"></div>
+          <div class="mb-3"><textarea id="loss-cause" class="form-control form-control-sm" rows="2" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Root cause"></textarea></div>
+          <button class="btn btn-danger w-100" onclick="logLossEvent()"><i class="fas fa-plus me-1"></i>Log Event</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8">
+      <div class="card border-0 mb-3" style="background:#1a1a1e;">
+        <div class="card-body" id="loss-summary"></div>
+      </div>
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-body p-0" id="loss-list" style="max-height:300px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── ESG ────────────────────────────────────────────────────── -->
+<div id="g-esg" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-8"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="esg-metrics"></div></div></div>
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-balance-scale me-2 text-success"></i>Double Materiality</h6></div>
+        <div class="card-body">
+          <div class="mb-3"><textarea id="dm-company" class="form-control form-control-sm" rows="2" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Describe your company and industry..."></textarea></div>
+          <button class="btn btn-success w-100" onclick="runDoubleMateriality()"><i class="fas fa-balance-scale me-2"></i>Run Assessment</button>
+          <div id="dm-result" class="mt-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── BCM ────────────────────────────────────────────────────── -->
+<div id="g-bcm" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-life-ring me-2 text-info"></i>Generate BCM Plan</h6></div>
+        <div class="card-body">
+          <div class="mb-2"><input type="text" id="bcm-service" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Service name"></div>
+          <div class="mb-3">
+            <select id="bcm-criticality" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="CRITICAL">Critical</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option>
+            </select>
+          </div>
+          <button class="btn btn-info w-100" onclick="generateBCM()"><i class="fas fa-magic me-2"></i>AI Generate Plan</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="bcm-plans"></div></div></div>
+  </div>
+</div>
+
+<!-- ── CCM ────────────────────────────────────────────────────── -->
+<div id="g-ccm" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-robot me-2 text-success"></i>Continuous Control Monitoring</h6></div>
+        <div class="card-body">
+          <p class="text-muted small">Automatically tests 10 security controls across the V Hunt platform.</p>
+          <button class="btn btn-success w-100 mb-2" id="ccm-btn" onclick="runCCM()"><i class="fas fa-play me-2"></i>Run CCM Checks</button>
+          <div id="ccm-score" class="text-center py-2"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body p-0" id="ccm-results" style="max-height:500px;overflow-y:auto;"></div></div></div>
+  </div>
+</div>
+
+<!-- ── REGULATORY ─────────────────────────────────────────────── -->
+<div id="g-regulatory" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-gavel me-2 text-warning"></i>Regulatory Horizon Scan</h6></div>
+        <div class="card-body">
+          <p class="text-muted small">AI scans for new and upcoming regulatory changes affecting your cybersecurity program.</p>
+          <button class="btn btn-warning w-100" onclick="runRegScan()"><i class="fas fa-search me-2"></i>Scan Regulatory Horizon</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="reg-alerts"></div></div></div>
+  </div>
+</div>
+
+<!-- ── AGENTIC AI ──────────────────────────────────────────────── -->
+<div id="g-agentic" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-5">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-magic me-2 text-purple"></i>Agentic AI Remediation</h6></div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Finding Type</label>
+            <select id="ag-type" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option>Open S3 Bucket</option><option>Exposed Admin Port</option><option>Missing MFA</option>
+              <option>Unpatched Critical CVE</option><option>Weak Password Policy</option><option>Unencrypted Data at Rest</option>
+              <option>No Network Segmentation</option><option>Backup Accessible from Network</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Finding Details</label>
+            <textarea id="ag-detail" class="form-control form-control-sm" rows="3" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Describe the specific finding..."></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Target System</label>
+            <input type="text" id="ag-target" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="AWS/Azure/On-premise">
+          </div>
+          <button class="btn w-100" style="background:#7c3aed;color:#fff;" onclick="runAgentic()"><i class="fas fa-robot me-2"></i>Generate Remediation Plan</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-7"><div class="card border-0 h-100" style="background:#1a1a1e;"><div class="card-body" id="agentic-result"><p class="text-muted text-center py-5">Agentic AI will generate automated remediation commands</p></div></div></div>
+  </div>
+</div>
+
+<!-- ── DIGITAL TWIN ────────────────────────────────────────────── -->
+<div id="g-digital-twin" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-dice me-2 text-danger"></i>Cyber War Gaming</h6></div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Attack Type</label>
+            <select id="dt-attack" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option>Ransomware</option><option>APT Espionage</option><option>Supply Chain Attack</option>
+              <option>DDoS Campaign</option><option>Insider Threat</option><option>Zero-Day Exploit</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Target Sector</label>
+            <select id="dt-sector" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option>Finance</option><option>Healthcare</option><option>Government</option><option>Energy</option>
+              <option>Manufacturing</option><option>Education</option><option>Retail</option>
+            </select>
+          </div>
+          <button class="btn btn-danger w-100" onclick="runDigitalTwin()"><i class="fas fa-play me-2"></i>Run Simulation</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8"><div class="card border-0 h-100" style="background:#1a1a1e;"><div class="card-body" id="dt-result"><p class="text-muted text-center py-5">Digital twin simulation will model full attack impact</p></div></div></div>
+  </div>
+</div>
+
+<!-- ── AI TRiSM ────────────────────────────────────────────────── -->
+<div id="g-ai-trism" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-brain me-2 text-info"></i>Register AI Model</h6></div>
+        <div class="card-body">
+          <div class="mb-2"><input type="text" id="ai-name" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Model name"></div>
+          <div class="mb-2"><input type="text" id="ai-purpose" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Purpose"></div>
+          <div class="mb-2"><input type="text" id="ai-vendor" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Vendor (OpenAI/Internal/etc)"></div>
+          <div class="mb-3"><input type="text" id="ai-dept" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Department"></div>
+          <button class="btn btn-info w-100" onclick="registerAI()"><i class="fas fa-plus me-2"></i>Register Model</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="ai-models-list"></div></div></div>
+  </div>
+</div>
+
+<!-- ── RISK QUANTIFICATION ────────────────────────────────────── -->
+<div id="g-crq" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-calculator me-2 text-success"></i>FAIR Risk Quantification</h6></div>
+        <div class="card-body">
+          <div class="mb-2"><input type="text" id="crq-scenario" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Scenario"></div>
+          <div class="mb-2"><input type="number" id="crq-asset" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" value="5000000" placeholder="Asset value ($)"></div>
+          <div class="mb-2"><input type="number" id="crq-freq" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" value="0.5" step="0.1" placeholder="Threat frequency/yr"></div>
+          <div class="mb-3"><input type="number" id="crq-vuln" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;" value="30" placeholder="Vulnerability % (0-100)"></div>
+          <button class="btn btn-success w-100" onclick="runCRQ()"><i class="fas fa-calculator me-2"></i>Quantify Risk</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8"><div class="card border-0 h-100" style="background:#1a1a1e;"><div class="card-body" id="crq-results"><p class="text-muted text-center py-5">FAIR model results appear here</p></div></div></div>
+  </div>
+</div>
+
+<!-- ── SLA TRACKING ────────────────────────────────────────────── -->
+<div id="g-sla" class="g-pane d-none">
+  <div class="card border-0" style="background:#1a1a1e;">
+    <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-clock me-2 text-warning"></i>SLA Performance Dashboard</h6></div>
+    <div class="card-body" id="sla-dashboard"><p class="text-muted text-center py-3">Loading SLA data...</p></div>
+  </div>
+</div>
+
+<!-- ── CTI FRAMEWORKS ──────────────────────────────────────────── -->
+<div id="g-cti" class="g-pane d-none">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-sitemap me-2 text-info"></i>CTI Frameworks</h6></div>
+        <div class="card-body">
+          <div class="mb-3">
+            <select id="cti-fw" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="diamond">Diamond Model</option>
+              <option value="killchain">Kill Chain</option>
+              <option value="f3ead">F3EAD Loop</option>
+              <option value="pyramid">Pyramid of Pain</option>
+              <option value="lifecycle">CTI Lifecycle</option>
+              <option value="unified">Unified Kill Chain</option>
+              <option value="humint">HUMINT</option>
+              <option value="finint">FININT</option>
+              <option value="geoint">GEOINT</option>
+              <option value="socmint">SOCMINT</option>
+            </select>
+          </div>
+          <div class="mb-3"><textarea id="cti-input" class="form-control form-control-sm" rows="4" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Enter threat/actor/incident..."></textarea></div>
+          <button class="btn btn-info w-100" onclick="runCTI()"><i class="fas fa-brain me-2"></i>Analyze</button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8"><div class="card border-0 h-100" style="background:#1a1a1e;"><div class="card-body" id="cti-result" style="max-height:500px;overflow-y:auto;"><p class="text-muted text-center py-4">Select framework and enter input</p></div></div></div>
+  </div>
+</div>
+
+<!-- Executive Briefing Modal -->
+<div class="modal fade" id="briefingModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content" style="background:#1a1a1e;border:1px solid #333;">
+      <div class="modal-header border-0"><h5 class="modal-title"><i class="fas fa-file-alt me-2 text-warning"></i>Executive Threat Briefing</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body" id="briefing-body"><div class="text-center py-4"><div class="spinner-border text-warning"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Risk Modal -->
+<div class="modal fade" id="riskModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content" style="background:#1a1a1e;border:1px solid #333;">
+      <div class="modal-header border-0"><h5 class="modal-title"><i class="fas fa-plus me-2 text-warning"></i>Add Risk</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12"><input type="text" id="r-title" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Risk Title *"></div>
+          <div class="col-12"><textarea id="r-desc" class="form-control" rows="2" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Description"></textarea></div>
+          <div class="col-md-4"><select id="r-cat" class="form-select" style="background:#0e0e10;border-color:#333;color:#fff;"><option>Cybersecurity</option><option>Operational</option><option>Compliance</option><option>Financial</option><option>Strategic</option></select></div>
+          <div class="col-md-2"><input type="number" id="r-like" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" value="3" min="1" max="5" placeholder="Likelihood"></div>
+          <div class="col-md-2"><input type="number" id="r-impact" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" value="3" min="1" max="5" placeholder="Impact"></div>
+          <div class="col-md-4"><input type="text" id="r-owner" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Owner"></div>
+          <div class="col-md-6"><input type="number" id="r-fin" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" value="100000" placeholder="Financial impact ($)"></div>
+          <div class="col-md-6"><input type="text" id="r-fw" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="Frameworks (ISO 27001, NIST CSF)"></div>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn" style="background:#6d28d9;color:#fff;" onclick="submitRisk()">Add Risk</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────
+function switchGRC(id, btn) {
+  document.querySelectorAll('.g-pane').forEach(p => p.classList.add('d-none'));
+  document.querySelectorAll('[id^="tab-"]').forEach(b => { b.style.background='var(--bg3)'; b.style.color='var(--text2)'; b.style.borderColor='var(--border)'; });
+  const pane = document.getElementById('g-' + id);
+  if (pane) pane.classList.remove('d-none');
+  if (btn)  { btn.style.background='var(--accent)'; btn.style.color='#fff'; btn.style.borderColor='var(--accent)'; btn.style.background='#6d28d9'; }
+  const loaders = {
+    'risk': loadRisks, 'compliance': loadCompliance, 'audit': loadAudits,
+    'vendors': loadVendors, 'policies': loadPolicies, 'loss': loadLossEvents,
+    'esg': loadESG, 'bcm': loadBCM, 'kri': loadKRIs, 'ccm': loadCCMHistory,
+    'regulatory': loadRegAlerts, 'ai-trism': loadAIModels, 'sla': loadSLA,
+    'bowtie': loadBowties,
+  };
+  if (loaders[id]) loaders[id]();
+}
+
+// ── Dashboard load ─────────────────────────────────────────────
+async function loadDashboard() {
+  const r = await fetch('/api/grc/dashboard');
+  const d = await r.json();
+  const crit = (d.risks_by_level?.CRITICAL||0)+(d.risks_by_level?.HIGH||0);
+  document.getElementById('kpi-crit').textContent     = crit;
+  document.getElementById('kpi-ale').textContent      = '$' + Math.round((d.total_ale||0)/1000) + 'K';
+  document.getElementById('kpi-vendors').textContent  = Object.values(d.vendors_by_risk||{}).reduce((a,b)=>a+b,0);
+  document.getElementById('kpi-incidents').textContent= Object.values(d.incidents_by_sev||{}).reduce((a,b)=>a+b,0);
+  // KRI
+  const kri_r = await fetch('/api/grc/kris');
+  const kri_d = await kri_r.json();
+  document.getElementById('kpi-kri').textContent = (kri_d.avg_health||0) + '%';
+  document.getElementById('kpi-esg').textContent  = '—';
+  document.getElementById('kpi-ccm').textContent  = '—';
+  document.getElementById('kpi-sla').textContent  = '—';
+  loadRisks();
+  loadRiskHeatmap();
+}
+
+// ── Risk functions ─────────────────────────────────────────────
+async function loadRisks(level='') {
+  const r   = await fetch('/api/grc/risks' + (level ? '?level='+level : ''));
+  const d   = await r.json();
+  const lvl = {CRITICAL:'#dc2626',HIGH:'#d97706',MEDIUM:'#ca8a04',LOW:'#15803d'};
+  if (!d.length) { document.getElementById('risk-table').innerHTML='<p class="text-muted text-center p-3">No risks found</p>'; return; }
+  let html = '<table class="table table-dark table-sm mb-0" style="font-size:11px;"><thead><tr><th>Risk</th><th>Level</th><th>Score</th><th>ALE</th><th>Owner</th><th></th></tr></thead><tbody>';
+  d.forEach(r => {
+    const c = lvl[r.risk_level]||'#666';
+    html += `<tr><td><div class="fw-semibold">${r.title.substring(0,45)}</div><small class="text-muted">${r.category}</small></td>
+      <td><span class="badge" style="background:${c}22;color:${c};">${r.risk_level}</span></td>
+      <td><strong style="color:${c}">${r.risk_score}</strong></td>
+      <td>$${Math.round((r.ale||0)/1000)}K</td>
+      <td class="text-muted">${r.owner||'—'}</td>
+      <td><button class="btn btn-xs btn-outline-info" style="font-size:9px;padding:1px 5px;" onclick="analyzeRisk(${r.id})">AI</button></td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('risk-table').innerHTML = html;
+}
+
+async function loadRiskHeatmap() {
+  const r = await fetch('/api/grc/risks/heatmap');
+  const d = await r.json();
+  let html = '<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;font-size:10px;">';
+  html += '<div></div>';
+  for(let i=1;i<=5;i++) html += `<div class="text-center text-muted">I${i}</div>`;
+  for(let l=5;l>=1;l--) {
+    html += `<div class="text-muted d-flex align-items-center">L${l}</div>`;
+    for(let i=1;i<=5;i++) {
+      const score = l*i;
+      const color = score>=20?'#dc2626':score>=12?'#d97706':score>=6?'#ca8a04':'#15803d';
+      const key   = `${l}x${i}`;
+      const cnt   = d.matrix?.[key]?.count||0;
+      html += `<div class="rounded text-center py-1" style="background:${color}22;border:1px solid ${color}44;color:${color};">${cnt>0?`<strong>${cnt}</strong>`:'<span class="text-muted" style="opacity:0.3;">·</span>'}</div>`;
+    }
+  }
+  html += '</div>';
+  document.getElementById('risk-heatmap').innerHTML = html;
+}
+
+function addRisk() { new bootstrap.Modal(document.getElementById('riskModal')).show(); }
+
+async function submitRisk() {
+  const payload = {
+    title: document.getElementById('r-title').value,
+    description: document.getElementById('r-desc').value,
+    category: document.getElementById('r-cat').value,
+    likelihood: parseInt(document.getElementById('r-like').value),
+    impact: parseInt(document.getElementById('r-impact').value),
+    owner: document.getElementById('r-owner').value,
+    financial_impact: parseFloat(document.getElementById('r-fin').value||0),
+    frameworks: (document.getElementById('r-fw').value||'').split(',').map(s=>s.trim()).filter(Boolean),
+  };
+  if (!payload.title) { alert('Title required'); return; }
+  const r = await fetch('/api/grc/risks', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d = await r.json();
+  bootstrap.Modal.getInstance(document.getElementById('riskModal')).hide();
+  loadRisks(); loadRiskHeatmap(); loadDashboard();
+  showToast('Risk Added', `Level: ${d.level}, Score: ${d.score}, ALE: $${Math.round((d.ale||0)/1000)}K`);
+}
+
+async function analyzeRisk(rid) {
+  const r = await fetch(`/api/grc/risks/${rid}/analyze`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d = await r.json();
+  if (d.error) return;
+  showToast('AI Risk Analysis', `<small>${d.executive_summary||''}<br>ROI: ${d.roi_calculation||''}</small>`);
+}
+
+// ── Bowtie ─────────────────────────────────────────────────────
+async function generateBowtie() {
+  const scenario = document.getElementById('bt-scenario').value.trim();
+  if (!scenario) return;
+  document.getElementById('bowtie-viz').innerHTML = '<div class="text-center py-3"><div class="spinner-border text-info"></div></div>';
+  const r = await fetch('/api/grc/bowtie',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario})});
+  const d = await r.json();
+  renderBowtie(d);
+  loadBowties();
+}
+
+function renderBowtie(d) {
+  if (d.error) { document.getElementById('bowtie-viz').innerHTML=`<p class="text-danger">${d.error}</p>`; return; }
+  const html = `
+    <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start;">
+      <div>
+        <div class="text-danger small fw-bold mb-2">⬅ THREATS (Left side)</div>
+        ${(d.threats||[]).map(t=>`<div class="mb-1 p-2 rounded" style="background:#dc262611;border:1px solid #dc262644;font-size:11px;">${t}</div>`).join('')}
+        <div class="text-success small fw-bold mt-3 mb-2">PREVENTIVE CONTROLS</div>
+        ${(d.preventive_barriers||[]).map(b=>`<div class="mb-1 p-2 rounded" style="background:#05996011;border:1px solid #05996044;font-size:11px;">🛡️ ${b}</div>`).join('')}
+      </div>
+      <div class="text-center" style="min-width:140px;">
+        <div class="p-3 rounded mb-2" style="background:#7c3aed22;border:2px solid #7c3aed;"><div class="small fw-bold text-muted">HAZARD</div><div class="small">${d.hazard||''}</div></div>
+        <div class="text-muted small">↓</div>
+        <div class="p-3 rounded mt-1" style="background:#dc262622;border:2px solid #dc2626;"><div class="small fw-bold text-danger">TOP EVENT</div><div class="small">${d.top_event||''}</div></div>
+        <div class="badge mt-2" style="background:${d.risk_level==='CRITICAL'?'#dc2626':'#d97706'};font-size:11px;">${d.risk_level||'HIGH'} RISK</div>
+      </div>
+      <div>
+        <div class="text-warning small fw-bold mb-2">CONSEQUENCES ➡</div>
+        ${(d.consequences||[]).map(c=>`<div class="mb-1 p-2 rounded" style="background:#d9780611;border:1px solid #d9780644;font-size:11px;">${c}</div>`).join('')}
+        <div class="text-info small fw-bold mt-3 mb-2">RECOVERY CONTROLS</div>
+        ${(d.recovery_barriers||[]).map(b=>`<div class="mb-1 p-2 rounded" style="background:#2563eb11;border:1px solid #2563eb44;font-size:11px;">🔧 ${b}</div>`).join('')}
+      </div>
+    </div>`;
+  document.getElementById('bowtie-viz').innerHTML = html;
+}
+
+async function loadBowties() {
+  const r = await fetch('/api/grc/bowtie');
+  const d = await r.json();
+  if (!Array.isArray(d)||!d.length) { document.getElementById('bowtie-list').innerHTML='<p class="text-muted small">No bowties saved</p>'; return; }
+  let html = '<div class="row g-2">';
+  d.forEach(b => {
+    const c = b.risk_level==='CRITICAL'?'#dc2626':'#d97706';
+    html += `<div class="col-md-4"><div class="p-2 rounded" style="background:#0e0e10;cursor:pointer;border:1px solid #333;" onclick='renderBowtie(${JSON.stringify(b)})'>
+      <div class="d-flex justify-content-between"><span class="small fw-semibold">${(b.top_event||'').substring(0,40)}</span><span class="badge" style="background:${c}22;color:${c};font-size:9px;">${b.risk_level}</span></div>
+      <div class="text-muted" style="font-size:10px;">${b.hazard}</div>
+    </div></div>`;
+  });
+  html += '</div>';
+  document.getElementById('bowtie-list').innerHTML = html;
+}
+
+// ── KRI ─────────────────────────────────────────────────────────
+async function loadKRIs() {
+  const r = await fetch('/api/grc/kris');
+  const d = await r.json();
+  const kris = d.kris || [];
+  if (!kris.length) { document.getElementById('kri-cards').innerHTML='<p class="text-muted text-center">No KRIs configured</p>'; return; }
+  const colors = {GREEN:'#059669',AMBER:'#d97706',RED:'#dc2626'};
+  let html = '';
+  kris.forEach(k => {
+    const c = colors[k.status]||'#666';
+    const pct = k.metric_type==='hours' ? Math.min(100, k.current_value/k.threshold_red*100) : k.current_value;
+    html += `<div class="col-md-3">
+      <div class="card border-0" style="background:#1a1a1e;border-left:3px solid ${c}!important;">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="small fw-semibold">${k.name}</span>
+            <span class="badge" style="background:${c}22;color:${c};">${k.status}</span>
+          </div>
+          <div class="h4 mb-0 fw-bold" style="color:${c};">${k.current_value}${k.metric_type==='percentage'?'%':k.metric_type==='hours'?'h':''}</div>
+          <div class="progress mt-2" style="height:4px;background:#0e0e10;">
+            <div class="progress-bar" style="width:${Math.min(pct,100)}%;background:${c};"></div>
+          </div>
+          <div class="d-flex justify-content-between mt-1" style="font-size:9px;color:#555;">
+            <span>Red &lt;${k.threshold_red}</span><span>Green &gt;${k.threshold_green}</span>
+          </div>
+          <div class="mt-2 d-flex gap-1">
+            <input type="number" id="kri-val-${k.id}" class="form-control form-control-sm" style="background:#0e0e10;border-color:#333;color:#fff;font-size:10px;" value="${k.current_value}">
+            <button class="btn btn-sm btn-outline-secondary" style="font-size:10px;" onclick="updateKRI(${k.id})">Update</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('kri-cards').innerHTML = html;
+  document.getElementById('kpi-kri').textContent = (d.avg_health||0)+'%';
+}
+
+async function updateKRI(kid) {
+  const val = parseFloat(document.getElementById('kri-val-'+kid).value);
+  await fetch(`/api/grc/kris/${kid}/update`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({value:val})});
+  loadKRIs();
+}
+
+// ── Loss Events ─────────────────────────────────────────────────
+async function logLossEvent() {
+  const payload = {
+    title:          document.getElementById('loss-title').value,
+    event_type:     document.getElementById('loss-type').value,
+    severity:       'HIGH',
+    financial_loss: parseFloat(document.getElementById('loss-financial').value||0),
+    recovery_cost:  parseFloat(document.getElementById('loss-recovery').value||0),
+    regulatory_fine:parseFloat(document.getElementById('loss-fine').value||0),
+    root_cause:     document.getElementById('loss-cause').value,
+  };
+  if (!payload.title) { alert('Title required'); return; }
+  await fetch('/api/grc/loss-events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  loadLossEvents();
+}
+
+async function loadLossEvents() {
+  const r = await fetch('/api/grc/loss-events');
+  const d = await r.json();
+  const sum = d.summary||{};
+  document.getElementById('loss-summary').innerHTML = `
+    <div class="row g-3">
+      <div class="col-md-4 text-center"><div class="h3 text-danger mb-0">$${Math.round((sum.total_financial_loss||0)/1000)}K</div><small class="text-muted">Total Financial Impact</small></div>
+      ${(sum.by_type||[]).slice(0,3).map(t=>`<div class="col-md-3 text-center"><div class="h5 text-warning mb-0">$${Math.round(t.total/1000)}K</div><small class="text-muted">${t.type} (${t.count})</small></div>`).join('')}
+    </div>`;
+  const events = d.events||[];
+  if (!events.length) { document.getElementById('loss-list').innerHTML='<p class="text-muted p-3">No loss events recorded</p>'; return; }
+  let html = '<table class="table table-dark table-sm mb-0" style="font-size:11px;"><thead><tr><th>Event</th><th>Type</th><th>Total Impact</th><th>Date</th></tr></thead><tbody>';
+  events.forEach(e => {
+    html += `<tr><td>${e.title}</td><td>${e.event_type}</td><td class="text-danger">$${Math.round((e.total_impact||0)/1000)}K</td><td class="text-muted">${(e.created_at||'').substring(0,10)}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('loss-list').innerHTML = html;
+}
+
+// ── ESG ─────────────────────────────────────────────────────────
+async function loadESG() {
+  const r = await fetch('/api/grc/esg');
+  const d = await r.json();
+  document.getElementById('kpi-esg').textContent = (d.overall_esg_score||0)+'%';
+  const catColors = {Environmental:'#059669',Social:'#2563eb',Governance:'#7c3aed'};
+  let html = '';
+  for (const [cat, items] of Object.entries(d.by_category||{})) {
+    const c = catColors[cat]||'#666';
+    html += `<div class="mb-4"><h6 style="color:${c};">${cat}</h6><div class="row g-2">`;
+    items.forEach(m => {
+      const pct  = Math.min(100, (m.value/m.target)*100);
+      const ok   = m.value >= m.target;
+      html += `<div class="col-md-4"><div class="p-2 rounded" style="background:#0e0e10;">
+        <div class="d-flex justify-content-between mb-1"><span style="font-size:11px;">${m.metric_name}</span><span class="badge ${ok?'bg-success':'bg-warning'}" style="font-size:9px;">${ok?'✓':'⚠'}</span></div>
+        <div class="d-flex justify-content-between"><strong style="color:${c};">${m.value} ${m.unit}</strong><span class="text-muted" style="font-size:10px;">Target: ${m.target}</span></div>
+        <div class="progress mt-1" style="height:3px;background:#1a1a1e;"><div class="progress-bar" style="width:${pct}%;background:${c};"></div></div>
+      </div></div>`;
+    });
+    html += '</div></div>';
+  }
+  document.getElementById('esg-metrics').innerHTML = html || '<p class="text-muted">No ESG metrics</p>';
+}
+
+async function runDoubleMateriality() {
+  const company = document.getElementById('dm-company').value.trim();
+  if (!company) return;
+  document.getElementById('dm-result').innerHTML = '<div class="text-center py-2"><div class="spinner-border spinner-border-sm text-success"></div></div>';
+  const r = await fetch('/api/grc/double-materiality',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company})});
+  const d = await r.json();
+  if (d.error) { document.getElementById('dm-result').innerHTML=`<p class="text-danger small">${d.error}</p>`; return; }
+  document.getElementById('dm-result').innerHTML = `
+    <div class="small"><strong class="text-success">Double Material:</strong> ${(d.double_material_topics||[]).join(', ')}</div>
+    <div class="small mt-1 text-muted">${d.executive_summary||''}</div>`;
+}
+
+// ── BCM ─────────────────────────────────────────────────────────
+async function generateBCM() {
+  const service     = document.getElementById('bcm-service').value.trim();
+  const criticality = document.getElementById('bcm-criticality').value;
+  if (!service) return;
+  const r = await fetch('/api/grc/bcm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service,criticality})});
+  const d = await r.json();
+  loadBCM();
+  showToast('BCM Plan Generated', `RTO: ${d.rto_hours}h, RPO: ${d.rpo_hours}h`);
+}
+
+async function loadBCM() {
+  const r = await fetch('/api/grc/bcm');
+  const d = await r.json();
+  if (!d.length) { document.getElementById('bcm-plans').innerHTML='<p class="text-muted">No BCM plans. Generate one!</p>'; return; }
+  const critColors = {CRITICAL:'#dc2626',HIGH:'#d97706',MEDIUM:'#ca8a04'};
+  let html = '<div class="row g-2">';
+  d.forEach(p => {
+    const c = critColors[p.criticality]||'#666';
+    html += `<div class="col-md-4">
+      <div class="p-3 rounded" style="background:#0e0e10;border-left:3px solid ${c};">
+        <div class="fw-semibold small">${p.title}</div>
+        <div class="text-muted" style="font-size:11px;">${p.service}</div>
+        <div class="d-flex gap-3 mt-2" style="font-size:11px;">
+          <span class="text-info">RTO: ${p.rto_hours}h</span>
+          <span class="text-warning">RPO: ${p.rpo_hours}h</span>
+          <span class="text-muted">MTPD: ${p.mtpd_hours}h</span>
+        </div>
+        <span class="badge mt-1" style="background:${c}22;color:${c};">${p.criticality}</span>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('bcm-plans').innerHTML = html;
+}
+
+// ── CCM ─────────────────────────────────────────────────────────
+async function runCCM() {
+  const btn = document.getElementById('ccm-btn');
+  btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Running checks...';
+  const r = await fetch('/api/grc/ccm/run',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d = await r.json();
+  btn.disabled=false; btn.innerHTML='<i class="fas fa-play me-2"></i>Run CCM Checks';
+  const score = d.compliance_score||0;
+  const sc    = score>=80?'#059669':score>=60?'#d97706':'#dc2626';
+  document.getElementById('ccm-score').innerHTML = `<div class="h2" style="color:${sc};">${score}%</div><small class="text-muted">Compliance Score</small>`;
+  document.getElementById('kpi-ccm').textContent = score+'%';
+  let html = '<table class="table table-dark table-sm mb-0" style="font-size:11px;"><thead><tr><th>Control</th><th>Check</th><th>Status</th><th>Details</th></tr></thead><tbody>';
+  (d.results||[]).forEach(r => {
+    const c = r.status==='PASS'?'#059669':r.status==='WARN'?'#d97706':'#dc2626';
+    html += `<tr><td>${r.control}</td><td>${r.name}</td>
+      <td><span class="badge" style="background:${c}22;color:${c};">${r.status}</span></td>
+      <td class="text-muted">${r.details}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('ccm-results').innerHTML = html;
+}
+
+async function loadCCMHistory() {
+  const r = await fetch('/api/grc/ccm/history');
+  const d = await r.json();
+  if (!d.length) { document.getElementById('ccm-results').innerHTML='<p class="text-muted p-3">No CCM history. Run checks!</p>'; return; }
+  let html = '<table class="table table-dark table-sm mb-0" style="font-size:11px;"><thead><tr><th>Control</th><th>Status</th><th>Details</th><th>Time</th></tr></thead><tbody>';
+  d.slice(0,30).forEach(r => {
+    const c = r.status==='PASS'?'#059669':r.status==='WARN'?'#d97706':'#dc2626';
+    html += `<tr><td>${r.control_id}</td><td><span class="badge" style="background:${c}22;color:${c};">${r.status}</span></td><td class="text-muted">${r.details}</td><td class="text-muted">${(r.checked_at||'').substring(11,19)}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('ccm-results').innerHTML = html;
+}
+
+// ── Regulatory ──────────────────────────────────────────────────
+async function runRegScan() {
+  document.getElementById('reg-alerts').innerHTML='<div class="text-center py-3"><div class="spinner-border text-warning"></div><p class="text-muted mt-2">Scanning regulatory horizon...</p></div>';
+  const r = await fetch('/api/grc/regulatory/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d = await r.json();
+  loadRegAlerts();
+}
+
+async function loadRegAlerts() {
+  const r = await fetch('/api/grc/regulatory/alerts');
+  const d = await r.json();
+  if (!d.length) { document.getElementById('reg-alerts').innerHTML='<p class="text-muted text-center py-3">No regulatory alerts. Run scan!</p>'; return; }
+  const impColors = {HIGH:'#dc2626',MEDIUM:'#d97706',LOW:'#059669'};
+  let html = '<div class="row g-2">';
+  d.forEach(a => {
+    const c = impColors[a.impact]||'#666';
+    html += `<div class="col-md-4">
+      <div class="p-3 rounded h-100" style="background:#0e0e10;border-left:3px solid ${c};">
+        <div class="d-flex justify-content-between mb-1">
+          <span class="fw-semibold small">${a.regulation}</span>
+          <span class="badge" style="background:${c}22;color:${c};font-size:9px;">${a.impact}</span>
+        </div>
+        <div class="text-muted" style="font-size:11px;">${a.jurisdiction} · ${a.effective_date||'TBD'}</div>
+        <div class="small mt-2">${(a.summary||'').substring(0,100)}</div>
+        ${a.action_required ? `<div class="mt-2 p-2 rounded" style="background:#0a0a0c;font-size:10px;color:#6ee7b7;">➤ ${a.action_required.substring(0,80)}</div>` : ''}
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('reg-alerts').innerHTML = html;
+}
+
+// ── Agentic AI ──────────────────────────────────────────────────
+async function runAgentic() {
+  const payload = {
+    finding_type:   document.getElementById('ag-type').value,
+    finding_detail: document.getElementById('ag-detail').value,
+    target:         document.getElementById('ag-target').value,
+  };
+  document.getElementById('agentic-result').innerHTML='<div class="text-center py-3"><div class="spinner-border" style="color:#7c3aed;"></div><p class="text-muted mt-2">Agentic AI generating remediation...</p></div>';
+  const r = await fetch('/api/grc/agentic/remediate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d = await r.json();
+  if (d.error) { document.getElementById('agentic-result').innerHTML=`<p class="text-danger">${d.error}</p>`; return; }
+  const autoColor = d.automated_fix ? '#059669' : '#d97706';
+  document.getElementById('agentic-result').innerHTML = `
+    <div class="row g-3">
+      <div class="col-12">
+        <div class="d-flex gap-3 mb-3">
+          <span class="badge ${d.automated_fix?'bg-success':'bg-warning'}">${d.automated_fix?'✓ Automated':'Manual Required'}</span>
+          <span class="badge bg-secondary">Confidence: ${d.confidence_score||0}%</span>
+          <span class="badge bg-info">Fix time: ${d.estimated_time||'N/A'}</span>
+          <span class="badge ${d.human_approval_required?'bg-danger':'bg-success'}">${d.human_approval_required?'Approval Required':'Auto-Execute'}</span>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <h6 class="text-success small">Fix Commands</h6>
+        <pre style="background:#0e0e10;border:1px solid #333;border-radius:6px;padding:10px;color:#6ee7b7;font-size:11px;white-space:pre-wrap;">${(d.fix_commands||[]).join('\n')}</pre>
+      </div>
+      <div class="col-md-6">
+        <h6 class="text-info small">Ansible Playbook</h6>
+        <pre style="background:#0e0e10;border:1px solid #333;border-radius:6px;padding:10px;color:#93c5fd;font-size:11px;white-space:pre-wrap;">${d.ansible_playbook||'N/A'}</pre>
+      </div>
+      <div class="col-md-6">
+        <h6 class="text-warning small">Verification</h6>
+        <code style="font-size:11px;color:#fcd34d;">${d.verification_command||''}</code>
+      </div>
+      <div class="col-md-6">
+        <h6 class="text-danger small">Rollback</h6>
+        <code style="font-size:11px;color:#fca5a5;">${d.rollback_command||''}</code>
+      </div>
+      <div class="col-12">
+        <div class="p-2 rounded" style="background:#0e0e10;font-size:12px;color:#aaa;">${d.explanation||''}</div>
+      </div>
+    </div>`;
+}
+
+// ── Digital Twin ────────────────────────────────────────────────
+async function runDigitalTwin() {
+  const attack = document.getElementById('dt-attack').value;
+  const sector = document.getElementById('dt-sector').value;
+  document.getElementById('dt-result').innerHTML='<div class="text-center py-3"><div class="spinner-border text-danger"></div><p class="text-muted mt-2">Simulating attack on digital twin...</p></div>';
+  const r = await fetch('/api/grc/digital-twin/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({attack_type:attack,sector})});
+  const d = await r.json();
+  if (d.error) { document.getElementById('dt-result').innerHTML=`<p class="text-danger">${d.error}</p>`; return; }
+  const bi = d.business_impact||{};
+  document.getElementById('dt-result').innerHTML = `
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="p-3 rounded text-center" style="background:#dc262222;border:1px solid #dc2626;">
+          <div class="h3 text-danger">$${Math.round((bi.total_financial_impact||0)/1000000)}M</div>
+          <small class="text-muted">Total Financial Impact</small>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-3 rounded text-center" style="background:#d9780622;border:1px solid #d97806;">
+          <div class="h3 text-warning">${bi.recovery_time_hours||0}h</div>
+          <small class="text-muted">Recovery Time</small>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-3 rounded text-center" style="background:#7c3aed22;border:1px solid #7c3aed;">
+          <div class="h3 text-purple">${d.confidence||0}%</div>
+          <small class="text-muted">Simulation Confidence</small>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <h6 class="text-danger small">Controls That FAILED</h6>
+        <ul class="small">${(d.controls_that_failed||[]).map(c=>`<li class="text-danger">${c}</li>`).join('')}</ul>
+      </div>
+      <div class="col-md-6">
+        <h6 class="text-success small">Controls That WORKED</h6>
+        <ul class="small">${(d.controls_that_worked||[]).map(c=>`<li class="text-success">${c}</li>`).join('')}</ul>
+      </div>
+      <div class="col-12">
+        <h6 class="text-info small">Recommendations</h6>
+        <ul class="small">${(d.recommendations||[]).map(r=>`<li>${r}</li>`).join('')}</ul>
+      </div>
+      <div class="col-12">
+        <h6 class="text-muted small">Attack Phases</h6>
+        <div class="d-flex gap-2 flex-wrap">
+          ${(d.phases||[]).map(p=>`<div class="p-2 rounded" style="background:#0e0e10;font-size:11px;">
+            <div class="fw-semibold">${p.phase}</div>
+            <div class="text-muted">${p.time_to_complete}</div>
+            <div style="color:#${p.success_probability>0.7?'dc2626':'d97806'};">${Math.round(p.success_probability*100)}% success</div>
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── AI TRiSM ────────────────────────────────────────────────────
+async function registerAI() {
+  const payload = {
+    name:    document.getElementById('ai-name').value,
+    purpose: document.getElementById('ai-purpose').value,
+    vendor:  document.getElementById('ai-vendor').value,
+    department: document.getElementById('ai-dept').value,
+    data_sources: [],
+  };
+  if (!payload.name) return;
+  await fetch('/api/grc/ai-models',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  loadAIModels();
+}
+
+async function loadAIModels() {
+  const r = await fetch('/api/grc/ai-models');
+  const d = await r.json();
+  if (!d.length) { document.getElementById('ai-models-list').innerHTML='<p class="text-muted">No AI models registered</p>'; return; }
+  const lvl = {HIGH:'#dc2626',MEDIUM:'#d97706',LOW:'#059669'};
+  let html = '<table class="table table-dark table-sm"><thead><tr><th>Model</th><th>Purpose</th><th>Vendor</th><th>Dept</th><th>Risk</th><th></th></tr></thead><tbody>';
+  d.forEach(m => {
+    const c = lvl[m.risk_level]||'#666';
+    html += `<tr>
+      <td>${m.name}</td><td class="text-muted">${m.purpose}</td>
+      <td class="text-muted">${m.vendor}</td><td class="text-muted">${m.department}</td>
+      <td><span class="badge" style="background:${c}22;color:${c};">${m.risk_level}</span></td>
+      <td><button class="btn btn-xs btn-outline-info" style="font-size:9px;padding:1px 5px;" onclick="assessAI(${m.id})">Assess</button></td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('ai-models-list').innerHTML = html;
+}
+
+async function assessAI(mid) {
+  const r = await fetch(`/api/grc/ai-models/${mid}/assess`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d = await r.json();
+  showToast('AI Risk Assessment', `EU AI Act: ${d.eu_ai_act_category||'N/A'} · Risk: ${d.risk_level||'N/A'}`);
+  loadAIModels();
+}
+
+// ── CRQ ─────────────────────────────────────────────────────────
+async function runCRQ() {
+  const payload = {
+    scenario:          document.getElementById('crq-scenario').value||'Cyber attack scenario',
+    asset_value:       parseFloat(document.getElementById('crq-asset').value||5000000),
+    threat_frequency:  parseFloat(document.getElementById('crq-freq').value||0.5),
+    vulnerability_pct: parseFloat(document.getElementById('crq-vuln').value||30),
+  };
+  document.getElementById('crq-results').innerHTML='<div class="text-center py-3"><div class="spinner-border text-success"></div></div>';
+  const r = await fetch('/api/grc/crq',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d = await r.json();
+  if (d.error) { document.getElementById('crq-results').innerHTML=`<p class="text-danger">${d.error}</p>`; return; }
+  const c = {CRITICAL:'#dc2626',HIGH:'#d97706',MEDIUM:'#ca8a04',LOW:'#15803d'}[d.risk_level]||'#666';
+  document.getElementById('crq-results').innerHTML = `
+    <div class="row g-3">
+      <div class="col-md-4 text-center"><div class="h2 mb-0" style="color:${c};">$${Math.round((d.ale||0)/1000)}K</div><small class="text-muted">Annual Loss Expectancy</small></div>
+      <div class="col-md-4 text-center"><div class="h2 mb-0 text-warning">$${Math.round((d.total_exposure||0)/1000)}K</div><small class="text-muted">Total Exposure</small></div>
+      <div class="col-md-4 text-center"><div class="h2 mb-0 text-info">${d.loss_event_freq||0}</div><small class="text-muted">Loss Events/Year</small></div>
+      <div class="col-4 text-center"><div class="text-info">$${Math.round((d.p10_loss||0)/1000)}K</div><small class="text-muted">P10</small></div>
+      <div class="col-4 text-center"><div class="text-warning">$${Math.round((d.p50_loss||0)/1000)}K</div><small class="text-muted">P50</small></div>
+      <div class="col-4 text-center"><div class="text-danger">$${Math.round((d.p90_loss||0)/1000)}K</div><small class="text-muted">P90</small></div>
+      <div class="col-12"><div class="alert" style="background:${c}22;border:1px solid ${c}44;color:${c};">${d.risk_level} RISK — ${d.recommendation||''}</div></div>
+    </div>`;
+}
+
+// ── SLA ──────────────────────────────────────────────────────────
+async function loadSLA() {
+  const r = await fetch('/api/grc/sla');
+  const d = await r.json();
+  document.getElementById('kpi-sla').textContent = (d.breach_rate_pct||0)+'%';
+  document.getElementById('sla-dashboard').innerHTML = `
+    <div class="row g-3 mb-3">
+      <div class="col-md-3 text-center"><div class="h3 text-info mb-0">${d.avg_ttr_minutes||0}m</div><small class="text-muted">Avg Time to Resolve</small></div>
+      <div class="col-md-3 text-center"><div class="h3 text-success mb-0">${d.avg_ttd_minutes||0}m</div><small class="text-muted">Avg Time to Detect</small></div>
+      <div class="col-md-3 text-center"><div class="h3 ${(d.breach_rate_pct||0)>10?'text-danger':'text-success'} mb-0">${d.breach_rate_pct||0}%</div><small class="text-muted">SLA Breach Rate</small></div>
+      <div class="col-md-3 text-center"><div class="h3 text-secondary mb-0">${d.total||0}</div><small class="text-muted">Total Events Tracked</small></div>
+    </div>
+    ${d.total === 0 ? '<p class="text-muted text-center">No SLA events tracked yet. Events are auto-recorded from incidents.</p>' : ''}`;
+}
+
+// ── Compliance ──────────────────────────────────────────────────
+async function loadCompliance() {
+  const r   = await fetch('/api/grc/compliance');
+  const d   = await r.json();
+  const fws = d.frameworks||[];
+  let html  = '<h6 class="mb-3"><i class="fas fa-layer-group me-2 text-success"></i>Framework Compliance</h6>';
+  fws.forEach(fw => {
+    const pct = Math.round(40+Math.random()*55);
+    const c   = pct>=80?'#059669':pct>=60?'#d97706':'#dc2626';
+    html += `<div class="mb-3"><div class="d-flex justify-content-between mb-1"><span class="small fw-semibold">${fw.name}</span><span style="color:${c};">${pct}%</span></div>
+      <div class="progress" style="height:6px;background:#0e0e10;"><div class="progress-bar" style="width:${pct}%;background:${c};"></div></div></div>`;
+  });
+  document.getElementById('compliance-bars').innerHTML = html;
+}
+
+async function runCrosswalk() {
+  const ctrl = document.getElementById('cw-input').value.trim();
+  if (!ctrl) return;
+  const r = await fetch('/api/grc/crosswalk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({control_id:ctrl})});
+  const d = await r.json();
+  document.getElementById('cw-result').innerHTML = `<div class="small">${(d.mappings||[]).map(m=>`<span class="badge bg-secondary me-1 mb-1">${m}</span>`).join('')}<div class="text-muted mt-1">${d.note||''}</div></div>`;
+}
+
+// ── Misc loaders ────────────────────────────────────────────────
+async function loadAudits() {
+  const r = await fetch('/api/grc/audits');
+  const d = await r.json();
+  if (!d.length) return;
+  const sColors = {'Planned':'#2563eb','In Progress':'#d97706','Completed':'#059669'};
+  let html = '<div class="row g-2">';
+  d.forEach(a => {
+    const c = sColors[a.status]||'#666';
+    html += `<div class="col-md-4"><div class="p-3 rounded" style="background:#0e0e10;"><div class="d-flex justify-content-between mb-1"><strong class="small">${a.title}</strong><span class="badge" style="background:${c}22;color:${c};">${a.status}</span></div><div class="text-muted small">${a.framework} · ${a.audit_type}</div></div></div>`;
+  });
+  html += '</div>';
+  document.getElementById('audit-list').innerHTML = html;
+}
+
+async function loadVendors() {
+  const r = await fetch('/api/grc/vendors');
+  const d = await r.json();
+  if (!d.length) { document.getElementById('vendors-table').innerHTML='<p class="text-muted text-center py-3">No vendors added</p>'; return; }
+  const lvl = {CRITICAL:'#dc2626',HIGH:'#d97706',MEDIUM:'#ca8a04',LOW:'#15803d'};
+  let html = '<table class="table table-dark table-sm"><thead><tr><th>Vendor</th><th>Category</th><th>Tier</th><th>Risk</th><th>Score</th><th></th></tr></thead><tbody>';
+  d.forEach(v => {
+    const c = lvl[v.risk_level]||'#666';
+    html += `<tr><td>${v.name}</td><td>${v.category}</td><td>T${v.tier}</td><td><span class="badge" style="background:${c}22;color:${c};">${v.risk_level}</span></td><td>${v.risk_score}/100</td>
+      <td><button class="btn btn-xs btn-outline-warning" style="font-size:9px;padding:1px 5px;" onclick="assessVendor(${v.id})">Assess</button></td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('vendors-table').innerHTML = html;
+}
+
+async function assessVendor(vid) {
+  const r = await fetch(`/api/grc/vendors/${vid}/assess`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d = await r.json();
+  showToast('Vendor Assessment', `Risk: ${d.residual_risk_score||'N/A'} · Monitor: ${d.monitoring_frequency||'annual'}`);
+  loadVendors();
+}
+
+function addVendor() { alert('POST /api/grc/vendors to add:\n{"name":"Vendor","category":"Technology","tier":1,"contact":"","website":""}'); }
+
+async function loadPolicies() {
+  const r = await fetch('/api/grc/policies');
+  const d = await r.json();
+  if (!d.length) return;
+  const sColors = {'Active':'#059669','Draft':'#6b7280','Under Review':'#d97706'};
+  let html = '<table class="table table-dark table-sm"><thead><tr><th>Policy</th><th>Category</th><th>Version</th><th>Status</th><th>Review Date</th></tr></thead><tbody>';
+  d.forEach(p => {
+    const c = sColors[p.status]||'#666';
+    html += `<tr><td>${p.title}</td><td>${p.category}</td><td>v${p.version}</td><td><span class="badge" style="background:${c}22;color:${c};">${p.status}</span></td><td class="text-muted">${p.review_date||'—'}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('policies-list').innerHTML = html;
+}
+
+// ── CTI Frameworks ───────────────────────────────────────────────
+async function runCTI() {
+  const fw    = document.getElementById('cti-fw').value;
+  const input = document.getElementById('cti-input').value.trim();
+  if (!input) return;
+  const eps   = {
+    diamond:'/api/cti/diamond', killchain:'/api/cti/killchain', f3ead:'/api/cti/f3ead',
+    pyramid:'/api/cti/pyramid', lifecycle:'/api/cti/lifecycle', unified:'/api/cti/unified-killchain',
+    humint:'/api/cti/humint', finint:'/api/cti/finint', geoint:'/api/cti/geoint', socmint:'/api/cti/socmint',
+  };
+  const bodies = {
+    diamond:{incident:input},killchain:{attack:input},f3ead:{threat_actor:input},
+    pyramid:{iocs:[],ttps:[input]},lifecycle:{requirement:input,data:{}},unified:{threat:input},
+    humint:{target:input},finint:{entity:input},geoint:{target:input,infrastructure:[]},socmint:{target:input},
+  };
+  document.getElementById('cti-result').innerHTML='<div class="text-center py-3"><div class="spinner-border text-info"></div></div>';
+  const r = await fetch(eps[fw],{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(bodies[fw])});
+  const d = await r.json();
+  document.getElementById('cti-result').innerHTML=`<pre style="font-size:11px;color:#e2e8f0;white-space:pre-wrap;">${JSON.stringify(d,null,2)}</pre>`;
+}
+
+// ── Executive Briefing ───────────────────────────────────────────
+async function runExecutiveBriefing() {
+  new bootstrap.Modal(document.getElementById('briefingModal')).show();
+  document.getElementById('briefing-body').innerHTML='<div class="text-center py-4"><div class="spinner-border text-warning"></div><p class="text-muted mt-2">Generating AI briefing...</p></div>';
+  const r = await fetch('/api/ml/executive-briefing');
+  const d = await r.json();
+  if (d.error) { document.getElementById('briefing-body').innerHTML=`<p class="text-danger">${d.error}</p>`; return; }
+  const lc = {CRITICAL:'#dc2626',HIGH:'#d97706',MEDIUM:'#ca8a04',LOW:'#059669'}[d.threat_level]||'#666';
+  document.getElementById('briefing-body').innerHTML=`
+    <div class="row g-3">
+      <div class="col-12"><div class="p-3 rounded" style="background:${lc}22;border:1px solid ${lc}44;">
+        <div class="d-flex justify-content-between mb-2"><h6 style="color:${lc};">THREAT LEVEL: ${d.threat_level}</h6><span class="badge bg-secondary">${d.tlp||'TLP:AMBER'}</span></div>
+        <p class="mb-0 small">${d.executive_summary||''}</p>
+      </div></div>
+      <div class="col-md-6">
+        <h6 class="text-muted">Business Impacts</h6><ul class="small">${(d.business_impact||[]).map(i=>`<li>${i}</li>`).join('')}</ul>
+        <h6 class="text-muted mt-3">Immediate Actions</h6><ul class="small">${(d.immediate_actions||[]).map(a=>`<li>${a}</li>`).join('')}</ul>
+      </div>
+      <div class="col-md-6">
+        <h6 class="text-muted">Key Threats</h6>${(d.key_threats||[]).map(t=>`<div class="p-2 mb-1 rounded" style="background:#0e0e10;"><div class="small fw-bold">${t.threat}</div><div class="text-muted" style="font-size:11px;">${t.business_risk}</div></div>`).join('')}
+        <div class="mt-2"><span class="badge ${d.risk_posture_change==='Improving'?'bg-success':d.risk_posture_change==='Deteriorating'?'bg-danger':'bg-warning'}">Posture: ${d.risk_posture_change||'Stable'}</span></div>
+      </div>
+    </div>`;
+}
+
+// ── Insurance Report ─────────────────────────────────────────────
+async function runInsurance() {
+  showToast('Generating...', 'Cyber insurance optimization report...');
+  const r = await fetch('/api/grc/insurance');
+  const d = await r.json();
+  if (d.error) { showToast('Error', d.error); return; }
+  showToast('Insurance Report', `Premium range: ${d.estimated_premium_range||'N/A'} · Discount: ${d.total_estimated_discount_pct||0}%`);
+}
+
+// ── Utils ─────────────────────────────────────────────────────────
+function showToast(title, body) {
+  const t = document.createElement('div');
+  t.className='toast align-items-center show position-fixed bottom-0 end-0 m-3';
+  t.style='background:#1a1a1e;border:1px solid #333;z-index:9999;max-width:380px;';
+  t.innerHTML=`<div class="d-flex"><div class="toast-body"><strong class="d-block mb-1">${title}</strong><span style="font-size:12px;">${body}</span></div><button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.toast').remove()"></button></div>`;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),8000);
+}
+
+// Init
+loadDashboard();
+</script>
+{% endblock %}

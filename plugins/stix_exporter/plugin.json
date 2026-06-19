@@ -1,0 +1,9 @@
+{
+  "name": "stix_exporter",
+  "version": "1.0",
+  "description": "Exports threat intel as STIX 2.1 bundles",
+  "author": "V Hunt",
+  "type": "exporter",
+  "entry_point": "main.py",
+  "config": {}
+}

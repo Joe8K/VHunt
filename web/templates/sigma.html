@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Sigma Rules{% endblock %}
+{% block breadcrumb %}Sigma Rule Factory{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.bk-orange{background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ab-s{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);color:#22c55e}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px 16px;font-size:13px;color:#8e8e9e;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.msg-ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.msg-err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.conf-bar{height:5px;background:#0e0e10;border-radius:3px;overflow:hidden;margin-top:6px}
+.conf-fill{height:100%;border-radius:3px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>Sigma Rule Factory</h2><p>{{ rules|length }} rules saved · Generate detection rules from IOCs, TTPs, and threat actors</p></div>
+  <div class="ph-right">
+    <button onclick="bulkGen()" class="ab ab-g" id="bulkBtn">⚡ Bulk Generate</button>
+  </div>
+</div>
+
+<div class="lrw">
+  <!-- Generator -->
+  <div>
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#f59e0b"></span>Generate Sigma Rule</div></div>
+      <div class="pb">
+        <div class="ff"><label>Generation Method</label>
+          <select id="sigMethod" onchange="updateForm()">
+            <option value="ioc">From IOC Value</option>
+            <option value="ttp">From MITRE TTP</option>
+            <option value="threat">From Threat Actor (AI)</option>
+          </select>
+        </div>
+        <div class="ff" id="inputWrap"><label id="inputLbl">IOC Value</label><input type="text" id="sigInput" placeholder="e.g. 185.220.101.1"></div>
+        <div class="ff" id="typeWrap"><label>IOC Type</label>
+          <select id="sigType">
+            <option value="ip">IP Address</option><option value="domain">Domain</option>
+            <option value="hash">File Hash</option><option value="url">URL</option>
+          </select>
+        </div>
+        <div class="ff" style="display:none" id="confWrap"><label>Confidence (0-100)</label><input type="number" id="sigConf" value="75" min="0" max="100"></div>
+        <button onclick="genSigma()" class="ab ab-p" id="sigBtn" style="width:100%;justify-content:center">⚡ Generate Rule</button>
+        <div id="sigMsg" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <!-- Saved rules list -->
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#f59e0b"></span>Saved Rules</div>
+        <span class="mv" style="color:#4a4a5a">{{ rules|length }} rules</span>
+      </div>
+      <div>
+        {% for rule in rules %}
+        <div style="padding:11px 20px;border-bottom:1px solid #2a2a30;cursor:pointer;transition:background 0.1s;display:flex;align-items:center;justify-content:space-between;gap:10px" onclick="previewRule('{{ rule.title }}','{{ rule.filename }}')"  onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+          <div>
+            <div style="font-size:13px;font-weight:500;color:#e8e8ec;margin-bottom:2px">{{ rule.name or rule.title or 'Rule' }}</div>
+            <div style="font-size:11px;color:#4a4a5a" class="mv">{{ (rule.created_at or rule.path or '')[:40] }}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            {% if rule.severity or rule.level %}<span class="bk bk-{{ (rule.severity or rule.level or 'medium')|lower }}">{{ (rule.severity or rule.level or 'medium')|upper }}</span>{% endif %}
+            <span class="bk bk-dim">YAML</span>
+          </div>
+        </div>
+        {% else %}<div class="es">No saved rules yet — generate one</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div class="panel" style="margin-bottom:0;position:sticky;top:74px">
+    <div class="panel-head"><div class="pht"><span class="dot" style="background:#f59e0b"></span>Rule Preview</div>
+      <button onclick="copyRule()" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">Copy YAML</button>
+    </div>
+    <div class="pb">
+      <pre id="rulePreview" style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:16px;font-size:12px;color:#8e8e9e;min-height:500px;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;line-height:1.7;overflow:auto">Generate or select a rule to preview it here</pre>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+function updateForm() {
+  const m = document.getElementById('sigMethod').value;
+  const labels = {ioc:'IOC Value', ttp:'MITRE Technique ID (e.g. T1566.001)', threat:'Threat Actor / Malware Name'};
+  const placeholders = {ioc:'e.g. 185.220.101.1', ttp:'e.g. T1566.001', threat:'e.g. LockBit'};
+  document.getElementById('inputLbl').textContent = labels[m];
+  document.getElementById('sigInput').placeholder = placeholders[m];
+  document.getElementById('typeWrap').style.display = m === 'ioc' ? '' : 'none';
+}
+async function genSigma() {
+  const val = document.getElementById('sigInput').value.trim();
+  if (!val) return;
+  const btn = document.getElementById('sigBtn');
+  const msg = document.getElementById('sigMsg');
+  btn.textContent = '⏳ Generating...'; btn.disabled = true;
+  try {
+    const method = document.getElementById('sigMethod').value;
+    const payload = method==='ioc' ? {ioc: val, ioc_type: document.getElementById('sigType').value, confidence: parseInt(document.getElementById('sigConf').value)}
+      : method==='ttp' ? {ttp: val} : {threat: val};
+    const r = await fetch('/api/sigma/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const d = await r.json();
+    if (d.error) { msg.innerHTML = '<div class="msg-err">❌ '+d.error+'</div>'; return; }
+    const rule = d.rule || d.sigma || d.content || JSON.stringify(d, null, 2);
+    document.getElementById('rulePreview').textContent = rule;
+    msg.innerHTML = '<div class="msg-ok">✅ Rule generated — reloading...</div>';
+    setTimeout(() => location.reload(), 1500);
+  } catch(e) { msg.innerHTML = '<div class="msg-err">❌ '+e.message+'</div>'; }
+  btn.textContent = '⚡ Generate Rule'; btn.disabled = false;
+}
+async function bulkGen() {
+  const btn = document.getElementById('bulkBtn');
+  btn.textContent = '⏳ Generating...'; btn.disabled = true;
+  try {
+    const r = await fetch('/api/sigma/bulk', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({limit:50})});
+    const d = await r.json();
+    alert('✅ Bulk generated: ' + (d.generated || d.count || 'done') + ' rules');
+    location.reload();
+  } catch(e) {}
+  btn.textContent = '⚡ Bulk Generate'; btn.disabled = false;
+}
+async function previewRule(name, path) {
+  document.getElementById('rulePreview').textContent = 'Loading ' + name + '...';
+  try {
+    const r = await fetch('/api/sigma/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rule_name: name, path})});
+    const d = await r.json();
+    document.getElementById('rulePreview').textContent = d.rule || d.sigma || d.content || JSON.stringify(d, null, 2);
+  } catch(e) { document.getElementById('rulePreview').textContent = 'Could not load rule: ' + name; }
+}
+function copyRule() {
+  const txt = document.getElementById('rulePreview').textContent;
+  navigator.clipboard.writeText(txt).then(() => alert('Copied to clipboard!'));
+}
+</script>
+{% endblock %}

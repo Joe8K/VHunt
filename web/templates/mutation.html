@@ -1,0 +1,1021 @@
+{% extends "base.html" %}
+{% block title %}Mutation Engine{% endblock %}
+{% block breadcrumb %}Mutation Engine{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.bk-orange{background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-teal{background:rgba(20,184,166,0.1);color:#2dd4bf;border:1px solid rgba(20,184,166,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ab-s{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);color:#22c55e}
+.ab-b{background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);color:#60a5fa}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:80px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px 16px;font-size:13px;color:#8e8e9e;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+.two{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.msg-ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.msg-err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.conf-bar{height:5px;background:#0e0e10;border-radius:3px;overflow:hidden;margin-top:6px}
+.conf-fill{height:100%;border-radius:3px}
+/* Strategy grid */
+.strat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.strat-chip{background:#0e0e10;border:1px solid #2a2a30;border-radius:6px;padding:8px 10px;cursor:pointer;transition:all 0.15s;display:flex;align-items:flex-start;gap:8px}
+.strat-chip:hover{border-color:#ff4500}
+.strat-chip.active{background:rgba(255,69,0,0.08);border-color:#ff4500}
+.strat-chip .sc-dot{width:8px;height:8px;border-radius:50%;background:#2a2a30;flex-shrink:0;margin-top:4px;transition:background 0.15s}
+.strat-chip.active .sc-dot{background:#ff4500}
+.strat-chip .sc-name{font-size:11.5px;font-weight:600;color:#8e8e9e;line-height:1.3}
+.strat-chip.active .sc-name{color:#ff6b35}
+.strat-chip .sc-desc{font-size:10px;color:#4a4a5a;line-height:1.4;margin-top:2px}
+/* Variant count pills */
+.vc-row{display:flex;gap:6px;flex-wrap:wrap}
+.vc{background:#0e0e10;border:1px solid #2a2a30;color:#8e8e9e;font-size:12px;font-weight:500;padding:5px 14px;border-radius:6px;cursor:pointer;transition:all 0.15s;font-family:'JetBrains Mono',monospace}
+.vc:hover{border-color:#ff4500;color:#e8e8ec}
+.vc.active{background:rgba(255,69,0,0.1);border-color:#ff4500;color:#ff6b35}
+/* Target profile section */
+.tp-section{border:1px solid #2a2a30;border-radius:8px;overflow:hidden;margin-bottom:16px}
+.tp-head{padding:10px 14px;background:#202025;cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none}
+.tp-head-title{font-size:11px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.tp-body{padding:14px;display:none}
+.tp-body.open{display:block}
+.tp-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.tp-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tp-input{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 10px;border-radius:6px;font-size:12px;font-family:'Inter',sans-serif;outline:none}
+.tp-input:focus{border-color:#ff4500}
+.tp-label{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px}
+/* AI suggestion box */
+.ai-sug{background:#0e0e10;border:1px solid #2a2a30;border-left:3px solid #22c55e;border-radius:6px;padding:10px 14px;margin-bottom:12px;display:none}
+.ai-sug.show{display:block}
+.ai-sug-label{font-size:10px;font-weight:600;color:#22c55e;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px}
+.ai-pill{display:inline-flex;align-items:center;font-size:10px;padding:2px 8px;border-radius:10px;margin:2px;cursor:pointer}
+.ai-pill-g{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.ai-pill-b{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.ai-pill-o{background:rgba(245,158,11,0.1);color:#f59e0b;border:1px solid rgba(245,158,11,0.2)}
+/* Context inject preview */
+.ctx-preview{background:#0e0e10;border:1px solid #2a2a30;border-radius:6px;padding:10px 14px;margin-top:10px}
+.ctx-preview-label{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px}
+/* Walkthrough step - enhanced */
+.wt-step{background:#0e0e10;border:1px solid #2a2a30;border-left:3px solid #ff4500;border-radius:8px;margin-bottom:14px;overflow:hidden}
+.wt-step-head{padding:10px 14px;background:#111114;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wt-step-body{padding:14px}
+.wt-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.wt-field-label{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
+.wt-forensic{background:#0a0505;border:1px solid rgba(255,51,51,0.2);border-radius:6px;padding:10px 14px;margin-top:10px}
+.wt-forensic-title{font-size:10px;font-weight:600;color:#ff5555;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.wt-query-tabs{display:flex;gap:4px;margin-bottom:8px}
+.wt-qtab{font-size:10px;padding:3px 10px;border-radius:4px;cursor:pointer;border:1px solid #2a2a30;background:#0e0e10;color:#4a4a5a;font-family:'JetBrains Mono',monospace}
+.wt-qtab.on{background:rgba(34,197,94,0.1);border-color:rgba(34,197,94,0.3);color:#22c55e}
+.wt-query-content{display:none}
+.wt-query-content.show{display:block}
+.wt-alt-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wt-alt-pill{font-size:10px;padding:3px 9px;border-radius:4px;background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.2);color:#c084fc;cursor:pointer}
+.wt-alt-pill:hover{background:rgba(168,85,247,0.15)}
+.wt-log-badge{display:inline-flex;align-items:center;font-size:10px;padding:2px 7px;border-radius:3px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);color:#60a5fa;margin:2px;font-family:'JetBrains Mono',monospace}
+.noise-low{background:rgba(34,197,94,0.12);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.noise-medium{background:rgba(245,158,11,0.12);color:#f59e0b;border:1px solid rgba(245,158,11,0.2)}
+.noise-high{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+/* Timeline bar */
+.tl-bar{display:flex;align-items:center;margin-bottom:16px;padding:10px 14px;background:#111114;border-radius:8px;overflow-x:auto}
+.tl-node{display:flex;flex-direction:column;align-items:center;min-width:60px;cursor:pointer}
+.tl-circle{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;border:2px solid #2a2a30;background:#0e0e10;color:#4a4a5a;transition:all 0.15s}
+.tl-circle.done{background:#ff4500;border-color:#ff4500;color:#fff}
+.tl-circle.current{background:#ff4500;border-color:#ff6b35;color:#fff;box-shadow:0 0 8px rgba(255,69,0,0.4)}
+.tl-label{font-size:9px;color:#4a4a5a;margin-top:4px;text-align:center;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-line{flex:1;height:2px;background:#2a2a30;min-width:20px}
+.tl-line.done{background:#ff4500}
+/* Scorecard */
+.sc-table{width:100%;border-collapse:collapse;font-size:12px}
+.sc-table th{padding:8px 12px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30}
+.sc-table td{padding:8px 12px;border-bottom:1px solid #1a1a1e}
+.rag-r{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace}
+.rag-a{background:rgba(245,158,11,0.12);color:#f59e0b;border:1px solid rgba(245,158,11,0.2);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace}
+.rag-g{background:rgba(34,197,94,0.12);color:#22c55e;border:1px solid rgba(34,197,94,0.2);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace}
+/* Metrics row */
+.metrics-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px}
+.metric-tile{background:#111114;border:1px solid #2a2a30;border-radius:8px;padding:10px 12px;text-align:center}
+.metric-val{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;color:#e8e8ec;line-height:1}
+.metric-lbl{font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-top:4px}
+/* Target profile badge row */
+.tp-badge-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+/* Copy button */
+.copy-btn{background:#1a1a1e;border:1px solid #2a2a30;color:#4a4a5a;font-size:10px;padding:2px 7px;border-radius:4px;cursor:pointer;float:right;font-family:'JetBrains Mono',monospace}
+.copy-btn:hover{border-color:#22c55e;color:#22c55e}
+/* D3FEND */
+.d3fend-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.d3fend-pill{font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(20,184,166,0.08);border:1px solid rgba(20,184,166,0.2);color:#2dd4bf}
+/* Business narrative */
+.biz-box{background:rgba(168,85,247,0.05);border:1px solid rgba(168,85,247,0.2);border-radius:8px;padding:14px;margin-bottom:14px}
+/* Progress */
+.gen-progress{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;margin-top:10px;display:none}
+.gen-progress.show{display:block}
+.prog-bar-outer{height:6px;background:#2a2a30;border-radius:3px;overflow:hidden;margin:8px 0}
+.prog-bar-inner{height:100%;background:linear-gradient(90deg,#ff4500,#ff6b35);border-radius:3px;transition:width 0.5s}
+</style>{% endblock %}
+{% block content %}
+<div class="ph">
+  <div class="ph-left">
+    <h2>⬡ Mutation Engine</h2>
+    <p>Generate never-seen attack variants · 12 mutation strategies · Deep walkthrough · Sector/Region targeting</p>
+  </div>
+  <div class="ph-right">
+    <a href="/playbook-gen" class="ab ab-g">🛡 Playbooks</a>
+    <a href="/sigma" class="ab ab-g">⚡ Sigma Rules</a>
+    <a href="/hunt-gen" class="ab ab-g">🎯 Hunt Queries</a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="sr">
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff4500,#ff6b35)"></div><div class="sb2-lbl">Mutation Seeds</div><div class="sb2-val">{{ stats.total_seeds or stats.seeds or 0 }}</div><div class="sb2-sub">Attack patterns seeded</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#a855f7,#c084fc)"></div><div class="sb2-lbl">Total Variants</div><div class="sb2-val">{{ stats.total_variants or stats.variants or 0 }}</div><div class="sb2-sub">Novel variants generated</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff5555,#ff8888)"></div><div class="sb2-lbl">High Novelty</div><div class="sb2-val">{{ stats.high_novelty or 0 }}</div><div class="sb2-sub">Novelty score ≥ 80</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#22c55e,#4ade80)"></div><div class="sb2-lbl">Walkthrough Coverage</div><div class="sb2-val">{{ stats.with_walkthrough or 0 }}</div><div class="sb2-sub">Full walkthroughs ready</div></div>
+</div>
+
+<div class="two">
+  <!-- ══ LEFT: MUTATION FORM ══ -->
+  <div class="panel" style="margin-bottom:0">
+    <div class="panel-head">
+      <div class="pht"><span class="dot" style="background:#ff4500"></span>Run New Mutation</div>
+      <span style="font-size:10px;color:#4a4a5a">12 strategies · up to 50 variants</span>
+    </div>
+    <div class="pb">
+
+      <!-- Seed input -->
+      <div class="ff">
+        <label>Seed Attack / Threat Actor / Malware / CVE</label>
+        <textarea id="mutInput" rows="3" placeholder="e.g. LockBit 3.0 ransomware, APT28, CVE-2021-44228, SolarWinds SUNBURST, T1566+T1059+T1071, Cobalt Strike C2..." oninput="onSeedInput(this.value)"></textarea>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+        <div class="ff" style="margin-bottom:0">
+          <label>Seed Type</label>
+          <select id="mutSeedType">
+            <option value="auto">Auto-detect</option>
+            <option value="malware">Malware Family</option>
+            <option value="threat_actor">Threat Actor / APT</option>
+            <option value="cve">CVE / Vulnerability</option>
+            <option value="ttp_chain">TTP Chain</option>
+            <option value="campaign">Campaign</option>
+            <option value="custom">Custom Description</option>
+          </select>
+        </div>
+        <div class="ff" style="margin-bottom:0">
+          <label>Min Novelty</label>
+          <select id="mutNovelty">
+            <option value="common">Common</option>
+            <option value="uncommon" selected>Uncommon</option>
+            <option value="rare">Rare</option>
+            <option value="nation-state">Nation-state Only</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Number of variants -->
+      <div class="ff">
+        <label>Number of Variants</label>
+        <div class="vc-row" id="vcRow">
+          <span class="vc" onclick="setVC(this,3)">3</span>
+          <span class="vc" onclick="setVC(this,5)">5</span>
+          <span class="vc active" onclick="setVC(this,10)">10</span>
+          <span class="vc" onclick="setVC(this,20)">20</span>
+          <span class="vc" onclick="setVC(this,36)">36</span>
+          <span class="vc" onclick="setVC(this,50)">50 MAX</span>
+        </div>
+        <input type="hidden" id="mutCount" value="10">
+      </div>
+
+      <!-- Mutation strategies -->
+      <div class="ff">
+        <label style="display:flex;align-items:center;justify-content:space-between">
+          <span>Mutation Strategies</span>
+          <span style="display:flex;gap:8px">
+            <span onclick="selectAllStrats()" style="font-size:10px;color:#ff6b35;cursor:pointer;font-weight:500;text-transform:none;letter-spacing:0">Select all</span>
+            <span onclick="clearStrats()" style="font-size:10px;color:#4a4a5a;cursor:pointer;font-weight:500;text-transform:none;letter-spacing:0">Clear</span>
+          </span>
+        </label>
+        <div class="strat-grid" id="stratGrid">
+          <div class="strat-chip active" data-key="phase_swap" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Phase Swap</div><div class="sc-desc">Replace phases with stealthier alternatives</div></div></div>
+          <div class="strat-chip active" data-key="fileless" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Fileless Variant</div><div class="sc-desc">Entirely in-memory, no files on disk</div></div></div>
+          <div class="strat-chip" data-key="living_off_the_land" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">LOLBin</div><div class="sc-desc">Native OS tools only, no custom malware</div></div></div>
+          <div class="strat-chip active" data-key="ai_augmented" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">AI-Augmented</div><div class="sc-desc">Attacker-side AI capabilities injected</div></div></div>
+          <div class="strat-chip" data-key="supply_chain" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Supply Chain</div><div class="sc-desc">Compromise trusted vendor first</div></div></div>
+          <div class="strat-chip" data-key="zero_day_chain" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Zero-Day Chain</div><div class="sc-desc">Hypothetical next-gen zero-days</div></div></div>
+          <div class="strat-chip" data-key="counter_forensics" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Anti-Forensics</div><div class="sc-desc">Minimum trace for IR teams</div></div></div>
+          <div class="strat-chip" data-key="multi_vector" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Multi-Vector</div><div class="sc-desc">Simultaneous attack vectors</div></div></div>
+          <div class="strat-chip" data-key="tool_upgrade" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Tool Upgrade</div><div class="sc-desc">Same phases, advanced modern tools</div></div></div>
+          <div class="strat-chip" data-key="chain_extension" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Chain Extension</div><div class="sc-desc">Add phases the original skipped</div></div></div>
+          <div class="strat-chip" data-key="sector_adapted" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Sector-Adapted</div><div class="sc-desc">Retarget for specific industry</div></div></div>
+          <div class="strat-chip" data-key="combined_threat" onclick="toggleStrat(this)"><span class="sc-dot"></span><div><div class="sc-name">Combined Threat</div><div class="sc-desc">Merge TTPs from 2 actor groups</div></div></div>
+        </div>
+      </div>
+
+      <!-- Target Profile (collapsible) -->
+      <div class="tp-section">
+        <div class="tp-head" onclick="toggleTP()">
+          <div class="tp-head-title">
+            <span style="color:#22c55e">◈</span>
+            Target Profile
+            <span style="font-size:10px;color:#22c55e;font-weight:500;text-transform:none;letter-spacing:0" id="tpBadge">Optional — recommended</span>
+          </div>
+          <span id="tpArrow" style="color:#4a4a5a;font-size:12px">▼</span>
+        </div>
+        <div class="tp-body" id="tpBody">
+
+          <!-- AI suggestion box (shown after seed input) -->
+          <div class="ai-sug" id="aiSugBox">
+            <div class="ai-sug-label">⬡ V Hunt AI — detected from your IOC + Actor + CVE database</div>
+            <div id="aiSugContent" style="font-size:12px;color:#8e8e9e"></div>
+          </div>
+
+          <div class="tp-grid-3">
+            <div>
+              <div class="tp-label">Region</div>
+              <select class="tp-input" id="tpRegion" onchange="updateContextPreview()">
+                <option value="">Any / Global</option>
+                <option value="South Asia">South Asia</option>
+                <option value="Middle East">Middle East</option>
+                <option value="Southeast Asia">Southeast Asia</option>
+                <option value="East Asia">East Asia</option>
+                <option value="Europe">Europe</option>
+                <option value="North America">North America</option>
+                <option value="Africa">Africa</option>
+                <option value="Oceania">Oceania</option>
+                <option value="Latin America">Latin America</option>
+                <option value="Central Asia">Central Asia</option>
+              </select>
+            </div>
+            <div>
+              <div class="tp-label">Country</div>
+              <select class="tp-input" id="tpCountry" onchange="updateContextPreview()">
+                <option value="">Any</option>
+                <option value="India">India</option>
+                <option value="Pakistan">Pakistan</option>
+                <option value="Bangladesh">Bangladesh</option>
+                <option value="UAE">UAE</option>
+                <option value="Saudi Arabia">Saudi Arabia</option>
+                <option value="Israel">Israel</option>
+                <option value="Iran">Iran</option>
+                <option value="Qatar">Qatar</option>
+                <option value="UK">UK</option>
+                <option value="Germany">Germany</option>
+                <option value="France">France</option>
+                <option value="Netherlands">Netherlands</option>
+                <option value="Ukraine">Ukraine</option>
+                <option value="USA">USA</option>
+                <option value="Canada">Canada</option>
+                <option value="Australia">Australia</option>
+                <option value="Singapore">Singapore</option>
+                <option value="Japan">Japan</option>
+                <option value="South Korea">South Korea</option>
+                <option value="China">China</option>
+                <option value="Taiwan">Taiwan</option>
+                <option value="South Africa">South Africa</option>
+                <option value="Nigeria">Nigeria</option>
+                <option value="Brazil">Brazil</option>
+                <option value="Mexico">Mexico</option>
+              </select>
+            </div>
+            <div>
+              <div class="tp-label">Sector</div>
+              <select class="tp-input" id="tpSector" onchange="updateContextPreview()">
+                <option value="">Any</option>
+                <option value="Healthcare">Healthcare</option>
+                <option value="Defense & Military">Defense & Military</option>
+                <option value="Government">Government</option>
+                <option value="Finance & Banking">Finance & Banking</option>
+                <option value="Energy & Utilities">Energy & Utilities</option>
+                <option value="Education">Education</option>
+                <option value="Telecommunications">Telecommunications</option>
+                <option value="Manufacturing">Manufacturing</option>
+                <option value="Retail & E-commerce">Retail & E-commerce</option>
+                <option value="Legal">Legal</option>
+                <option value="Pharmaceuticals">Pharmaceuticals</option>
+                <option value="Critical Infrastructure">Critical Infrastructure</option>
+                <option value="Transportation">Transportation</option>
+                <option value="Space & Aerospace">Space & Aerospace</option>
+                <option value="Supply Chain">Supply Chain</option>
+                <option value="Cloud & SaaS">Cloud & SaaS</option>
+                <option value="Media">Media</option>
+                <option value="Insurance">Insurance</option>
+                <option value="NGO & Nonprofit">NGO & Nonprofit</option>
+                <option value="Nuclear & Research">Nuclear & Research</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="tp-grid-2">
+            <div>
+              <div class="tp-label">Org Size</div>
+              <select class="tp-input" id="tpOrgSize" onchange="updateContextPreview()">
+                <option value="">Any</option>
+                <option value="Startup (<50 employees)">Startup (&lt;50 employees)</option>
+                <option value="SME (50-999 employees)">SME (50-999 employees)</option>
+                <option value="Enterprise (1000+ employees)">Enterprise (1000+)</option>
+                <option value="Government Agency">Government Agency</option>
+                <option value="Critical Infrastructure Operator">Critical Infrastructure</option>
+                <option value="Military / Defense Contractor">Military / Defense Contractor</option>
+              </select>
+            </div>
+            <div>
+              <div class="tp-label">Org Type</div>
+              <select class="tp-input" id="tpOrgType" onchange="updateContextPreview()">
+                <option value="">Any</option>
+                <option value="Public Hospital / NHS Trust">Public Hospital / NHS Trust</option>
+                <option value="Private Clinic / Pharma">Private Clinic / Pharma</option>
+                <option value="Central Bank / Commercial Bank">Central Bank / Commercial Bank</option>
+                <option value="Stock Exchange / Fintech">Stock Exchange / Fintech</option>
+                <option value="Ministry / Government Dept">Ministry / Government Dept</option>
+                <option value="Military Base / Command">Military Base / Command</option>
+                <option value="University / Research Institute">University / Research Institute</option>
+                <option value="Power Grid / Water Treatment">Power Grid / Water Treatment</option>
+                <option value="Telecom Provider / ISP">Telecom Provider / ISP</option>
+                <option value="Cloud Provider / Data Center">Cloud Provider / Data Center</option>
+                <option value="E-commerce Platform">E-commerce Platform</option>
+                <option value="Law Firm / Judiciary">Law Firm / Judiciary</option>
+                <option value="Media / News Organization">Media / News Organization</option>
+                <option value="Defense Contractor / OEM">Defense Contractor / OEM</option>
+                <option value="Space Agency / Satellite Operator">Space Agency / Satellite Operator</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Context inject preview -->
+          <div class="ctx-preview" id="ctxPreview" style="display:none">
+            <div class="ctx-preview-label">Will be injected into every variant walkthrough step</div>
+            <div id="ctxTags" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generation progress -->
+      <div class="gen-progress" id="genProgress">
+        <div style="font-size:12px;color:#8e8e9e" id="genProgressMsg">Parsing seed attack...</div>
+        <div class="prog-bar-outer"><div class="prog-bar-inner" id="progBar" style="width:5%"></div></div>
+        <div style="font-size:11px;color:#4a4a5a" id="genProgressSub">This takes 30-90 seconds depending on variant count</div>
+      </div>
+
+      <button onclick="runMutation()" class="ab ab-p" id="mutBtn" style="width:100%;justify-content:center;margin-top:4px">⬡ Generate Attack Variants</button>
+      <div id="mutMsg" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <!-- ══ RIGHT: TOP VARIANTS ══ -->
+  <div class="panel" style="margin-bottom:0">
+    <div class="panel-head">
+      <div class="pht"><span class="dot" style="background:#a855f7"></span>Top Variants by Score</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="variantSearch" placeholder="Filter variants..." oninput="filterVariants(this.value)" style="background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:4px 10px;border-radius:5px;font-size:12px;outline:none;width:160px">
+        <span class="mv" style="color:#4a4a5a">{{ top_variants|length }} variants</span>
+      </div>
+    </div>
+    <div id="variantList">
+      {% for v in top_variants %}
+      <div class="variant-row" data-title="{{ (v.title or '')|lower }}" data-strategy="{{ v.mutation_type or '' }}"
+           style="padding:13px 20px;border-bottom:1px solid #2a2a30;cursor:pointer;transition:background 0.1s"
+           onclick="loadVariant('{{ v.variant_id }}')"
+           onmouseover="this.style.background='rgba(255,255,255,0.02)'"
+           onmouseout="this.style.background=''">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px">
+          <div style="font-size:13px;font-weight:600;color:#e8e8ec;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ v.title or 'Variant' }}</div>
+          <div style="display:flex;gap:5px;flex-shrink:0">
+            <span class="bk bk-{{ (v.threat_level or 'HIGH')|lower }}">{{ v.threat_level or 'HIGH' }}</span>
+            <span class="bk bk-dim">⚡{{ v.combined_score or 0 }}</span>
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:#8e8e9e;display:flex;gap:12px;flex-wrap:wrap">
+          <span>Novelty: <span style="color:#a855f7;font-weight:600">{{ v.novelty_score or 0 }}</span></span>
+          <span>Danger: <span style="color:#ff5555;font-weight:600">{{ v.danger_score or 0 }}</span></span>
+          <span>Strategy: <span style="color:#4a4a5a">{{ v.mutation_type or '—' }}</span></span>
+          {% if v.target_sector %}<span>🎯 <span style="color:#22c55e">{{ v.target_sector }}</span></span>{% endif %}
+          {% if v.target_region %}<span>🌍 <span style="color:#60a5fa">{{ v.target_region }}</span></span>{% endif %}
+        </div>
+      </div>
+      {% else %}<div class="es">No variants yet — run a mutation above</div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Variant detail area -->
+<div id="variantDetail" style="display:none;margin-top:20px"></div>
+
+<!-- Seeds list -->
+{% if seeds %}
+<div class="panel" style="margin-top:20px">
+  <div class="panel-head">
+    <div class="pht"><span class="dot" style="background:#ff6b35"></span>Mutation Seeds</div>
+    <span class="mv" style="color:#4a4a5a">{{ seeds|length }} seeds</span>
+  </div>
+  <div class="pbf" style="overflow-x:auto">
+    <table class="dt">
+      <thead><tr><th>Seed Name</th><th>Type</th><th>Phases</th><th>Trees</th><th>Created</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for seed in seeds %}
+        <tr>
+          <td style="font-weight:600;color:#e8e8ec">{{ seed.name or seed.seed_id }}</td>
+          <td><span class="bk bk-dim">{{ seed.seed_type or 'attack' }}</span></td>
+          <td class="mv" style="color:#8e8e9e">{{ seed.phase_count or 0 }} phases</td>
+          <td class="mv" style="color:#a855f7;font-weight:600">{{ seed.tree_count or 0 }} trees</td>
+          <td class="mv" style="color:#4a4a5a">{{ (seed.created_at or '')[:10] }}</td>
+          <td><button onclick="loadSeedTrees('{{ seed.seed_id }}')" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">View Trees →</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let _vc = 10;
+let _seedDebounce = null;
+
+// ── Variant count ─────────────────────────────────────────────────────────────
+function setVC(el, n) {
+  document.querySelectorAll('.vc').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  _vc = n;
+  document.getElementById('mutCount').value = n;
+}
+
+// ── Strategy toggles ──────────────────────────────────────────────────────────
+function toggleStrat(el) { el.classList.toggle('active'); }
+function selectAllStrats() { document.querySelectorAll('.strat-chip').forEach(e => e.classList.add('active')); }
+function clearStrats() { document.querySelectorAll('.strat-chip').forEach(e => e.classList.remove('active')); }
+function getActiveStrats() {
+  const chips = document.querySelectorAll('.strat-chip.active');
+  if (!chips.length) return null;
+  return Array.from(chips).map(c => c.dataset.key);
+}
+
+// ── Target profile toggle ─────────────────────────────────────────────────────
+function toggleTP() {
+  const body = document.getElementById('tpBody');
+  const arrow = document.getElementById('tpArrow');
+  body.classList.toggle('open');
+  arrow.textContent = body.classList.contains('open') ? '▲' : '▼';
+}
+
+// ── Seed input debounce → AI suggestion ───────────────────────────────────────
+function onSeedInput(val) {
+  clearTimeout(_seedDebounce);
+  if (val.length < 4) return;
+  _seedDebounce = setTimeout(() => fetchAISuggestion(val), 800);
+}
+
+async function fetchAISuggestion(seed) {
+  try {
+    const r = await fetch('/api/mutate/suggest-target', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({seed})
+    });
+    const d = await r.json();
+    if (d.error || !d.suggestions) return;
+    const box = document.getElementById('aiSugBox');
+    const content = document.getElementById('aiSugContent');
+    const s = d.suggestions;
+    let html = `<div style="margin-bottom:6px;color:#c8c8d4">${d.match_summary || ''}</div>`;
+    if (s.regions?.length) html += `<div style="margin-bottom:4px"><span style="color:#4a4a5a;font-size:10px">Regions: </span>${s.regions.map(r=>`<span class="ai-pill ai-pill-b" onclick="applyTPSugg('region','${r}')">${r}</span>`).join('')}</div>`;
+    if (s.sectors?.length) html += `<div style="margin-bottom:4px"><span style="color:#4a4a5a;font-size:10px">Sectors: </span>${s.sectors.map(r=>`<span class="ai-pill ai-pill-g" onclick="applyTPSugg('sector','${r}')">${r}</span>`).join('')}</div>`;
+    if (s.cves?.length) html += `<div style="margin-bottom:4px"><span style="color:#4a4a5a;font-size:10px">CVEs matched: </span>${s.cves.map(c=>`<span class="ai-pill ai-pill-o">${c}</span>`).join('')}</div>`;
+    if (s.actors?.length) html += `<div><span style="color:#4a4a5a;font-size:10px">Actors: </span>${s.actors.map(a=>`<span class="ai-pill ai-pill-o">${a}</span>`).join('')}</div>`;
+    content.innerHTML = html;
+    box.classList.add('show');
+    // Auto-open target profile panel
+    const body = document.getElementById('tpBody');
+    if (!body.classList.contains('open')) toggleTP();
+  } catch(e) {}
+}
+
+function applyTPSugg(field, val) {
+  if (field === 'region') document.getElementById('tpRegion').value = val;
+  if (field === 'sector') document.getElementById('tpSector').value = val;
+  updateContextPreview();
+}
+
+// ── Context preview ───────────────────────────────────────────────────────────
+const SECTOR_CONTEXT = {
+  'Healthcare': ['HL7/FHIR APIs','EMR/EHR systems','PACS imaging','NHS Smart Card','HIPAA PHI','GDPR Art.9','Medical IoT devices'],
+  'Defense & Military': ['ITAR-controlled systems','CMMC compliance gaps','Classified network pivots','SCIF perimeter','Defense contractor supply chain','SIPR/NIPR bridge'],
+  'Government': ['Active Directory federation','Smart City infra','SWIFT interbank','National ID systems','E-governance portals','Classified document stores'],
+  'Finance & Banking': ['SWIFT MT messages','Open Banking APIs','Core banking COBOL','FCA regulated','PCI-DSS scope','ATM network','Trading platform'],
+  'Energy & Utilities': ['ICS/SCADA OT systems','Modbus/DNP3 protocols','Smart meter MDMS','NERC CIP compliance','HMI workstations','Safety instrumented systems'],
+  'Education': ['Shibboleth federated identity','Student PII','Research IP theft','Underfunded IT','Eduroam WiFi','Learning management systems'],
+  'Telecommunications': ['SS7 signaling exploit','BGP hijack','IMSI catchers','VoIP infrastructure','Core network slicing','Lawful intercept systems'],
+  'Critical Infrastructure': ['OT/IT convergence','Air-gap bridge','PLCs/RTUs','Physical-cyber linkage','Emergency services comms','Water/power grid'],
+  'Space & Aerospace': ['Satellite ground stations','GPS spoofing','Avionics supply chain','AFDX network','Mission control systems'],
+  'Cloud & SaaS': ['Tenant isolation bypass','IAM misconfiguration','Serverless function abuse','Container escape','Object storage exfil','API gateway abuse'],
+};
+const COUNTRY_REGS = {
+  'India': ['DPDPA ₹250Cr fine','CERT-In 6hr reporting','RBI cybersec directive','NHA digital health ID'],
+  'UK': ['ICO £17.5M / 4% turnover fine','72hr breach notification','FCA operational resilience','Cyber Essentials Plus'],
+  'USA': ['SEC 4-day disclosure','CISA KEV mandate','HIPAA $1.9M fine','FTC safeguards rule'],
+  'UAE': ['TDRA cybersec regs','NESA controls','ADGM DPDP','Dubai Smart City security'],
+  'Germany': ['BSI IT-Grundschutz','NIS2 critical infrastructure','GDPR €20M fine','BKA reporting'],
+  'Australia': ['ASD Essential 8','APRA CPS 234','Privacy Act aud','ACSC incident reporting'],
+  'Singapore': ['MAS TRM guidelines','PDPA S$1M fine','CSA cybersec act','IMDA telecom security'],
+};
+
+function updateContextPreview() {
+  const sector = document.getElementById('tpSector').value;
+  const country = document.getElementById('tpCountry').value;
+  const region = document.getElementById('tpRegion').value;
+  const orgSize = document.getElementById('tpOrgSize').value;
+  const preview = document.getElementById('ctxPreview');
+  const tagsDiv = document.getElementById('ctxTags');
+  if (!sector && !country && !region) { preview.style.display = 'none'; return; }
+  let tags = [];
+  if (sector && SECTOR_CONTEXT[sector]) tags = tags.concat(SECTOR_CONTEXT[sector].slice(0, 4));
+  if (country && COUNTRY_REGS[country]) tags = tags.concat(COUNTRY_REGS[country].slice(0, 3));
+  if (region) tags.push(`${region} threat landscape`);
+  if (orgSize) tags.push(orgSize);
+  tagsDiv.innerHTML = tags.map(t => `<span style="display:inline-block;font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);color:#f59e0b;margin:2px">${t}</span>`).join('');
+  preview.style.display = 'block';
+}
+
+// ── Variant filter ────────────────────────────────────────────────────────────
+function filterVariants(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('.variant-row').forEach(row => {
+    const match = row.dataset.title.includes(q) || row.dataset.strategy.includes(q);
+    row.style.display = match ? '' : 'none';
+  });
+}
+
+// ── Run mutation ──────────────────────────────────────────────────────────────
+async function runMutation() {
+  const input = document.getElementById('mutInput').value.trim();
+  if (!input) { alert('Enter a seed attack, threat actor, or malware family'); return; }
+  const strats = getActiveStrats();
+  if (strats && strats.length === 0) { alert('Select at least one mutation strategy'); return; }
+  const btn = document.getElementById('mutBtn');
+  const msg = document.getElementById('mutMsg');
+  const prog = document.getElementById('genProgress');
+  btn.textContent = '⏳ Mutating...'; btn.disabled = true;
+  prog.classList.add('show');
+  // Animate progress
+  let pct = 5;
+  const steps = [
+    [10, 'Parsing seed attack and normalizing kill chain...'],
+    [25, 'Enumerating MITRE ATT&CK phase alternatives...'],
+    [45, 'Querying your IOC + CVE + actor database for context...'],
+    [65, 'Generating novel variants with ' + (strats ? strats.length : 12) + ' strategies...'],
+    [80, 'Enriching walkthroughs with forensics + SIEM rules...'],
+    [92, 'Saving mutation tree to database...'],
+  ];
+  let si = 0;
+  const progInterval = setInterval(() => {
+    if (si < steps.length) {
+      pct = steps[si][0];
+      document.getElementById('progBar').style.width = pct + '%';
+      document.getElementById('genProgressMsg').textContent = steps[si][1];
+      si++;
+    }
+  }, 8000);
+
+  const payload = {
+    raw_input: input,
+    num_variants: _vc,
+    strategies: strats,
+    min_novelty: document.getElementById('mutNovelty').value,
+    target_sector: document.getElementById('tpSector').value || null,
+    target_region: document.getElementById('tpRegion').value || null,
+    target_country: document.getElementById('tpCountry').value || null,
+    org_size: document.getElementById('tpOrgSize').value || null,
+    org_type: document.getElementById('tpOrgType').value || null,
+  };
+
+  try {
+    const r = await fetch('/api/mutate/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    clearInterval(progInterval);
+
+    // Handle fire-and-forget background response
+    if (d.status === 'started') {
+      document.getElementById('progBar').style.width = '60%';
+      document.getElementById('genProgressMsg').textContent = 'Running in background — this takes 4-6 minutes...';
+      msg.innerHTML = '<div class="msg-ok">⚙️ Mutation started in background. This page will auto-refresh every 30s to show new variants when ready.</div>';
+      // Poll every 30s for new variants
+      let prevCount = document.querySelectorAll('.variant-row, [onclick*=loadVariant]').length;
+      const pollInterval = setInterval(async () => {
+        try {
+          const sr = await fetch('/api/mutate/stats');
+          const sd = await sr.json();
+          const newCount = sd.variants || 0;
+          if (newCount > prevCount) {
+            clearInterval(pollInterval);
+            msg.innerHTML = '<div class="msg-ok">✅ Mutation complete — ' + newCount + ' total variants. Reloading...</div>';
+            setTimeout(() => location.reload(), 1500);
+          }
+        } catch(pe) {}
+      }, 30000);
+      btn.textContent = '⬡ Generate Attack Variants'; btn.disabled = false;
+      return;
+    }
+
+    document.getElementById('progBar').style.width = '100%';
+    document.getElementById('genProgressMsg').textContent = 'Complete!';
+    if (d.error) { msg.innerHTML = '<div class="msg-err">❌ ' + d.error + '</div>'; prog.classList.remove('show'); return; }
+    const count = d.tree?.total_variants || d.variants?.length || d.count || '?';
+    msg.innerHTML = '<div class="msg-ok">✅ Generated <strong>' + count + '</strong> variants — reloading...</div>';
+    setTimeout(() => location.reload(), 2000);
+  } catch(e) {
+    clearInterval(progInterval);
+    msg.innerHTML = '<div class="msg-err">❌ ' + e.message + '</div>';
+    prog.classList.remove('show');
+  }
+  btn.textContent = '⬡ Generate Attack Variants'; btn.disabled = false;
+}
+
+// ── Copy to clipboard ─────────────────────────────────────────────────────────
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓ copied';
+    setTimeout(() => btn.textContent = orig, 1500);
+  });
+}
+
+// ── Query tab switcher ────────────────────────────────────────────────────────
+function switchQTab(stepIdx, tab) {
+  ['kql','spl','sigma'].forEach(t => {
+    const el = document.getElementById('qtab_' + stepIdx + '_' + t);
+    const btn = document.getElementById('qtabbtn_' + stepIdx + '_' + t);
+    if (el) el.classList.toggle('show', t === tab);
+    if (btn) btn.classList.toggle('on', t === tab);
+  });
+}
+
+// ── Render helpers ────────────────────────────────────────────────────────────
+function safeJSON(val, fallback) {
+  if (Array.isArray(val) || (typeof val === 'object' && val !== null)) return val;
+  if (typeof val === 'string') {
+    try { return JSON.parse(val); } catch(e) { return fallback; }
+  }
+  return fallback;
+}
+
+function noiseClass(level) {
+  if (!level) return 'bk-dim';
+  const l = level.toString().toUpperCase();
+  if (l === 'LOW') return 'noise-low';
+  if (l === 'HIGH') return 'noise-high';
+  return 'noise-medium';
+}
+
+function renderWalkthrough(wt, dp) {
+  if (!wt || !wt.length) return '';
+  const total = wt.length;
+  // Timeline bar
+  let tlHtml = `<div class="tl-bar">`;
+  wt.forEach((s, i) => {
+    tlHtml += `<div class="tl-node" onclick="document.getElementById('wtstep_${i}').scrollIntoView({behavior:'smooth'})">
+      <div class="tl-circle ${i === 0 ? 'current' : ''}" id="tlc_${i}">${i+1}</div>
+      <div class="tl-label">${(s.phase||'').replace(/-/g,' ')}</div>
+    </div>`;
+    if (i < total - 1) tlHtml += `<div class="tl-line ${i < total-1 ? '' : 'done'}"></div>`;
+  });
+  tlHtml += `</div>`;
+
+  let html = `<div style="margin-bottom:16px"><div class="sl">⚔️ Attack Walkthrough — ${total} Steps</div>${tlHtml}`;
+
+  wt.forEach((s, i) => {
+    const noise = (s.noise_level || '').toUpperCase();
+    const noiseCls = noise === 'LOW' ? 'noise-low' : noise === 'HIGH' ? 'noise-high' : noise === 'MEDIUM' ? 'noise-medium' : 'bk-dim';
+    const tools = Array.isArray(s.tools_used) ? s.tools_used : (s.tools_used ? [s.tools_used] : []);
+    const logSrc = Array.isArray(s.log_sources) ? s.log_sources : safeJSON(s.log_sources, []);
+    const altMethods = Array.isArray(s.alternate_methods) ? s.alternate_methods : safeJSON(s.alternate_methods, []);
+    const forensic = typeof s.forensic_artifacts === 'object' && s.forensic_artifacts ? s.forensic_artifacts : safeJSON(s.forensic_artifacts, {});
+    const dq = typeof s.detection_queries === 'object' && s.detection_queries ? s.detection_queries : safeJSON(s.detection_queries, {});
+    const d3fend = Array.isArray(s.mitre_d3fend_mapping) ? s.mitre_d3fend_mapping : safeJSON(s.mitre_d3fend_mapping, []);
+
+    html += `<div class="wt-step" id="wtstep_${i}">
+      <div class="wt-step-head">
+        <span style="background:#ff4500;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:4px">STEP ${s.step||i+1}</span>
+        <span style="color:#ff6b35;font-size:11px;font-weight:600;text-transform:uppercase">${(s.phase||'').replace(/-/g,' ')}</span>
+        <span class="bk bk-purple" style="font-size:10px">${s.technique_id||''}</span>
+        <span style="color:#a0a0b0;font-size:12px;flex:1">${s.technique_name||''}</span>
+        ${noise ? `<span class="bk ${noiseCls}" style="font-size:10px">🔊 ${noise} NOISE</span>` : ''}
+        ${s.time_required ? `<span class="bk bk-dim" style="font-size:10px">⏱ ${s.time_required}</span>` : ''}
+      </div>
+      <div class="wt-step-body">
+        ${s.prerequisites ? `<div style="background:rgba(59,130,246,0.05);border:1px solid rgba(59,130,246,0.15);border-radius:5px;padding:7px 10px;margin-bottom:10px;font-size:11.5px;color:#60a5fa">↳ Prerequisites: ${s.prerequisites}</div>` : ''}
+        <div class="wt-grid">
+          <div><div class="wt-field-label">What Happens</div><div style="font-size:12.5px;color:#c8c8d4;line-height:1.6">${s.what_happens||'—'}</div></div>
+          <div><div class="wt-field-label">Attacker Goal</div><div style="font-size:12.5px;color:#e8e8ec;line-height:1.6">${s.attacker_goal||'—'}</div></div>
+          <div><div class="wt-field-label">Tools Used</div><div style="font-size:12.5px;color:#a855f7;line-height:1.6">${tools.join(', ')||'—'}</div></div>
+          <div><div class="wt-field-label">Commands / Artifacts</div><div style="font-size:11.5px;color:#22c55e;font-family:'JetBrains Mono',monospace;word-break:break-all;line-height:1.6;background:#080808;padding:6px 8px;border-radius:4px">${s.commands_or_artifacts||'—'}</div></div>
+          <div><div class="wt-field-label">Detection Opportunity</div><div style="font-size:12.5px;color:#f59e0b;line-height:1.6">${s.detection_opportunity||'—'}</div></div>
+          <div><div class="wt-field-label">If Undetected</div><div style="font-size:12.5px;color:#ff8e8e;line-height:1.6">${s.if_undetected||'—'}</div></div>
+          ${s.opsec_considerations ? `<div><div class="wt-field-label">OPSEC Considerations</div><div style="font-size:12.5px;color:#2dd4bf;line-height:1.6">${s.opsec_considerations}</div></div>` : ''}
+          ${s.edr_av_evasion_technique ? `<div><div class="wt-field-label">EDR/AV Evasion</div><div style="font-size:12.5px;color:#c084fc;line-height:1.6;font-family:'JetBrains Mono',monospace">${s.edr_av_evasion_technique}</div></div>` : ''}
+          ${s.bypass_methodology ? `<div><div class="wt-field-label">Bypass Methodology</div><div style="font-size:12.5px;color:#fb923c;line-height:1.6">${s.bypass_methodology}</div></div>` : ''}
+          ${s.business_impact ? `<div><div class="wt-field-label">Business Impact</div><div style="font-size:12.5px;color:#ff8e8e;line-height:1.6">${s.business_impact}</div></div>` : ''}
+        </div>
+
+        ${s.telemetry_blind_spots ? (() => {
+          const tbs = Array.isArray(s.telemetry_blind_spots) ? s.telemetry_blind_spots : [s.telemetry_blind_spots];
+          return tbs.length ? `<div style="background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.15);border-radius:5px;padding:8px 12px;margin-bottom:10px"><div style="font-size:10px;font-weight:600;color:#f59e0b;text-transform:uppercase;margin-bottom:5px">⚠ Telemetry Blind Spots</div>${tbs.map(t=>`<div style="font-size:12px;color:#f59e0b;padding:2px 0">• ${t}</div>`).join('')}</div>` : '';
+        })() : ''}
+
+        ${logSrc.length ? `<div style="margin-bottom:10px"><div class="wt-field-label">Log Sources</div><div>${logSrc.map(l=>`<span class="wt-log-badge">${l}</span>`).join('')}</div></div>` : ''}
+
+        ${(forensic && Object.keys(forensic).length) ? `<div class="wt-forensic">
+          <div class="wt-forensic-title">🔬 Forensic Artifacts (IR Evidence)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+            ${forensic.disk?.length ? `<div><div style="font-size:10px;color:#ff5555;font-weight:600;margin-bottom:4px">DISK</div>${(Array.isArray(forensic.disk)?forensic.disk:[forensic.disk]).map(a=>`<div style="font-size:11px;color:#c8c8d4;font-family:'JetBrains Mono',monospace;padding:2px 0;word-break:break-all">• ${a}</div>`).join('')}</div>` : ''}
+            ${forensic.memory?.length ? `<div><div style="font-size:10px;color:#ff5555;font-weight:600;margin-bottom:4px">MEMORY</div>${(Array.isArray(forensic.memory)?forensic.memory:[forensic.memory]).map(a=>`<div style="font-size:11px;color:#c8c8d4;font-family:'JetBrains Mono',monospace;padding:2px 0;word-break:break-all">• ${a}</div>`).join('')}</div>` : ''}
+            ${forensic.network?.length ? `<div><div style="font-size:10px;color:#ff5555;font-weight:600;margin-bottom:4px">NETWORK</div>${(Array.isArray(forensic.network)?forensic.network:[forensic.network]).map(a=>`<div style="font-size:11px;color:#c8c8d4;font-family:'JetBrains Mono',monospace;padding:2px 0;word-break:break-all">• ${a}</div>`).join('')}</div>` : ''}
+          </div>
+        </div>` : ''}
+
+        ${(dq && Object.keys(dq).length) ? `<div style="margin-bottom:10px">
+          <div class="wt-field-label">Detection Queries</div>
+          <div class="wt-query-tabs">
+            ${dq.kql ? `<span class="wt-qtab on" id="qtabbtn_${i}_kql" onclick="switchQTab(${i},'kql')">KQL</span>` : ''}
+            ${dq.spl ? `<span class="wt-qtab ${!dq.kql?'on':''}" id="qtabbtn_${i}_spl" onclick="switchQTab(${i},'spl')">SPL</span>` : ''}
+            ${dq.sigma ? `<span class="wt-qtab ${!dq.kql&&!dq.spl?'on':''}" id="qtabbtn_${i}_sigma" onclick="switchQTab(${i},'sigma')">Sigma</span>` : ''}
+          </div>
+          ${dq.kql ? `<div class="wt-query-content show" id="qtab_${i}_kql"><button class="copy-btn" onclick="copyText(${JSON.stringify(dq.kql)},this)">copy</button><div style="font-size:11.5px;color:#22c55e;font-family:'JetBrains Mono',monospace;background:#080808;padding:8px 10px;border-radius:4px;word-break:break-all;line-height:1.6">${dq.kql}</div></div>` : ''}
+          ${dq.spl ? `<div class="wt-query-content ${!dq.kql?'show':''}" id="qtab_${i}_spl"><button class="copy-btn" onclick="copyText(${JSON.stringify(dq.spl)},this)">copy</button><div style="font-size:11.5px;color:#22c55e;font-family:'JetBrains Mono',monospace;background:#080808;padding:8px 10px;border-radius:4px;word-break:break-all;line-height:1.6">${dq.spl}</div></div>` : ''}
+          ${dq.sigma ? `<div class="wt-query-content ${!dq.kql&&!dq.spl?'show':''}" id="qtab_${i}_sigma"><button class="copy-btn" onclick="copyText(${JSON.stringify(dq.sigma)},this)">copy</button><div style="font-size:11.5px;color:#22c55e;font-family:'JetBrains Mono',monospace;background:#080808;padding:8px 10px;border-radius:4px;word-break:break-all;line-height:1.6">${dq.sigma}</div></div>` : ''}
+        </div>` : ''}
+
+        ${d3fend.length ? `<div style="margin-bottom:6px"><div class="wt-field-label">MITRE D3FEND Mapping</div><div class="d3fend-row">${d3fend.map(d=>`<span class="d3fend-pill">${d}</span>`).join('')}</div></div>` : ''}
+
+        ${altMethods.length ? `<div><div class="wt-field-label">Alternate Methods</div><div class="wt-alt-pills">${altMethods.map(a=>`<span class="wt-alt-pill" title="${a}">${a}</span>`).join('')}</div></div>` : ''}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function renderDefensePlaybook(dp) {
+  if (!dp || !Object.keys(dp).length) return '';
+  const kcd = dp.kill_chain_defense||[];
+  const siem = dp.siem_rules||[];
+  const hunt = dp.threat_hunting_queries||[];
+  const hard = dp.hardening_checklist||[];
+  const ir = dp.incident_response||[];
+  const assets = dp.asset_protection_priorities||[];
+  return `<div style="margin-bottom:16px">
+    <div class="sl" style="--c:#22c55e">🛡️ Defense Playbook</div>
+    ${dp.executive_summary ? `<div style="font-size:13px;color:#c8c8d4;line-height:1.7;background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.2);border-radius:8px;padding:14px;margin-bottom:12px">${dp.executive_summary}</div>` : ''}
+    ${kcd.length ? `<div style="margin-bottom:12px"><div style="color:#22c55e;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Kill Chain Defense</div>${kcd.map(k=>`<div style="background:#0e0e10;border:1px solid #1a2a1a;border-left:3px solid #22c55e;border-radius:6px;padding:10px 14px;margin-bottom:6px;font-size:12.5px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:5px"><span style="color:#22c55e;font-weight:600">${k.phase||''}</span><span class="bk bk-purple" style="font-size:10px">${k.technique_id||''}</span><span class="bk bk-orange" style="font-size:10px">${k.priority||''}</span><span class="bk bk-dim" style="font-size:10px">${k.effort||''} effort</span></div><div style="color:#e8e8ec;margin-bottom:3px">${k.defense_action||''}</div><div style="color:#8e8e9e;font-size:12px">${k.implementation||''}</div></div>`).join('')}</div>` : ''}
+    ${siem.length ? `<div style="margin-bottom:12px"><div style="color:#f59e0b;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">SIEM Detection Rules</div>${siem.map(r=>`<div style="background:#0e0e10;border:1px solid #2a2010;border-left:3px solid #f59e0b;border-radius:6px;padding:10px 14px;margin-bottom:6px;font-size:12.5px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:5px"><span style="color:#f59e0b;font-weight:600">${r.rule_name||''}</span><span class="bk bk-dim" style="font-size:10px">${r.platform||''}</span><span class="bk bk-${(r.severity||'medium').toLowerCase()}" style="font-size:10px">${r.severity||''}</span></div><div style="color:#8e8e9e;margin-bottom:6px;font-size:12px">${r.description||''}</div><button class="copy-btn" onclick="copyText(${JSON.stringify(r.logic||'')},this)">copy</button><div style="color:#22c55e;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:#080808;padding:6px 10px;border-radius:4px;word-break:break-all;line-height:1.6">${r.logic||''}</div></div>`).join('')}</div>` : ''}
+    ${hunt.length ? `<div style="margin-bottom:12px"><div style="color:#60a5fa;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Threat Hunting Queries</div>${hunt.map(q=>`<div style="background:#0e0e10;border:1px solid #10182a;border-left:3px solid #60a5fa;border-radius:6px;padding:10px 14px;margin-bottom:6px;font-size:12.5px"><div style="color:#60a5fa;font-weight:600;margin-bottom:3px">${q.query_name||''}</div><div style="color:#8e8e9e;margin-bottom:6px;font-size:12px">${q.hypothesis||''}</div>${q.data_sources?.length?`<div style="margin-bottom:6px">${(Array.isArray(q.data_sources)?q.data_sources:[]).map(d=>`<span class="wt-log-badge">${d}</span>`).join('')}</div>`:''}<button class="copy-btn" onclick="copyText(${JSON.stringify(q.query||'')},this)">copy</button><div style="color:#22c55e;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:#080808;padding:6px 10px;border-radius:4px;word-break:break-all;line-height:1.6">${q.query||''}</div></div>`).join('')}</div>` : ''}
+    ${hard.length ? `<div style="margin-bottom:12px"><div style="color:#c084fc;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Hardening Checklist</div>${hard.map(h=>`<div style="display:flex;gap:10px;align-items:flex-start;background:#0e0e10;border:1px solid #1a1a2a;border-radius:6px;padding:10px 14px;margin-bottom:6px;font-size:12.5px"><span style="color:#22c55e;font-size:14px;margin-top:1px;flex-shrink:0">☑</span><div style="flex:1"><div style="color:#e8e8ec;font-weight:500;margin-bottom:2px">${h.control||''} <span class="bk bk-orange" style="font-size:10px">${h.priority||''}</span></div><div style="color:#8e8e9e;font-size:12px;margin-bottom:2px">${h.implementation||''}</div><div style="color:#4a4a5a;font-size:11px">${h.reference||''}</div>${h.mitigates?.length?`<div style="margin-top:4px">${(Array.isArray(h.mitigates)?h.mitigates:[]).map(m=>`<span class="bk bk-purple" style="font-size:10px;margin-right:3px">${m}</span>`).join('')}</div>`:''}</div></div>`).join('')}</div>` : ''}
+    ${ir.length ? `<div style="margin-bottom:12px"><div style="color:#ff8e8e;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Incident Response Playbook</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">${ir.map(r=>`<div style="background:#0e0e10;border:1px solid #2a1010;border-left:3px solid #ff5555;border-radius:6px;padding:10px 14px;font-size:12.5px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:5px"><span style="color:#ff8e8e;font-weight:600">${r.phase||''}</span><span class="bk bk-dim" style="font-size:10px">${r.timing||''}</span></div><div style="color:#e8e8ec;margin-bottom:4px">${r.action||''}</div><div style="color:#22c55e;font-family:'JetBrains Mono',monospace;font-size:11px;background:#080808;padding:5px 8px;border-radius:4px;word-break:break-all;line-height:1.5">${r.commands_or_steps||''}</div></div>`).join('')}</div></div>` : ''}
+    ${assets.length ? `<div><div style="color:#fb923c;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Asset Protection Priorities</div>${assets.map(a=>`<div style="background:#0e0e10;border:1px solid #2a1a10;border-left:3px solid #fb923c;border-radius:6px;padding:10px 14px;margin-bottom:6px;font-size:12.5px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span style="color:#fb923c;font-weight:600">${a.asset||''}</span><span class="bk bk-orange" style="font-size:10px">${a.urgency||''}</span></div><div style="color:#8e8e9e;margin-bottom:3px;font-size:12px">${a.threat||''}</div><div style="color:#c8c8d4;font-size:12px">${a.protection||''}</div></div>`).join('')}</div>` : ''}
+  </div>`;
+}
+
+function renderScorecard(scorecard) {
+  if (!scorecard || !scorecard.length) return '';
+  const sc = Array.isArray(scorecard) ? scorecard : safeJSON(scorecard, []);
+  if (!sc.length) return '';
+  const ragBadge = v => {
+    const u = (v||'').toUpperCase();
+    if (u === 'RED' || u === 'FAIL') return `<span class="rag-r">RED</span>`;
+    if (u === 'AMBER' || u === 'PARTIAL') return `<span class="rag-a">AMBER</span>`;
+    if (u === 'GREEN' || u === 'PASS') return `<span class="rag-g">GREEN</span>`;
+    return `<span class="bk bk-dim">${v||'—'}</span>`;
+  };
+  return `<div style="margin-bottom:16px">
+    <div class="sl">📊 Defense Efficacy Scorecard</div>
+    <div style="overflow-x:auto">
+    <table class="sc-table">
+      <thead><tr><th>Phase</th><th>Prevent</th><th>Detect</th><th>Respond</th></tr></thead>
+      <tbody>${sc.map(r=>`<tr>
+        <td style="color:#e8e8ec;font-weight:500">${r.phase||''}</td>
+        <td>${ragBadge(r.prevent)}</td>
+        <td>${ragBadge(r.detect)}</td>
+        <td>${ragBadge(r.respond)}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+  </div>`;
+}
+
+function renderMetrics(m) {
+  if (!m || !Object.keys(m).length) return '';
+  const fmt = (v, sfx) => v ? `<span style="color:#e8e8ec">${v}</span><span style="font-size:10px;color:#4a4a5a">${sfx}</span>` : '<span style="color:#4a4a5a">—</span>';
+  return `<div class="metrics-row" style="margin-bottom:16px">
+    ${m.mttd_minutes != null ? `<div class="metric-tile"><div class="metric-val">${fmt(m.mttd_minutes,'m')}</div><div class="metric-lbl">MTTD</div></div>` : ''}
+    ${m.mttr_minutes != null ? `<div class="metric-tile"><div class="metric-val">${fmt(m.mttr_minutes,'m')}</div><div class="metric-lbl">MTTR</div></div>` : ''}
+    ${m.dwell_time_hours != null ? `<div class="metric-tile"><div class="metric-val">${fmt(m.dwell_time_hours,'h')}</div><div class="metric-lbl">Dwell Time</div></div>` : ''}
+    ${m.breakout_time_minutes != null ? `<div class="metric-tile"><div class="metric-val">${fmt(m.breakout_time_minutes,'m')}</div><div class="metric-lbl">Breakout</div></div>` : ''}
+    ${m.detection_coverage_pct != null ? `<div class="metric-tile"><div class="metric-val">${fmt(m.detection_coverage_pct,'%')}</div><div class="metric-lbl">Detection %</div></div>` : ''}
+    ${m.cost_of_compromise_usd != null ? `<div class="metric-tile"><div class="metric-val" style="font-size:14px">$${fmt(Number(m.cost_of_compromise_usd).toLocaleString(),'')}</div><div class="metric-lbl">Est. Impact</div></div>` : ''}
+  </div>`;
+}
+
+// ── Load variant ──────────────────────────────────────────────────────────────
+async function loadVariant(vid) {
+  const el = document.getElementById('variantDetail');
+  el.style.display = 'block';
+  el.innerHTML = '<div class="panel"><div class="pb" style="text-align:center;padding:40px"><div class="spinner-border" style="color:#a855f7"></div><div style="color:#4a4a5a;font-size:12px;margin-top:10px">Loading variant detail...</div></div></div>';
+  el.scrollIntoView({behavior:'smooth'});
+  try {
+    const r = await fetch('/api/mutate/variant/' + vid);
+    const v = await r.json();
+    if (v.error) { el.innerHTML = `<div class="panel"><div class="pb" style="color:#ff5555">${v.error}</div></div>`; return; }
+
+    const tlColors = {HIGH:'#ff6b35',CRITICAL:'#ff5555',MEDIUM:'#f59e0b',LOW:'#22c55e'};
+    const tc = tlColors[v.threat_level] || '#ff6b35';
+    const wt = safeJSON(v.attack_walkthrough, []);
+    const dp = safeJSON(v.defense_playbook, {});
+    const dg = safeJSON(v.detection_gaps, []);
+    const ioc = safeJSON(v.iocs_to_watch, {});
+    const mc = safeJSON(v.mitre_chain, []);
+    const da = safeJSON(v.defensive_actions, []);
+    const wc = safeJSON(v.what_changed, []);
+    const scorecard = safeJSON(v.defense_efficacy_scorecard, []);
+    const metrics = safeJSON(v.metrics, {});
+    const tp = safeJSON(v.target_profile, {});
+
+    // Target profile badge row
+    let tpBadges = '';
+    if (tp.region || v.target_region) tpBadges += `<span class="bk bk-info">🌍 ${tp.region||v.target_region}</span>`;
+    if (tp.country || v.target_country) tpBadges += `<span class="bk bk-info">🏴 ${tp.country||v.target_country}</span>`;
+    if (tp.sector || v.target_sector) tpBadges += `<span class="bk bk-teal">🎯 ${tp.sector||v.target_sector}</span>`;
+    if (tp.org_size) tpBadges += `<span class="bk bk-dim">${tp.org_size}</span>`;
+    if (tp.org_type) tpBadges += `<span class="bk bk-dim">${tp.org_type}</span>`;
+
+    el.innerHTML = `<div class="panel">
+      <div class="panel-head">
+        <div class="pht"><span class="dot" style="background:${tc}"></span>Variant Detail</div>
+        <div style="display:flex;gap:8px">
+          <button onclick="exportVariant('${vid}')" class="ab ab-b" style="font-size:11px;padding:4px 10px">⬇ Export</button>
+          <button onclick="document.getElementById('variantDetail').style.display='none'" class="ab ab-g" style="font-size:11.5px;padding:4px 10px">✕ Close</button>
+        </div>
+      </div>
+      <div class="pb">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px">
+          <div style="font-size:16px;font-weight:700;color:#e8e8ec;flex:1">${v.title||'Variant'}</div>
+          <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
+            <span class="bk bk-${(v.threat_level||'high').toLowerCase()}">${v.threat_level||'HIGH'}</span>
+            <span class="bk bk-purple">Novelty: ${v.novelty_score||0}</span>
+            <span class="bk bk-critical">Danger: ${v.danger_score||0}</span>
+            <span class="bk bk-dim">Score: ${v.combined_score||0}</span>
+            <span class="bk bk-dim">${v.mutation_type||'—'}</span>
+          </div>
+        </div>
+
+        ${tpBadges ? `<div class="tp-badge-row">${tpBadges}</div>` : ''}
+
+        ${v.summary ? `<div style="margin-bottom:16px"><div class="sl">Summary</div><div style="font-size:13px;color:#c8c8d4;line-height:1.7;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px">${v.summary}</div></div>` : ''}
+
+        ${renderMetrics(metrics)}
+
+        ${wc.length ? `<div style="margin-bottom:16px"><div class="sl">What Changed</div><div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px">${(Array.isArray(wc)?wc:[wc]).map(c=>`<div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:5px;font-size:12.5px;color:#8e8e9e"><span style="color:#ff4500;flex-shrink:0">→</span><span>${c}</span></div>`).join('')}</div></div>` : ''}
+
+        ${v.why_dangerous ? `<div style="margin-bottom:16px"><div class="sl">Why Dangerous</div><div style="font-size:13px;color:#ff8e8e;line-height:1.7;background:rgba(255,51,51,0.05);border:1px solid rgba(255,51,51,0.15);border-radius:8px;padding:14px">${v.why_dangerous}</div></div>` : ''}
+
+        ${v.never_seen_combo ? `<div style="margin-bottom:16px"><div class="sl">Never-Seen Combination</div><div style="font-size:13px;color:#c084fc;line-height:1.7;background:rgba(168,85,247,0.05);border:1px solid rgba(168,85,247,0.15);border-radius:8px;padding:14px">${v.never_seen_combo}</div></div>` : ''}
+
+        ${v.business_narrative ? `<div class="biz-box" style="margin-bottom:16px"><div style="font-size:10px;font-weight:600;color:#c084fc;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">💰 Business Risk Narrative</div><div style="font-size:13px;color:#c8c8d4;line-height:1.7">${v.business_narrative}</div></div>` : ''}
+
+        ${renderScorecard(scorecard)}
+
+        ${renderWalkthrough(wt, dp)}
+
+        ${renderDefensePlaybook(dp)}
+
+        ${dg.length ? `<div style="margin-bottom:16px"><div class="sl">Detection Gaps</div><div style="background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.15);border-radius:8px;padding:14px">${dg.map(g=>`<div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;font-size:12.5px;color:#f59e0b"><span style="flex-shrink:0">⚠</span><span>${g}</span></div>`).join('')}</div></div>` : ''}
+
+        ${(ioc && Object.keys(ioc).length) ? `<div style="margin-bottom:16px"><div class="sl">IOCs to Watch</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">${Object.entries(ioc).map(([cat,items])=>{const clr={behavioral:'#60a5fa',network:'#22c55e',file:'#c084fc',host:'#fb923c'}[cat]||'#8e8e9e';return `<div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:12px"><div style="color:${clr};font-size:11px;font-weight:700;text-transform:uppercase;margin-bottom:8px">${cat}</div>${(Array.isArray(items)?items:[items]).map(i=>`<div style="font-size:12px;color:#c8c8d4;padding:3px 0;border-bottom:1px solid #1a1a1e;word-break:break-all">${i}</div>`).join('')}</div>`;}).join('')}</div></div>` : ''}
+
+        ${mc.length ? `<div style="margin-bottom:16px"><div class="sl">MITRE ATT&CK Chain</div><div style="display:flex;flex-wrap:wrap;gap:4px">${(Array.isArray(mc)?mc:mc.toString().replace(/[\[\]"]/g,'').split(',')).map(t=>`<span class="bk bk-purple">${t.toString().trim()}</span>`).join('')}</div></div>` : ''}
+
+        ${da.length ? `<div><div class="sl">Defensive Actions</div><div style="background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.15);border-radius:8px;padding:14px">${(Array.isArray(da)?da:[da]).map(a=>`<div style="display:flex;gap:8px;margin-bottom:5px;font-size:12.5px;color:#c8c8d4"><span style="color:#22c55e;flex-shrink:0">✓</span>${a}</div>`).join('')}</div></div>` : ''}
+
+        <div style="margin-top:16px;display:flex;gap:8px">
+          <button onclick="loadVariant('${vid}')" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">↻ Refresh</button>
+          <button onclick="deepMutate('${vid}')" class="ab ab-s" style="font-size:11.5px;padding:5px 12px">⬡ Mutate Further (Gen 2)</button>
+          <button onclick="exportVariant('${vid}')" class="ab ab-b" style="font-size:11.5px;padding:5px 12px">⬇ Export JSON</button>
+        </div>
+      </div>
+    </div>`;
+  } catch(e) {
+    el.innerHTML = '<div class="panel"><div class="pb" style="color:#ff5555">Failed to load variant: ' + e.message + '</div></div>';
+  }
+}
+
+// ── Deep mutate ───────────────────────────────────────────────────────────────
+async function deepMutate(vid) {
+  const el = document.getElementById('variantDetail');
+  el.innerHTML = '<div class="panel"><div class="pb" style="text-align:center;padding:40px"><div class="spinner-border" style="color:#ff4500"></div><div style="color:#4a4a5a;font-size:12px;margin-top:10px">Generating Gen-2 mutation...</div></div></div>';
+  try {
+    const r = await fetch('/api/mutate/deeper', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({variant_id:vid, strategy:'counter_forensics'})});
+    const d = await r.json();
+    if (d.error) { el.innerHTML = `<div class="panel"><div class="pb" style="color:#ff5555">${d.error}</div></div>`; return; }
+    const variants = d.variants || [];
+    if (!variants.length) { el.innerHTML = '<div class="panel"><div class="pb es">No gen-2 variants generated</div></div>'; return; }
+    el.innerHTML = '<div class="panel"><div class="panel-head"><div class="pht"><span class="dot" style="background:#ff4500"></span>Gen-2 Variants (Mutated from Variant)</div></div><div class="pbf" style="overflow-x:auto"><table class="dt"><thead><tr><th>Title</th><th>Threat</th><th>Novelty</th><th>Danger</th><th>Action</th></tr></thead><tbody>' +
+      variants.map(v=>`<tr><td style="color:#e8e8ec;font-weight:500;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v.title||'Variant'}</td><td><span class="bk bk-${(v.threat_level||'high').toLowerCase()}">${v.threat_level||'HIGH'}</span></td><td class="mv" style="color:#a855f7">${v.novelty_score||0}</td><td class="mv" style="color:#ff5555">${v.danger_score||0}</td><td><button onclick="loadVariant('${v.variant_id}')" class="ab ab-g" style="font-size:11.5px;padding:4px 10px">Full Detail</button></td></tr>`).join('') +
+      '</tbody></table></div></div>';
+  } catch(e) { el.innerHTML = `<div class="panel"><div class="pb" style="color:#ff5555">${e.message}</div></div>`; }
+}
+
+// ── Export variant ────────────────────────────────────────────────────────────
+async function exportVariant(vid) {
+  try {
+    const r = await fetch('/api/mutate/variant/' + vid);
+    const d = await r.json();
+    const blob = new Blob([JSON.stringify(d, null, 2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `vhunt_variant_${vid}.json`;
+    a.click();
+  } catch(e) { alert('Export failed: ' + e.message); }
+}
+
+// ── Load seed trees ───────────────────────────────────────────────────────────
+async function loadSeedTrees(seedId) {
+  const el = document.getElementById('variantDetail');
+  el.style.display = 'block';
+  el.innerHTML = '<div class="panel"><div class="pb" style="text-align:center"><div class="spinner-border" style="color:#ff4500"></div></div></div>';
+  el.scrollIntoView({behavior:'smooth'});
+  try {
+    const r = await fetch('/api/mutate/seed/' + seedId + '/trees');
+    const d = await r.json();
+    const trees = d.trees || d || [];
+    if (!trees.length) { el.innerHTML = '<div class="panel"><div class="pb es">No mutation trees for this seed yet</div></div>'; return; }
+    el.innerHTML = '<div class="panel"><div class="panel-head"><div class="pht"><span class="dot" style="background:#ff6b35"></span>Mutation Trees for ' + seedId + '</div></div><div class="pbf" style="overflow-x:auto"><table class="dt"><thead><tr><th>Tree ID</th><th>Strategy</th><th>Variants</th><th>Depth</th><th>Generated</th><th>Action</th></tr></thead><tbody>' +
+      trees.map(t=>`<tr>
+        <td class="mv" style="color:#ff6b35">${(t.tree_id||'').substring(0,14)}</td>
+        <td><span class="bk bk-dim">${t.strategy||'auto'}</span></td>
+        <td class="mv" style="color:#a855f7;font-weight:600">${t.total_variants||0}</td>
+        <td class="mv" style="color:#8e8e9e">${t.depth||0}</td>
+        <td class="mv" style="color:#4a4a5a">${(t.generated_at||'').substring(0,10)}</td>
+        <td><button onclick="loadTree('${t.tree_id}')" class="ab ab-g" style="font-size:11.5px;padding:4px 10px">View Variants</button></td>
+      </tr>`).join('') + '</tbody></table></div></div>';
+  } catch(e) {}
+}
+
+// ── Load tree ─────────────────────────────────────────────────────────────────
+async function loadTree(treeId) {
+  try {
+    const r = await fetch('/api/mutate/tree/' + treeId);
+    const d = await r.json();
+    const variants = d.variants || [];
+    if (!variants.length) return;
+    const el = document.getElementById('variantDetail');
+    el.innerHTML = '<div class="panel"><div class="panel-head"><div class="pht"><span class="dot" style="background:#a855f7"></span>Tree Variants</div></div><div class="pbf" style="overflow-x:auto"><table class="dt"><thead><tr><th>Title</th><th>Threat</th><th>Novelty</th><th>Danger</th><th>Strategy</th><th>Action</th></tr></thead><tbody>' +
+      variants.map(v=>`<tr>
+        <td style="font-weight:500;color:#e8e8ec;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v.title||'Variant'}</td>
+        <td><span class="bk bk-${(v.threat_level||'high').toLowerCase()}">${v.threat_level||'HIGH'}</span></td>
+        <td class="mv" style="color:#a855f7;font-weight:600">${v.novelty_score||0}</td>
+        <td class="mv" style="color:#ff5555;font-weight:600">${v.danger_score||0}</td>
+        <td><span class="bk bk-dim">${v.mutation_type||'—'}</span></td>
+        <td><button onclick="loadVariant('${v.variant_id}')" class="ab ab-g" style="font-size:11.5px;padding:4px 10px">Full Detail</button></td>
+      </tr>`).join('') + '</tbody></table></div></div>';
+  } catch(e) {}
+}
+</script>
+{% endblock %}

@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}V Hunt{% endblock %} — CTI Platform</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #0e0e10;
+      --bg2:       #141416;
+      --bg3:       #1a1a1e;
+      --bg4:       #202025;
+      --border:    #2a2a30;
+      --border2:   #353540;
+      --accent:    #ff4500;
+      --accent2:   #ff6b35;
+      --accent3:   #ff8c00;
+      --red:       #ff3333;
+      --orange:    #ff6b35;
+      --yellow:    #ffa500;
+      --green:     #22c55e;
+      --blue:      #3b82f6;
+      --text:      #e8e8ec;
+      --text2:     #8e8e9e;
+      --text3:     #4a4a5a;
+      --sidebar-w: 260px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ══ SCROLLBAR ══ */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 10px; }
+
+    /* ══════════════════════════════
+       SIDEBAR
+    ══════════════════════════════ */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 100;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    /* Logo area */
+    .logo {
+      padding: 22px 20px 18px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .logo-top {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin-bottom: 2px;
+    }
+    .logo-shield {
+      width: 32px; height: 32px;
+      background: linear-gradient(145deg, var(--accent), var(--accent3));
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .logo-name {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.5px;
+    }
+    .logo-name span { color: var(--accent); }      font-size: 10.5px;
+      color: var(--text3);
+      letter-spacing: 0.3px;
+      margin-top: 5px;
+    }
+    .logo-version {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 10px;
+      background: rgba(255,69,0,0.1);
+      border: 1px solid rgba(255,69,0,0.2);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 10px;
+      color: var(--accent2);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .logo-version .dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: blink 2s infinite;
+    }
+    @keyframes blink {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* Nav sections */
+    .nav { padding: 10px 0 24px; flex: 1; display: flex !important; flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; }
+    .sidebar .nav { padding: 10px 0 24px; flex: 1; display: flex !important; flex-direction: column !important; flex-wrap: nowrap !important; }
+
+    .nav-section {
+      padding: 20px 20px 5px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+    }
+
+    .nav a {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 20px;
+      color: var(--text2);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 400;
+      border-left: 3px solid transparent;
+      transition: color 0.15s, background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+      width: 100%;
+      box-sizing: border-box;
+      flex-shrink: 0;
+    }
+    .nav a .icon {
+      font-size: 13px;
+      width: 16px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .nav a:hover {
+      color: var(--text);
+      background: rgba(255,255,255,0.04);
+      border-left-color: var(--border2);
+    }
+    .nav a.active {
+      color: var(--text);
+      background: rgba(255,69,0,0.08);
+      border-left-color: var(--accent);
+      font-weight: 500;
+    }
+    .nav a.featured {
+      color: var(--accent2);
+      font-weight: 500;
+    }
+    .nav a.featured:hover, .nav a.featured.active {
+      background: rgba(255,69,0,0.1);
+      border-left-color: var(--accent);
+      color: var(--accent2);
+    }
+
+    /* Sidebar footer */
+    .sidebar-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .online-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--green);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .online-badge .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: blink 2s infinite;
+    }
+    .footer-meta {
+      font-size: 10.5px;
+      color: var(--text3);
+      margin-top: 4px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ══════════════════════════════
+       MAIN
+    ══════════════════════════════ */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-width: 0;
+    }
+
+    /* Topbar */
+    .topbar {
+      height: 54px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      flex-shrink: 0;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .topbar-page {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .topbar-sep {
+      color: var(--text3);
+      font-size: 12px;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .topbar-clock {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text3);
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 5px;
+    }
+    .topbar-tlp {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--yellow);
+      background: rgba(255,165,0,0.1);
+      border: 1px solid rgba(255,165,0,0.2);
+      padding: 4px 10px;
+      border-radius: 5px;
+      letter-spacing: 0.5px;
+    }
+    .topbar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      background: rgba(255,69,0,0.1);
+      border: 1px solid rgba(255,69,0,0.25);
+      color: var(--accent2);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: 'Inter', sans-serif;
+    }
+    .topbar-btn:hover {
+      background: rgba(255,69,0,0.18);
+      border-color: var(--accent);
+    }
+
+    /* Content */
+    .content {
+      padding: 36px 40px;
+      flex: 1;
+    }
+
+    /* ══════════════════════════════
+       PAGE HEADER
+    ══════════════════════════════ */
+    .page-header {
+      margin-bottom: 24px;
+    }
+    .page-header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .page-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .page-desc {
+      font-size: 13px;
+      color: var(--text2);
+      margin-top: 4px;
+    }
+
+    /* ══════════════════════════════
+       STAT CARDS
+    ══════════════════════════════ */
+    .stat-card {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .stat-card:hover { border-color: var(--border2); }
+    .stat-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .stat-card-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .stat-card-icon {
+      font-size: 18px;
+      opacity: 0.5;
+    }
+    .stat-card-value {
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1;
+      letter-spacing: -0.5px;
+    }
+    .stat-card-sub {
+      font-size: 11.5px;
+      color: var(--text2);
+      margin-top: 6px;
+    }
+    .stat-card-bar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+    }
+    .stat-card-bar.orange { background: linear-gradient(90deg, var(--accent), var(--accent3)); }
+    .stat-card-bar.red    { background: linear-gradient(90deg, var(--red), #ff6b6b); }
+    .stat-card-bar.green  { background: linear-gradient(90deg, #16a34a, var(--green)); }
+    .stat-card-bar.blue   { background: linear-gradient(90deg, #2563eb, var(--blue)); }
+    .stat-card-bar.yellow { background: linear-gradient(90deg, #d97706, var(--yellow)); }
+
+    /* ══════════════════════════════
+       CARDS
+    ══════════════════════════════ */
+    .panel {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg4);
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text2);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .panel-title .accent-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+    .panel-body { padding: 18px; }
+    .panel-body-flush { padding: 0; }
+
+    /* ══════════════════════════════
+       TABLES
+    ══════════════════════════════ */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .data-table thead th {
+      padding: 9px 14px;
+      text-align: left;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg4);
+      white-space: nowrap;
+    }
+    .data-table tbody td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: middle;
+    }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
+    .mono-cell {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    /* ══════════════════════════════
+       BADGES
+    ══════════════════════════════ */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .badge-critical { background: rgba(255,51,51,0.12); color: #ff5555; border: 1px solid rgba(255,51,51,0.2); }
+    .badge-high     { background: rgba(255,107,53,0.12); color: var(--orange); border: 1px solid rgba(255,107,53,0.2); }
+    .badge-medium   { background: rgba(255,165,0,0.1);  color: var(--yellow); border: 1px solid rgba(255,165,0,0.2); }
+    .badge-low      { background: rgba(34,197,94,0.1);  color: var(--green);  border: 1px solid rgba(34,197,94,0.2); }
+    .badge-info     { background: rgba(59,130,246,0.1); color: var(--blue);   border: 1px solid rgba(59,130,246,0.2); }
+    .badge-neutral  { background: var(--bg4); color: var(--text2); border: 1px solid var(--border2); }
+
+    /* ══════════════════════════════
+       BUTTONS
+    ══════════════════════════════ */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+      text-decoration: none;
+      font-family: 'Inter', sans-serif;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--accent2); color: #fff; }
+    .btn-secondary {
+      background: var(--bg4);
+      color: var(--text2);
+      border: 1px solid var(--border2);
+    }
+    .btn-secondary:hover { color: var(--text); border-color: var(--border2); background: var(--bg3); }
+    .btn-danger {
+      background: rgba(255,51,51,0.1);
+      color: #ff5555;
+      border: 1px solid rgba(255,51,51,0.2);
+    }
+    .btn-danger:hover { background: rgba(255,51,51,0.18); }
+    .btn-success {
+      background: rgba(34,197,94,0.1);
+      color: var(--green);
+      border: 1px solid rgba(34,197,94,0.2);
+    }
+    .btn-success:hover { background: rgba(34,197,94,0.18); }
+    .btn-sm { padding: 5px 11px; font-size: 12px; border-radius: 5px; }
+    .btn-xs { padding: 3px 8px; font-size: 11px; border-radius: 4px; }
+
+    /* ══════════════════════════════
+       FORMS
+    ══════════════════════════════ */
+    .form-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text2);
+      margin-bottom: 6px;
+    }
+    .form-control, .form-select {
+      width: 100%;
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      outline: none;
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255,69,0,0.1);
+    }
+    .form-control::placeholder { color: var(--text3); }
+
+    /* ══════════════════════════════
+       ALERTS
+    ══════════════════════════════ */
+    .alert {
+      padding: 11px 15px;
+      border-radius: 7px;
+      font-size: 13px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+    .alert-info    { background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.2); color: #60a5fa; }
+    .alert-success { background: rgba(34,197,94,0.08);  border: 1px solid rgba(34,197,94,0.2);  color: var(--green); }
+    .alert-warning { background: rgba(255,165,0,0.08);  border: 1px solid rgba(255,165,0,0.2);  color: var(--yellow); }
+    .alert-error   { background: rgba(255,51,51,0.08);  border: 1px solid rgba(255,51,51,0.2);  color: #ff5555; }
+
+    /* ══════════════════════════════
+       UTILITIES
+    ══════════════════════════════ */
+    .grid { display: grid; gap: 16px; }
+    .grid-4 { grid-template-columns: repeat(4, 1fr); }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .text-accent  { color: var(--accent); }
+    .text-accent2 { color: var(--accent2); }
+    .text-muted   { color: var(--text2) !important; }
+    .text-dim     { color: var(--text3); }
+    .text-red     { color: var(--red); }
+    .text-green   { color: var(--green); }
+    .text-orange  { color: var(--orange); }
+    .text-yellow  { color: var(--yellow); }
+    .text-blue    { color: var(--blue); }
+    .divider { height: 1px; background: var(--border); margin: 16px 0; }
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .code-block {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text2);
+      overflow-x: auto;
+      line-height: 1.6;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .progress-wrap {
+      background: var(--bg2);
+      border-radius: 3px;
+      height: 4px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent3));
+      transition: width 0.4s ease;
+    }
+    .chat-msg {
+      padding: 11px 15px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+      max-width: 90%;
+    }
+    .chat-user {
+      background: rgba(255,69,0,0.08);
+      border: 1px solid rgba(255,69,0,0.15);
+      margin-left: auto;
+    }
+    .chat-ai {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+    }
+    .chat-label {
+      font-size: 10px;
+      color: var(--text3);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    /* ══════════════════════════════
+       BOOTSTRAP OVERRIDES
+    ══════════════════════════════ */
+    .card { background: var(--bg3) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; color: var(--text) !important; }
+    .card-header { background: var(--bg4) !important; border-color: var(--border) !important; color: var(--text2) !important; font-size: 12px !important; font-weight: 600 !important; padding: 12px 18px !important; }
+    .card-body { padding: 18px !important; }
+    .table { color: var(--text) !important; font-size: 13px !important; }
+    .table thead th { color: var(--text3) !important; border-color: var(--border) !important; background: var(--bg4) !important; font-size: 10px !important; font-weight: 600 !important; text-transform: uppercase !important; letter-spacing: 0.8px !important; padding: 9px 14px !important; }
+    .table td { border-color: var(--border) !important; padding: 9px 14px !important; vertical-align: middle !important; }
+    .table-hover tbody tr:hover td { background: rgba(255,255,255,0.02) !important; }
+    .table-dark { --bs-table-bg: transparent !important; }
+    .form-control, .form-select { background: var(--bg2) !important; border-color: var(--border2) !important; color: var(--text) !important; font-size: 13px !important; border-radius: 7px !important; }
+    .form-control:focus, .form-select:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px rgba(255,69,0,0.1) !important; }
+    .form-control::placeholder { color: var(--text3) !important; }
+    .input-group-text { background: var(--bg3) !important; border-color: var(--border2) !important; color: var(--text2) !important; font-size: 12px !important; }
+    .form-check-input { background: var(--bg2) !important; border-color: var(--border2) !important; }
+    .form-check-input:checked { background: var(--accent) !important; border-color: var(--accent) !important; }
+    .form-range::-webkit-slider-thumb { background: var(--accent) !important; }
+    .btn-primary { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; font-weight: 600 !important; }
+    .btn-primary:hover { background: var(--accent2) !important; border-color: var(--accent2) !important; }
+    .btn-warning { background: rgba(255,165,0,0.12) !important; border: 1px solid rgba(255,165,0,0.25) !important; color: var(--yellow) !important; }
+    .btn-warning:hover { background: rgba(255,165,0,0.2) !important; }
+    .btn-danger { background: rgba(255,51,51,0.1) !important; border: 1px solid rgba(255,51,51,0.2) !important; color: #ff5555 !important; }
+    .btn-success { background: rgba(34,197,94,0.1) !important; border: 1px solid rgba(34,197,94,0.2) !important; color: var(--green) !important; }
+    .btn-secondary { background: var(--bg4) !important; border-color: var(--border2) !important; color: var(--text2) !important; }
+    .btn-outline-primary { border-color: var(--accent) !important; color: var(--accent) !important; background: transparent !important; }
+    .btn-outline-primary:hover { background: rgba(255,69,0,0.1) !important; }
+    .btn-outline-danger { border-color: rgba(255,51,51,0.3) !important; color: #ff5555 !important; background: transparent !important; }
+    .btn-outline-danger:hover { background: rgba(255,51,51,0.1) !important; }
+    .btn-outline-secondary { border-color: var(--border2) !important; color: var(--text2) !important; background: transparent !important; }
+    .btn-outline-secondary:hover { background: var(--bg4) !important; color: var(--text) !important; }
+    .badge.bg-danger  { background: rgba(255,51,51,0.12) !important; color: #ff5555 !important; border: 1px solid rgba(255,51,51,0.2) !important; }
+    .badge.bg-warning { background: rgba(255,165,0,0.1) !important; color: var(--yellow) !important; border: 1px solid rgba(255,165,0,0.2) !important; }
+    .badge.bg-success { background: rgba(34,197,94,0.1) !important; color: var(--green) !important; border: 1px solid rgba(34,197,94,0.2) !important; }
+    .badge.bg-primary { background: rgba(255,69,0,0.1) !important; color: var(--accent2) !important; border: 1px solid rgba(255,69,0,0.2) !important; }
+    .badge.bg-secondary { background: var(--bg4) !important; color: var(--text2) !important; border: 1px solid var(--border) !important; }
+    .badge.bg-dark { background: var(--bg) !important; color: var(--text2) !important; border: 1px solid var(--border) !important; }
+    .badge.bg-info { background: rgba(59,130,246,0.1) !important; color: #60a5fa !important; border: 1px solid rgba(59,130,246,0.2) !important; }
+    .nav-tabs { border-color: var(--border) !important; }
+    .nav-tabs .nav-link { color: var(--text2) !important; border-color: transparent !important; font-size: 13px !important; padding: 8px 16px !important; }
+    .nav-tabs .nav-link:hover { color: var(--text) !important; background: rgba(255,255,255,0.03) !important; border-color: transparent !important; }
+    .nav-tabs .nav-link.active { color: var(--accent2) !important; background: var(--bg3) !important; border-color: var(--border) var(--border) transparent !important; font-weight: 500 !important; }
+    .modal-content { background: var(--bg3) !important; border: 1px solid var(--border2) !important; }
+    .modal-header { border-color: var(--border) !important; padding: 16px 20px !important; }
+    .modal-footer { border-color: var(--border) !important; }
+    .alert-success { background: rgba(34,197,94,0.08) !important; border: 1px solid rgba(34,197,94,0.2) !important; color: var(--green) !important; }
+    .alert-danger  { background: rgba(255,51,51,0.08) !important; border: 1px solid rgba(255,51,51,0.2) !important; color: #ff5555 !important; }
+    .alert-warning { background: rgba(255,165,0,0.08) !important; border: 1px solid rgba(255,165,0,0.2) !important; color: var(--yellow) !important; }
+    .alert-info    { background: rgba(59,130,246,0.08) !important; border: 1px solid rgba(59,130,246,0.2) !important; color: #60a5fa !important; }
+    hr { border-color: var(--border) !important; opacity: 1 !important; }
+    .text-muted { color: var(--text2) !important; }
+    .small, small { font-size: 11.5px !important; }
+    .shadow-sm { box-shadow: 0 1px 8px rgba(0,0,0,0.3) !important; }
+    .border-0 { border: none !important; }
+    .border-bottom { border-bottom: 1px solid var(--border) !important; }
+    .bg-transparent { background: transparent !important; }
+    pre { font-family: 'JetBrains Mono', monospace !important; font-size: 12px !important; color: var(--text2) !important; }
+    .fw-semibold { font-weight: 600 !important; }
+    .fw-bold { font-weight: 700 !important; }
+    .table-responsive { border-radius: 0 0 10px 10px; overflow: hidden; }
+
+    @media (max-width: 1100px) { .grid-4 { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 768px)  { .grid-3,.grid-4 { grid-template-columns: 1fr; } .sidebar { display: none; } .main { margin-left: 0; } }
+
+    /* ══ GLOBAL PAGE FIX — applies to all feature pages ══ */
+
+    /* All Bootstrap cards get proper spacing */
+    .card { margin-bottom: 0 !important; }
+    .card-body { padding: 20px 22px !important; }
+    .card-header {
+      padding: 13px 22px !important;
+      font-size: 12px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.5px !important;
+    }
+
+    /* All tables get breathing room */
+    .table td, .table th { padding: 11px 16px !important; }
+    .table thead th {
+      font-size: 10px !important;
+      letter-spacing: 1px !important;
+      font-weight: 600 !important;
+      color: #4a4a5a !important;
+      background: #202025 !important;
+      border-bottom: 1px solid #2a2a30 !important;
+      white-space: nowrap;
+    }
+    .table tbody tr { transition: background 0.1s; }
+    .table tbody tr:hover td { background: rgba(255,255,255,0.02) !important; }
+    .table tbody td { border-bottom: 1px solid #2a2a30 !important; font-size: 13px !important; vertical-align: middle !important; }
+
+    /* Row gaps */
+    .row { --bs-gutter-x: 20px; --bs-gutter-y: 16px; }
+    .g-3 { --bs-gutter-x: 16px !important; --bs-gutter-y: 16px !important; }
+    .g-4 { --bs-gutter-x: 20px !important; --bs-gutter-y: 20px !important; }
+
+    /* Forms more spacious */
+    .form-control, .form-select {
+      padding: 9px 13px !important;
+      font-size: 13px !important;
+      line-height: 1.5 !important;
+    }
+    .form-label {
+      font-size: 11.5px !important;
+      font-weight: 500 !important;
+      color: #8e8e9e !important;
+      margin-bottom: 7px !important;
+    }
+    .mb-2 { margin-bottom: 10px !important; }
+    .mb-3 { margin-bottom: 16px !important; }
+    .mb-4 { margin-bottom: 22px !important; }
+    .py-3 { padding-top: 14px !important; padding-bottom: 14px !important; }
+    .py-4 { padding-top: 20px !important; padding-bottom: 20px !important; }
+    .p-0 { padding: 0 !important; }
+
+    /* Badges bigger and readable */
+    .badge {
+      font-size: 10px !important;
+      padding: 3px 9px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.5px !important;
+      border-radius: 4px !important;
+    }
+
+    /* Buttons consistent */
+    .btn { font-size: 13px !important; padding: 7px 16px !important; font-weight: 500 !important; border-radius: 7px !important; }
+    .btn-sm { font-size: 12px !important; padding: 5px 12px !important; border-radius: 6px !important; }
+
+    /* Input groups */
+    .input-group-text { padding: 9px 13px !important; font-size: 13px !important; }
+
+    /* Switch toggles */
+    .form-check { padding: 3px 0 3px 30px !important; margin-bottom: 8px !important; }
+    .form-check-label { font-size: 13px !important; color: #8e8e9e !important; }
+
+    /* Alerts padding */
+    .alert { padding: 12px 16px !important; font-size: 13px !important; border-radius: 8px !important; }
+
+    /* Pre/code blocks */
+    pre {
+      background: #0e0e10 !important;
+      border: 1px solid #2a2a30 !important;
+      border-radius: 8px !important;
+      padding: 16px !important;
+      font-size: 12px !important;
+      line-height: 1.65 !important;
+      color: #8e8e9e !important;
+    }
+
+    /* All h2/h5 page titles inside content */
+    .content h2, .content h5 {
+      font-size: 20px !important;
+      font-weight: 700 !important;
+      color: #e8e8ec !important;
+      margin-bottom: 6px !important;
+    }
+    .content .text-muted {
+      font-size: 13px !important;
+      color: #8e8e9e !important;
+    }
+
+    /* Nav tabs */
+    .nav-tabs { border-bottom: 1px solid #2a2a30 !important; margin-bottom: 20px !important; }
+    .nav-tabs .nav-link { padding: 9px 18px !important; font-size: 13px !important; }
+
+    /* Table-responsive no extra border */
+    .table-responsive { border-radius: 0 !important; }
+
+    /* Stat numbers in Bootstrap cards */
+    .fs-3 { font-size: 28px !important; font-family: 'JetBrains Mono', monospace !important; }
+    .fs-4 { font-size: 22px !important; font-family: 'JetBrains Mono', monospace !important; }
+
+    /* Modal */
+    .modal-body { padding: 20px 24px !important; }
+    .modal-header { padding: 16px 24px !important; }
+    .modal-footer { padding: 14px 24px !important; }
+
+    /* Textarea */
+    textarea.form-control { min-height: 100px; line-height: 1.6 !important; }
+
+    /* Range slider */
+    .form-range { height: 20px; }
+
+    /* Spinner */
+    .spinner-border { width: 20px !important; height: 20px !important; border-width: 2px !important; color: #ff4500 !important; }
+
+    /* Overflow fix for all pages */
+    .container-fluid { padding-left: 0 !important; padding-right: 0 !important; }
+
+    /* Page header pattern for all feature pages */
+    .content > .container-fluid > .d-flex:first-child h2,
+    .content > div > h2:first-child {
+      font-size: 20px !important;
+      font-weight: 700 !important;
+    }
+
+    /* Fix tight Bootstrap column padding */
+    .col-lg-4, .col-lg-5, .col-lg-7, .col-lg-8 { padding-left: 10px !important; padding-right: 10px !important; }
+    .row.g-4 > * { padding-left: 10px !important; padding-right: 10px !important; }
+  
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══════════════════════════════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-top">
+      <div class="logo-shield">🛡</div>
+      <div class="logo-name">V<span>Hunt</span></div>
+    </div>
+    <div class="logo-tagline">Cyber Threat Intelligence Platform</div>
+    <div class="logo-version">
+      <span class="dot"></span>
+      v1.5.0 · LIVE
+    </div>
+  </div>
+
+  <nav class="nav" style="display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important">
+
+    <div class="nav-section">Intelligence</div>
+    <a href="/" class="{% if request.path == '/' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-th-large"></i></span> Dashboard
+    </a>
+    <a href="/iocs" class="{% if '/iocs' in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-crosshairs"></i></span> IOC Feed
+    </a>
+    <a href="/vulnerabilities" class="{% if '/vuln' in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-bug"></i></span> CVEs & Exploits
+    </a>
+    <a href="/news" class="{% if '/news' in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-newspaper"></i></span> Threat News
+    </a>
+
+    <div class="nav-section">Analysis</div>
+    <a href="/mutation" class="featured {% if '/mutation' in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-dna"></i></span> Mutation Engine
+    </a>
+    <a href="/predictions" class="{% if '/predict' in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-brain"></i></span> AI Predictions
+    </a>
+    <a href="/graph" class="{% if request.path == '/graph' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-project-diagram"></i></span> Actor Graph
+    </a>
+    <a href="/cve-timeline" class="{% if request.path == '/cve-timeline' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-clock"></i></span> CVE Timeline
+    </a>
+    <a href="/heatmap" class="{% if request.path == '/heatmap' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-map"></i></span> Heatmap
+    </a>
+    <a href="/correlate" class="{% if '/correlate' in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-link"></i></span> Correlation
+    </a>
+    
+    <a href="/threat-actor-matrix" class="{% if request.path == '/threat-actor-matrix' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-mask"></i></span> Actor Matrix
+    </a>
+    <a href="/campaign-timeline" class="{% if request.path == '/campaign-timeline' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-stream"></i></span> Campaigns
+    </a>
+    <a href="/sector-risk" class="{% if request.path == '/sector-risk' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-industry"></i></span> Sector Risk
+    </a>
+    <a href="/ioc-aging" class="{% if request.path == '/ioc-aging' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-hourglass-half"></i></span> IOC Aging
+    </a>
+    <a href="/cve-epss" class="{% if request.path == '/cve-epss' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-chart-line"></i></span> CVE EPSS
+    </a>
+    <a href="/ioc-lookup" class="{% if 'lookup' in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-search"></i></span> IOC Lookup
+    </a>
+
+    <div class="nav-section">Hunting</div>
+    <a href="/osint" class="{% if request.path == '/osint' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-user-secret"></i></span> OSINT
+    </a>
+    <a href="/hunt-gen" class="{% if request.path == '/hunt-gen' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-search-plus"></i></span> Hunt Queries
+    </a>
+    <a href="/hunt-schedule" class="{% if request.path == '/hunt-schedule' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-calendar-alt"></i></span> Hunt Schedule
+    </a>
+    <a href="/sigma" class="{% if request.path == '/sigma' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-bolt"></i></span> Sigma Rules
+    </a>
+    <a href="/emulate" class="{% if request.path == '/emulate' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-crosshairs"></i></span> Emulation
+    </a>
+    <a href="/playbook-gen" class="{% if request.path == '/playbook-gen' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-book"></i></span> Playbooks
+    </a>
+
+    <div class="nav-section">Vulnerability</div>
+    <a href="/va" class="featured {% if request.path == '/va' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-shield-virus"></i></span> VA Engine
+    </a>
+
+    <div class="nav-section">Reports</div>
+    <a href="/threat-reporting" class="{% if request.path == '/threat-reporting' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-chart-bar"></i></span> CTI Reports
+    </a>
+    <a href="/reports" class="{% if '/reports' in request.path and 'view' not in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-file-alt"></i></span> Reports
+    </a>
+    <a href="/reports/scheduler" class="{% if request.path == '/reports/scheduler' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-calendar-alt"></i></span> Report Scheduler
+    </a>
+    <a href="/blog" class="{% if '/blog' in request.path %}active{% endif %}">
+      <span class="icon"><i class="fas fa-pen"></i></span> Blog Posts
+    </a>
+    <a href="/taxii" class="{% if request.path == '/taxii' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-server"></i></span> TAXII 2.1
+    </a>
+    <a href="/stix" class="{% if request.path == '/stix' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-cube"></i></span> STIX Export
+    </a>
+
+    <div class="nav-section">Defense</div>
+    <a href="/monitor" class="{% if request.path == '/monitor' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-radar"></i></span> Monitor
+    </a>
+    <a href="/orgs" class="{% if request.path == '/orgs' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-building"></i></span> Org Profiles
+    </a>
+    <a href="/abuseipdb" class="{% if request.path == '/abuseipdb' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-ban"></i></span> AbuseIPDB
+    </a>
+    <a href="/decay" class="{% if request.path == '/decay' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-hourglass-half"></i></span> IOC Decay
+    </a>
+    
+    <a href="/collective-defense" class="{% if request.path == '/collective-defense' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-shield-alt"></i></span> Collective Defense
+    </a>
+    <a href="/deepfake-intel" class="{% if request.path == '/deepfake-intel' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-user-secret"></i></span> Deepfake Intel
+    </a>
+    <a href="/cluster-view" class="{% if request.path == '/cluster-view' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-circle-nodes"></i></span> Clusters
+    </a>
+
+    <a href="/socint" class="{% if request.path == '/socint' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-globe"></i></span> SOCINT
+    </a>
+    <div class="nav-section">Tools</div>
+    <a href="/sandbox" class="featured {% if request.path == '/sandbox' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-flask"></i></span> Sandbox
+    </a>
+    <a href="/chat" class="{% if request.path == '/chat' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-comments"></i></span> AI Chat
+    </a>
+    <a href="/mitre" class="{% if request.path == '/mitre' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-shield-alt"></i></span> MITRE ATT&CK
+    </a>
+    <a href="/honeypot" class="{% if request.path == '/honeypot' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-spider"></i></span> Honeypot
+    </a>
+    <a href="/darkweb-v2" class="{% if request.path == '/darkweb-v2' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-spider"></i></span> Dark Web v2
+    </a>
+    <a href="/sources" class="{% if request.path == '/sources' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-database"></i></span> Sources
+    </a>
+
+    
+    <a href="/spiderfoot" class="{% if request.path == '/spiderfoot' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-spider"></i></span> SpiderFoot
+    </a>
+    <a href="/plugins" class="{% if request.path == '/plugins' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-puzzle-piece"></i></span> Plugins
+    </a>
+    <a href="/policy-as-code" class="{% if request.path == '/policy-as-code' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-code"></i></span> Policy as Code
+    </a>
+    <a href="/vendor-portal" class="{% if request.path == '/vendor-portal' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-building"></i></span> Vendor Portal
+    </a>
+    <a href="/ato-workflows" class="{% if request.path == '/ato-workflows' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-certificate"></i></span> ATO Workflows
+    </a>
+
+    <div class="nav-section">v3.1 Features</div>
+    <a href="/grc" class="{% if request.path == '/grc' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-shield-halved"></i></span> GRC Platform
+    </a>
+    <a href="/cti-frameworks" class="{% if request.path == '/cti-frameworks' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-sitemap"></i></span> CTI Frameworks
+    </a>
+    <a href="/defensive-tools" class="{% if request.path == '/defensive-tools' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-tools"></i></span> Defensive Tools
+    </a>
+    <a href="/mobile-va" class="{% if request.path == '/mobile-va' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-mobile-alt"></i></span> Mobile App VA
+    </a>
+    <a href="/settings" class="{% if request.path == '/settings' %}active{% endif %}">
+      <span class="icon"><i class="fas fa-cog"></i></span> Settings
+    </a>
+                <li class="nav-item">
+                <a href="/ioc-graph" class="{% if request.path == '/ioc-graph' %}active{% endif %}">
+                  <span class="icon"><i class="fas fa-project-diagram"></i></span> IOC Graph
+                </a>
+              </li>
+                <!-- Deception Engine -->
+                <li class="nav-item">
+                    <a href="/deception" class="nav-link {% if request.path == '/deception' %}active{% endif %}">
+                        <i class="fas fa-spider"></i>
+                        <span>Deception Engine</span>
+                    </a>
+                </li>
+
+                <!-- Intel Modules -->
+                <li class="nav-item">
+                    <a href="/credential-leaks" class="nav-link {% if request.path == '/credential-leaks' %}active{% endif %}">
+                        <i class="fas fa-key"></i>
+                        <span>Credential Leaks</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/brand-monitor" class="nav-link {% if request.path == '/brand-monitor' %}active{% endif %}">
+                        <i class="fas fa-clone"></i>
+                        <span>Brand Monitor</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/secret-scanner" class="nav-link {% if request.path == '/secret-scanner' %}active{% endif %}">
+                        <i class="fas fa-search-dollar"></i>
+                        <span>Secret Scanner</span>
+                    </a>
+                </li>
+
+                <!-- AI Security Modules -->
+                <li class="nav-item">
+                    <a href="/prompt-injection" class="nav-link {% if request.path == '/prompt-injection' %}active{% endif %}">
+                        <i class="fas fa-syringe"></i>
+                        <span>Prompt Injection</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/shadow-ai" class="nav-link {% if request.path == '/shadow-ai' %}active{% endif %}">
+                        <i class="fas fa-eye-slash"></i>
+                        <span>Shadow AI</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/ai-threats" class="nav-link {% if request.path == '/ai-threats' %}active{% endif %}">
+                        <i class="fas fa-robot"></i>
+                        <span>AI Threats</span>
+                    </a>
+                </li>
+
+                <!-- AI Credential Leaks -->
+                <li class="nav-item">
+                    <a href="/ai-credential-leaks" class="nav-link {% if request.path == '/ai-credential-leaks' %}active{% endif %}">
+                        <i class="fas fa-key"></i>
+                        <span>AI Key Leaks</span>
+                    </a>
+                </li>
+                            <li class="nav-item">
+                <a href="/killchain-timeline" class="{% if request.path == '/killchain-timeline' %}active{% endif %}">
+                  <span class="icon"><i class="fas fa-stream"></i></span> Kill Chain Timeline
+                </a>
+              </li>
+                            <li class="nav-item">
+                <a href="/executive" class="{% if request.path == '/executive' %}active{% endif %}">
+                  <span class="icon"><i class="fas fa-chart-pie"></i></span> Executive Dashboard
+                </a>
+              </li>
+              </nav>
+
+  <div class="sidebar-footer">
+    <div class="online-badge">
+      <span class="dot"></span>
+      System Online
+    </div>
+    <div class="footer-meta">Kali Linux · SQLite · 6-AI Swarm</div>
+  </div>
+</aside>
+
+<!-- ══ MAIN ═════════════════════════════════════════════════════════════ -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-page">{% block breadcrumb %}Dashboard{% endblock %}</span>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-clock" id="topClock"></div>
+      <div class="topbar-tlp">TLP:AMBER</div>
+      <button class="topbar-btn" onclick="collectNow()" id="collectBtn">
+        ↻ Collect Intel
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function updateClock() {
+  const el = document.getElementById('topClock');
+  if (el) el.textContent = new Date().toISOString().replace('T',' ').substring(0,19) + ' UTC';
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+async function collectNow() {
+  const btn = document.getElementById('collectBtn');
+  if (!btn) return;
+  const orig = btn.textContent;
+  btn.textContent = '↻ Collecting...';
+  btn.disabled = true;
+  try {
+    await fetch('/api/collect', {method:'POST'});
+    btn.textContent = '✓ Done';
+    setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2500);
+  } catch(e) {
+    btn.textContent = orig;
+    btn.disabled = false;
+  }
+}
+</script>
+{% block extra_js %}{% endblock %}
+
+<!-- V Hunt Live Pulse — auto-refresh every 30s -->
+<script>
+(function() {
+  const INTERVAL = 30000; // 30 seconds
+  let pulseTimer = null;
+
+  function formatNum(n) {
+    if (n >= 1000000) return (n/1000000).toFixed(1) + 'M';
+    if (n >= 1000) return (n/1000).toFixed(1) + 'K';
+    return n.toString();
+  }
+
+  function updateElement(id, value) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const old = el.textContent;
+    el.textContent = value;
+    if (old !== value.toString()) {
+      el.classList.add('pulse-updated');
+      setTimeout(() => el.classList.remove('pulse-updated'), 1500);
+    }
+  }
+
+  function fetchPulse() {
+    fetch('/api/live/pulse', {credentials: 'include'})
+      .then(r => r.json())
+      .then(d => {
+        // Update stat counters anywhere on the page
+        updateElement('live-ioc-count', formatNum(d.ioc_count));
+        updateElement('live-vuln-count', formatNum(d.vuln_count));
+        updateElement('live-pred-count', formatNum(d.pred_count));
+        updateElement('live-variant-count', formatNum(d.variant_count));
+        updateElement('live-news-count', formatNum(d.news_count));
+        updateElement('live-iocs-hour', d.iocs_last_hour);
+
+        // Update last-refreshed timestamp
+        const ts = document.getElementById('live-timestamp');
+        if (ts) {
+          const t = new Date(d.timestamp);
+          ts.textContent = t.toLocaleTimeString();
+        }
+
+        // Update recent IOCs ticker if present
+        const ticker = document.getElementById('live-ioc-ticker');
+        if (ticker && d.recent_iocs && d.recent_iocs.length) {
+          ticker.innerHTML = d.recent_iocs.map(i =>
+            `<span class="ticker-item">
+              <span class="badge bg-danger me-1">${i.severity||'UNK'}</span>
+              <code>${i.ioc_value||''}</code>
+              <small class="text-muted ms-2">${i.ioc_type||''}</small>
+            </span>`
+          ).join('<span class="ticker-sep mx-3 text-secondary">|</span>');
+        }
+
+        // Flash the pulse indicator
+        const dot = document.getElementById('live-pulse-dot');
+        if (dot) {
+          dot.classList.add('pulse-active');
+          setTimeout(() => dot.classList.remove('pulse-active'), 800);
+        }
+      })
+      .catch(() => {}); // silent fail
+  }
+
+  // Start on page load
+  document.addEventListener('DOMContentLoaded', function() {
+    fetchPulse();
+    pulseTimer = setInterval(fetchPulse, INTERVAL);
+  });
+})();
+</script>
+<style>
+.pulse-updated {
+  animation: flashUpdate 1.5s ease;
+}
+@keyframes flashUpdate {
+  0%   { color: #ff6b35; text-shadow: 0 0 8px #ff6b35; }
+  100% { color: inherit; text-shadow: none; }
+}
+#live-pulse-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #28a745;
+  display: inline-block;
+  margin-right: 4px;
+  transition: all 0.3s;
+}
+#live-pulse-dot.pulse-active {
+  background: #ff6b35;
+  box-shadow: 0 0 8px #ff6b35;
+}
+.ticker-item { display: inline-flex; align-items: center; }
+</style>
+
+
+<script>
+function runUpdate(feed) {
+  fetch('/api/autoupdate/run', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({feed: feed})
+  }).then(() => {
+    setTimeout(fetchUpdateStatus, 3000);
+  });
+}
+
+function fetchUpdateStatus() {
+  fetch('/api/autoupdate/status', {credentials: 'include'})
+    .then(r => r.json()).then(d => {
+      function fmtStatus(s) {
+        if (!s || s.status === 'idle') return '<span class="text-muted">idle</span>';
+        if (s.status === 'running') return '<span style="color:#ffc107;">running...</span>';
+        if (s.status === 'ok') return '<span style="color:#28a745;">+' + s.last_count + '</span>';
+        return '<span style="color:#dc3545;">err</span>';
+      }
+      const iEl = document.getElementById('au-iocs-status');
+      const cEl = document.getElementById('au-cves-status');
+      const nEl = document.getElementById('au-news-status');
+      if (iEl) iEl.innerHTML = fmtStatus(d.iocs);
+      if (cEl) cEl.innerHTML = fmtStatus(d.cves);
+      if (nEl) nEl.innerHTML = fmtStatus(d.news);
+    }).catch(() => {});
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  fetchUpdateStatus();
+  setInterval(fetchUpdateStatus, 15000);
+});
+</script>
+
+</body>
+</html>

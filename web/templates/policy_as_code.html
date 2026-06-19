@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% block title %}Policy as Code{% endblock %}
+{% block breadcrumb %}Policy as Code — OPA Integration{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-code me-2" style="color:var(--accent)"></i>Policy as Code</div>
+        <div class="page-desc">OPA Rego policy engine — define, evaluate and enforce security policies programmatically</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-secondary btn-sm" onclick="loadPolicies()"><i class="fas fa-sync me-1"></i>Refresh</button>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newPolicyModal"><i class="fas fa-plus me-1"></i>New Policy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Active Policies</div><div class="stat-card-icon"><i class="fas fa-shield-alt" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="pac-total">—</div>
+      <div class="stat-card-sub">enforced</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Evaluations</div><div class="stat-card-icon"><i class="fas fa-play" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="pac-evals">—</div>
+      <div class="stat-card-sub">total runs</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Violations</div><div class="stat-card-icon"><i class="fas fa-times-circle" style="color:var(--red)"></i></div></div>
+      <div class="stat-card-value" id="pac-violations">—</div>
+      <div class="stat-card-sub">policy failures</div>
+      <div class="stat-card-bar red"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Pass Rate</div><div class="stat-card-icon"><i class="fas fa-percentage" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="pac-rate">—</div>
+      <div class="stat-card-sub">compliance</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: policy list -->
+    <div class="col-lg-5">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Policies</div></div>
+        <div id="policies-list" class="panel-body-flush">
+          <div class="text-center py-4"><span class="spinner-border"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: editor + evaluator -->
+    <div class="col-lg-7">
+      <!-- Policy editor -->
+      <div class="panel mb-3">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Policy Editor</div>
+          <div class="d-flex gap-2">
+            <span id="pac-engine-badge" class="badge badge-neutral">Engine: Python</span>
+            <button class="btn btn-secondary btn-xs" onclick="savePolicy()"><i class="fas fa-save me-1"></i>Save</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="mb-2">
+            <input class="form-control" id="policy-name-edit" placeholder="policy_name" style="font-family:'JetBrains Mono',monospace;font-size:12px;">
+          </div>
+          <textarea class="form-control" id="policy-rego" rows="14" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" placeholder="package vhunt.policy
+
+default allow = false
+
+allow {
+    input.severity != &quot;&quot;
+    input.value != &quot;&quot;
+}
+
+violation[msg] {
+    input.severity == &quot;&quot;
+    msg := &quot;Missing severity&quot;
+}"></textarea>
+        </div>
+      </div>
+
+      <!-- Evaluator -->
+      <div class="panel mb-3">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Policy Evaluator</div>
+          <button class="btn btn-primary btn-xs" onclick="runEvaluation()"><i class="fas fa-play me-1"></i>Run</button>
+        </div>
+        <div class="panel-body">
+          <div class="mb-2">
+            <label class="form-label">Input Data (JSON)</label>
+            <textarea class="form-control" id="eval-input" rows="5" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" placeholder='{"severity": "high", "value": "1.2.3.4", "type": "ip", "confidence": 0.9}'></textarea>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Policy to Evaluate</label>
+            <select class="form-select" id="eval-policy-select" style="font-family:'JetBrains Mono',monospace;font-size:12px;">
+              <option value="">Select policy...</option>
+            </select>
+          </div>
+          <div id="eval-result" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- Evaluation history -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Evaluation History</div></div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead><tr><th>POLICY</th><th>RESULT</th><th>VIOLATIONS</th><th>ENGINE</th><th>TIME</th></tr></thead>
+            <tbody id="eval-history-tbody"><tr><td colspan="5" class="text-center text-muted py-3">No evaluations yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- New Policy Modal -->
+<div class="modal fade" id="newPolicyModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);">New Policy</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">Policy Name</label><input class="form-control" id="new-pol-name" placeholder="ioc_gate" style="font-family:'JetBrains Mono',monospace;"></div>
+          <div class="col-md-6"><label class="form-label">Policy Type</label>
+            <select class="form-select" id="new-pol-type">
+              <option value="ioc">IOC Validation</option>
+              <option value="export">Export Control</option>
+              <option value="vulnerability">Vulnerability SLA</option>
+              <option value="alert">Alert Escalation</option>
+              <option value="access">Access Control</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="col-12"><label class="form-label">Description</label><input class="form-control" id="new-pol-desc" placeholder="What this policy enforces..."></div>
+          <div class="col-12">
+            <label class="form-label">Rego Code</label>
+            <textarea class="form-control" id="new-pol-rego" rows="10" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;"></textarea>
+          </div>
+          <div class="col-12">
+            <div class="d-flex gap-2">
+              <button class="btn btn-secondary btn-xs" onclick="loadTemplate('ioc')">IOC Template</button>
+              <button class="btn btn-secondary btn-xs" onclick="loadTemplate('export')">Export Template</button>
+              <button class="btn btn-secondary btn-xs" onclick="loadTemplate('vulnerability')">Vuln SLA Template</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-sm" onclick="createPolicy()">Create Policy</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allPolicies = [];
+let selectedPolicyId = null;
+
+const typeColors = { ioc:'badge-info', export:'badge-medium', vulnerability:'badge-high', alert:'badge-critical', access:'badge-neutral', custom:'badge-neutral' };
+
+const TEMPLATES = {
+  ioc: `package vhunt.ioc
+
+default allow = false
+
+allow {
+    input.severity != ""
+    input.value != ""
+    input.type != ""
+    input.confidence >= 0.5
+}
+
+violation[msg] {
+    input.severity == ""
+    msg := "IOC missing severity classification"
+}
+
+violation[msg] {
+    input.confidence < 0.5
+    msg := sprintf("IOC confidence too low: %v", [input.confidence])
+}`,
+
+  export: `package vhunt.export
+
+default allow = false
+
+allow {
+    valid_tlp
+    input.user_role != "guest"
+}
+
+valid_tlp { input.tlp_level == "WHITE" }
+valid_tlp { input.tlp_level == "GREEN"; input.user_org != "" }
+valid_tlp { input.tlp_level == "AMBER"; input.user_clearance_level >= 2 }
+valid_tlp { input.tlp_level == "RED"; input.user_clearance_level >= 3; input.explicit_authorization == true }
+
+violation[msg] {
+    not valid_tlp
+    msg := sprintf("TLP:%v requires higher clearance", [input.tlp_level])
+}`,
+
+  vulnerability: `package vhunt.vuln
+
+default compliant = false
+
+compliant { input.cvss_score >= 9.0; input.days_since_published <= 7 }
+compliant { input.cvss_score >= 7.0; input.cvss_score < 9.0; input.days_since_published <= 30 }
+compliant { input.cvss_score >= 4.0; input.cvss_score < 7.0; input.days_since_published <= 90 }
+compliant { input.cvss_score < 4.0; input.days_since_published <= 180 }
+
+violation[msg] {
+    input.cvss_score >= 9.0
+    input.days_since_published > 7
+    msg := sprintf("CRITICAL CVE %v overdue by %v days", [input.cve_id, input.days_since_published - 7])
+}`
+};
+
+function loadTemplate(type) {
+  document.getElementById('new-pol-rego').value = TEMPLATES[type] || '';
+  document.getElementById('new-pol-type').value = type;
+}
+
+async function loadPolicies() {
+  try {
+    const [polR, evalR] = await Promise.all([
+      fetch('/api/opa/policies'),
+      fetch('/api/opa/evaluations?limit=100')
+    ]);
+    allPolicies = polR.ok ? await polR.json() : [];
+    const evals = evalR.ok ? await evalR.json() : [];
+
+    updateStats(allPolicies, evals);
+    renderPolicies(allPolicies);
+    renderEvalHistory(evals.slice(0, 20));
+    updatePolicySelect();
+  } catch(e) {
+    document.getElementById('policies-list').innerHTML = `<div class="alert alert-error m-3">${e.message}</div>`;
+  }
+}
+
+function updateStats(policies, evals) {
+  document.getElementById('pac-total').textContent = policies.filter(p => p.active).length;
+  document.getElementById('pac-evals').textContent = evals.length;
+  const violations = evals.filter(e => !e.passed).length;
+  document.getElementById('pac-violations').textContent = violations;
+  const rate = evals.length ? Math.round((evals.length - violations) / evals.length * 100) : 100;
+  document.getElementById('pac-rate').textContent = rate + '%';
+}
+
+function renderPolicies(policies) {
+  const list = document.getElementById('policies-list');
+  if (!policies.length) {
+    list.innerHTML = '<div class="text-center text-muted py-5" style="font-size:13px;">No policies. Create one above.</div>';
+    return;
+  }
+  list.innerHTML = policies.map(p => `
+    <div class="d-flex align-items-start gap-3 p-3 border-bottom" style="border-color:var(--border)!important;cursor:pointer;transition:background 0.1s;" onclick="selectPolicy(${p.id})" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+      <div style="flex:1;">
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:${p.active?'var(--accent2)':'var(--text3)'};">${esc(p.name)}</span>
+          <span class="badge ${typeColors[p.policy_type]||'badge-neutral'}">${p.policy_type}</span>
+          ${!p.active ? '<span class="badge badge-neutral">Disabled</span>' : ''}
+        </div>
+        <div style="font-size:11px;color:var(--text2);">${esc(p.description||'')}</div>
+        <div style="font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-top:2px;">v${p.version||'1.0'} · ${esc((p.created_at||'').substring(0,10))}</div>
+      </div>
+      <div class="d-flex gap-1">
+        <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation();editPolicy(${p.id})"><i class="fas fa-edit"></i></button>
+        <button class="btn ${p.active?'btn-danger':'btn-success'} btn-xs" onclick="event.stopPropagation();togglePolicy(${p.id},${p.active})">
+          <i class="fas fa-${p.active?'pause':'play'}"></i>
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+function selectPolicy(id) {
+  selectedPolicyId = id;
+  const p = allPolicies.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('policy-name-edit').value = p.name;
+  document.getElementById('policy-rego').value = p.rego_code || '';
+  document.getElementById('eval-policy-select').value = p.name;
+  loadEvalHistory(p.name);
+}
+
+function editPolicy(id) {
+  selectPolicy(id);
+}
+
+function updatePolicySelect() {
+  const sel = document.getElementById('eval-policy-select');
+  sel.innerHTML = '<option value="">Select policy...</option>' +
+    allPolicies.filter(p => p.active).map(p =>
+      `<option value="${esc(p.name)}">${esc(p.name)}</option>`
+    ).join('');
+}
+
+async function createPolicy() {
+  const name = document.getElementById('new-pol-name').value.trim();
+  const rego = document.getElementById('new-pol-rego').value.trim();
+  if (!name || !rego) { alert('Name and Rego code required'); return; }
+  try {
+    const r = await fetch('/api/opa/policies', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name,
+        description: document.getElementById('new-pol-desc').value,
+        policy_type: document.getElementById('new-pol-type').value,
+        rego_code: rego
+      })
+    });
+    const data = await r.json();
+    if (data.status === 'created' || data.id) {
+      bootstrap.Modal.getInstance(document.getElementById('newPolicyModal')).hide();
+      loadPolicies();
+    } else {
+      alert('Error: ' + (data.error || JSON.stringify(data)));
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function savePolicy() {
+  const name = document.getElementById('policy-name-edit').value.trim();
+  const rego = document.getElementById('policy-rego').value.trim();
+  if (!name || !rego) { alert('Name and Rego required'); return; }
+  try {
+    const method = selectedPolicyId ? 'PUT' : 'POST';
+    const url = selectedPolicyId ? `/api/opa/policies/${selectedPolicyId}` : '/api/opa/policies';
+    const r = await fetch(url, {
+      method,
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ name, rego_code: rego })
+    });
+    const data = await r.json();
+    loadPolicies();
+    alert('Policy saved');
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function togglePolicy(id, currentlyActive) {
+  try {
+    await fetch(`/api/opa/policies/${id}/toggle`, { method: 'POST' });
+    loadPolicies();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function runEvaluation() {
+  const policyName = document.getElementById('eval-policy-select').value;
+  const inputRaw = document.getElementById('eval-input').value.trim();
+  if (!policyName) { alert('Select a policy'); return; }
+  if (!inputRaw) { alert('Enter input JSON'); return; }
+
+  let inputData;
+  try { inputData = JSON.parse(inputRaw); }
+  catch(e) { alert('Invalid JSON: ' + e.message); return; }
+
+  const resultDiv = document.getElementById('eval-result');
+  resultDiv.style.display = 'block';
+  resultDiv.innerHTML = '<div class="text-center py-2"><span class="spinner-border" style="width:14px;height:14px;"></span> Evaluating...</div>';
+
+  try {
+    const r = await fetch('/api/opa/evaluate', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ policy_name: policyName, input: inputData })
+    });
+    const data = await r.json();
+    const passed = data.passed || data.allowed;
+    const violations = data.violations || [];
+
+    resultDiv.innerHTML = `
+      <div class="d-flex align-items-center gap-3 p-3 mb-2" style="background:${passed?'rgba(34,197,94,0.08)':'rgba(255,51,51,0.08)'};border:1px solid ${passed?'rgba(34,197,94,0.2)':'rgba(255,51,51,0.2)'};border-radius:7px;">
+        <i class="fas fa-${passed?'check-circle':'times-circle'} fa-xl" style="color:${passed?'var(--green)':'var(--red)'}"></i>
+        <div>
+          <div style="font-size:14px;font-weight:600;color:${passed?'var(--green)':'var(--red)'};">${passed ? 'POLICY PASSED' : 'POLICY VIOLATED'}</div>
+          <div style="font-size:11px;color:var(--text2);">Engine: ${data.engine || 'python_fallback'}</div>
+        </div>
+      </div>
+      ${violations.length ? `
+        <div class="section-label">Violations</div>
+        ${violations.map(v => `<div class="alert alert-error py-1 px-2 mb-1" style="font-size:12px;"><i class="fas fa-times me-1"></i>${esc(v)}</div>`).join('')}
+      ` : '<div class="alert alert-success py-1 px-2" style="font-size:12px;"><i class="fas fa-check me-1"></i>No violations found</div>'}`;
+
+    loadPolicies();
+    loadEvalHistory(policyName);
+  } catch(e) {
+    resultDiv.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function loadEvalHistory(policyName) {
+  try {
+    const r = await fetch(`/api/opa/evaluations?policy=${encodeURIComponent(policyName)}&limit=20`);
+    const evals = r.ok ? await r.json() : [];
+    renderEvalHistory(evals);
+  } catch(e) {}
+}
+
+function renderEvalHistory(evals) {
+  const tbody = document.getElementById('eval-history-tbody');
+  if (!evals.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No evaluations yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = evals.map(e => {
+    const violations = Array.isArray(e.violations) ? e.violations : (typeof e.violations === 'string' ? JSON.parse(e.violations || '[]') : []);
+    return `
+    <tr>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent2);">${esc(e.policy_name)}</td>
+      <td><span class="badge ${e.passed ? 'badge-low' : 'badge-critical'}">${e.passed ? 'PASS' : 'FAIL'}</span></td>
+      <td style="font-size:12px;color:${violations.length?'var(--red)':'var(--text3)'};">${violations.length ? violations[0].substring(0,50) : '—'}</td>
+      <td style="font-size:11px;color:var(--text3);">${esc(e.engine || 'python')}</td>
+      <td class="text-dim mono" style="font-size:11px;">${esc((e.evaluated_at||'').substring(0,16).replace('T',' '))}</td>
+    </tr>`;
+  }).join('');
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.addEventListener('DOMContentLoaded', loadPolicies);
+</script>
+{% endblock %}

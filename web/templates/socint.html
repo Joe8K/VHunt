@@ -1,0 +1,1752 @@
+{% extends "base.html" %}
+{% block title %}SOCINT{% endblock %}
+{% block breadcrumb %}SOCINT — Social Media Intelligence{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+/* ── SOCINT PAGE STYLES (V Hunt compatible) ─────────────────── */
+
+/* Tab nav — matches V Hunt nav-tabs override */
+.si-tabs-bar {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
+}
+.si-tabs-bar::-webkit-scrollbar { display: none; }
+.si-tab-btn {
+  padding: 9px 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text2);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
+  font-family: 'Inter', sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.si-tab-btn:hover { color: var(--text); }
+.si-tab-btn.active {
+  color: var(--accent2);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.si-tab-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(255,51,51,0.15);
+  color: #ff5555;
+  border: 1px solid rgba(255,51,51,0.2);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Panels */
+.si-panel { display: none; }
+.si-panel.active { display: block; }
+
+/* Top stat row — reuses V Hunt stat-card */
+.si-stats-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+@media (max-width: 1200px) { .si-stats-row { grid-template-columns: repeat(3,1fr); } }
+@media (max-width: 768px)  { .si-stats-row { grid-template-columns: repeat(2,1fr); } }
+
+/* Feed post item */
+.si-post {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border2);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  transition: border-color 0.15s;
+}
+.si-post:hover { border-color: var(--border2); }
+.si-post.sev-critical { border-left-color: var(--red); }
+.si-post.sev-high     { border-left-color: var(--orange); }
+.si-post.sev-medium   { border-left-color: var(--yellow); }
+.si-post.sev-low      { border-left-color: var(--green); }
+
+.si-post-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
+}
+.si-post-author {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--accent2);
+}
+.si-post-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  margin-left: auto;
+}
+.si-post-content {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.55;
+  margin-bottom: 8px;
+  word-break: break-word;
+}
+.si-post-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Platform badges */
+.pb {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.pb-reddit   { background: rgba(255,69,0,0.12);   color: #ff6b35; border: 1px solid rgba(255,69,0,0.2); }
+.pb-telegram { background: rgba(41,182,246,0.12); color: #29b6f6; border: 1px solid rgba(41,182,246,0.2); }
+.pb-mastodon { background: rgba(99,100,255,0.12); color: #7986cb; border: 1px solid rgba(99,100,255,0.2); }
+.pb-bluesky  { background: rgba(59,130,246,0.12); color: #60a5fa; border: 1px solid rgba(59,130,246,0.2); }
+.pb-rss      { background: rgba(255,165,0,0.12);  color: var(--yellow); border: 1px solid rgba(255,165,0,0.2); }
+.pb-paste    { background: rgba(156,39,176,0.1);  color: #ce93d8; border: 1px solid rgba(156,39,176,0.2); }
+.pb-twitter  { background: rgba(29,161,242,0.12); color: #29b6f6; border: 1px solid rgba(29,161,242,0.2); }
+.pb-discord  { background: rgba(88,101,242,0.12); color: #7986cb; border: 1px solid rgba(88,101,242,0.2); }
+.pb-youtube  { background: rgba(255,0,0,0.1);     color: #ef5350; border: 1px solid rgba(255,0,0,0.2); }
+.pb-linkedin { background: rgba(0,119,181,0.12);  color: #60a5fa; border: 1px solid rgba(0,119,181,0.2); }
+
+/* Relevance bar */
+.rel-bar {
+  height: 3px;
+  width: 60px;
+  background: var(--bg4);
+  border-radius: 99px;
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+}
+.rel-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent), var(--accent3));
+}
+
+/* Sentiment badge */
+.sent-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.sent-threatening { background: rgba(255,51,51,0.12); color: #ff5555; border: 1px solid rgba(255,51,51,0.2); }
+.sent-negative    { background: rgba(255,107,53,0.12); color: var(--orange); border: 1px solid rgba(255,107,53,0.2); }
+.sent-neutral     { background: var(--bg4); color: var(--text3); border: 1px solid var(--border); }
+.sent-positive    { background: rgba(34,197,94,0.1); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+
+/* Alert item */
+.si-alert-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.1s;
+}
+.si-alert-row:last-child { border-bottom: none; }
+.si-alert-row:hover { background: rgba(255,255,255,0.02); }
+.si-alert-type {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  min-width: 130px;
+  padding-top: 2px;
+}
+.si-alert-msg {
+  font-size: 13px;
+  color: var(--text);
+  flex: 1;
+  line-height: 1.45;
+}
+.si-alert-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+/* Analysis engine cards */
+.si-engine-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.si-engine-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+.si-engine-card:hover {
+  border-color: var(--border2);
+  background: var(--bg4);
+}
+.si-engine-card.phase3::after { content:''; position:absolute; top:0;right:0;width:3px;height:100%;background:var(--accent); }
+.si-engine-card.phase4::after { content:''; position:absolute; top:0;right:0;width:3px;height:100%;background:var(--blue); }
+.si-engine-card.phase5::after { content:''; position:absolute; top:0;right:0;width:3px;height:100%;background:var(--yellow); }
+.si-engine-phase {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 5px;
+}
+.si-engine-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+  line-height: 1.3;
+}
+.si-engine-desc {
+  font-size: 11.5px;
+  color: var(--text2);
+  line-height: 1.45;
+}
+.si-engine-icon {
+  font-size: 16px;
+  margin-bottom: 7px;
+  display: block;
+}
+
+/* Flash event item */
+.si-flash-item {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--red);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 8px;
+}
+.si-flash-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.si-flash-type {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--red);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+}
+.si-flash-conf {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  margin-left: auto;
+}
+
+/* Export card */
+.si-export-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+  transition: border-color 0.15s;
+}
+.si-export-card:hover { border-color: var(--border2); }
+
+/* Network SVG */
+#si-net-svg {
+  width: 100%;
+  height: 460px;
+  background: var(--bg);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  display: block;
+}
+
+/* Platform status dot */
+.plat-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.plat-dot.live   { background: var(--green); box-shadow: 0 0 5px var(--green); }
+.plat-dot.key    { background: var(--yellow); }
+.plat-dot.off    { background: var(--text3); }
+
+/* Result block */
+.si-result {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: var(--text2);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.rj-key  { color: var(--accent2); }
+.rj-str  { color: var(--green); }
+.rj-num  { color: var(--yellow); }
+.rj-t    { color: var(--green); }
+.rj-f    { color: var(--red); }
+
+/* Toast */
+#si-toasts {
+  position: fixed;
+  bottom: 20px; right: 20px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.si-toast {
+  font-size: 12px;
+  padding: 10px 16px;
+  border-radius: 7px;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  max-width: 320px;
+  animation: toastIn 0.25s ease;
+  font-family: 'Inter', sans-serif;
+}
+.si-toast.ok   { border-left: 3px solid var(--green); }
+.si-toast.err  { border-left: 3px solid var(--red); }
+.si-toast.info { border-left: 3px solid var(--accent); }
+@keyframes toastIn {
+  from { transform: translateX(16px); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+/* Scheduler button */
+.sched-btn-on  { background: rgba(34,197,94,0.1) !important; border-color: rgba(34,197,94,0.3) !important; color: var(--green) !important; }
+.sched-btn-off { background: var(--bg4) !important; border-color: var(--border2) !important; color: var(--text2) !important; }
+
+/* Keyword hit bar */
+.kw-bar-wrap { background: var(--bg2); border-radius: 3px; height: 4px; flex:1; }
+.kw-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent3)); }
+
+/* Section label */
+.si-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  margin: 20px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title">
+          <i class="fas fa-globe me-2" style="color:var(--accent)"></i>
+          SOCINT
+        </div>
+        <div class="page-desc">Social Media Intelligence — 10 platforms · 24 AI engines · real-time threat monitoring</div>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-secondary btn-sm sched-btn-off" id="sched-btn" onclick="toggleScheduler()">
+          <i class="fas fa-clock me-1"></i> Scheduler: OFF
+        </button>
+        <button class="btn btn-primary btn-sm" onclick="runScan()" id="scan-btn">
+          <i class="fas fa-satellite-dish me-1"></i> Run Scan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAT CARDS -->
+  <div class="si-stats-row">
+    <div class="stat-card">
+      <div class="stat-card-top">
+        <div class="stat-card-label">Posts 24h</div>
+        <div class="stat-card-icon"><i class="fas fa-rss" style="color:var(--accent)"></i></div>
+      </div>
+      <div class="stat-card-value" id="sc-posts">—</div>
+      <div class="stat-card-sub" id="sc-posts-sub">across all platforms</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top">
+        <div class="stat-card-label">Unacked Alerts</div>
+        <div class="stat-card-icon"><i class="fas fa-bell" style="color:var(--red)"></i></div>
+      </div>
+      <div class="stat-card-value" id="sc-alerts">—</div>
+      <div class="stat-card-sub">requires attention</div>
+      <div class="stat-card-bar red"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top">
+        <div class="stat-card-label">IOCs Extracted</div>
+        <div class="stat-card-icon"><i class="fas fa-crosshairs" style="color:var(--yellow)"></i></div>
+      </div>
+      <div class="stat-card-value" id="sc-iocs">—</div>
+      <div class="stat-card-sub" id="sc-iocs-conf">avg confidence —</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top">
+        <div class="stat-card-label">Posts/Hour</div>
+        <div class="stat-card-icon"><i class="fas fa-tachometer-alt" style="color:var(--green)"></i></div>
+      </div>
+      <div class="stat-card-value" id="sc-pulse">—</div>
+      <div class="stat-card-sub">live data rate</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top">
+        <div class="stat-card-label">Flash Events</div>
+        <div class="stat-card-icon"><i class="fas fa-bolt" style="color:var(--orange)"></i></div>
+      </div>
+      <div class="stat-card-value" id="sc-flash">—</div>
+      <div class="stat-card-sub">predicted today</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+  </div>
+
+  <!-- TAB NAV -->
+  <div class="si-tabs-bar">
+    <button class="si-tab-btn active" onclick="showTab('feed')"       data-tab="feed"><i class="fas fa-satellite-dish me-1"></i>Live Feed</button>
+    <button class="si-tab-btn"        onclick="showTab('alerts')"     data-tab="alerts"><i class="fas fa-bell me-1"></i>Alerts <span class="si-tab-badge" id="badge-alerts">0</span></button>
+    <button class="si-tab-btn"        onclick="showTab('iocs')"       data-tab="iocs"><i class="fas fa-crosshairs me-1"></i>IOCs</button>
+    <button class="si-tab-btn"        onclick="showTab('keywords')"   data-tab="keywords"><i class="fas fa-key me-1"></i>Keywords</button>
+    <button class="si-tab-btn"        onclick="showTab('identities')" data-tab="identities"><i class="fas fa-user-secret me-1"></i>Identities</button>
+    <button class="si-tab-btn"        onclick="showTab('actors')"     data-tab="actors"><i class="fas fa-mask me-1"></i>Threat Actors</button>
+    <button class="si-tab-btn"        onclick="showTab('network')"    data-tab="network"><i class="fas fa-project-diagram me-1"></i>Network Map</button>
+    <button class="si-tab-btn"        onclick="showTab('analysis')"   data-tab="analysis"><i class="fas fa-brain me-1"></i>Analysis</button>
+    <button class="si-tab-btn"        onclick="showTab('flash')"      data-tab="flash"><i class="fas fa-bolt me-1"></i>Flash Events</button>
+    <button class="si-tab-btn"        onclick="showTab('export')"     data-tab="export"><i class="fas fa-file-export me-1"></i>Export</button>
+    <button class="si-tab-btn"        onclick="showTab('settings')"   data-tab="settings"><i class="fas fa-cog me-1"></i>Settings</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: LIVE FEED
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-feed" class="si-panel active">
+    <div class="panel mb-3">
+      <div class="panel-header">
+        <div class="panel-title"><span class="accent-dot"></span>Feed Filters</div>
+      </div>
+      <div class="panel-body py-2">
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+          <select class="form-select" id="feed-platform" onchange="loadFeed()" style="width:140px;">
+            <option value="">All Platforms</option>
+            <option value="reddit">Reddit</option>
+            <option value="telegram">Telegram</option>
+            <option value="mastodon">Mastodon</option>
+            <option value="bluesky">Bluesky</option>
+            <option value="rss">RSS/Blogs</option>
+            <option value="paste">Paste Sites</option>
+            <option value="twitter">X/Twitter</option>
+            <option value="discord">Discord</option>
+            <option value="youtube">YouTube</option>
+          </select>
+          <select class="form-select" id="feed-sentiment" onchange="loadFeed()" style="width:140px;">
+            <option value="">All Sentiment</option>
+            <option value="threatening">Threatening</option>
+            <option value="negative">Negative</option>
+            <option value="neutral">Neutral</option>
+            <option value="positive">Positive</option>
+          </select>
+          <select class="form-select" id="feed-hours" onchange="loadFeed()" style="width:130px;">
+            <option value="6">Last 6 hours</option>
+            <option value="24" selected>Last 24 hours</option>
+            <option value="48">Last 48 hours</option>
+            <option value="168">Last 7 days</option>
+          </select>
+          <input class="form-control" id="feed-search" placeholder="Search content..." style="width:220px;"
+                 onkeyup="debounce(loadFeed,400)()">
+          <button class="btn btn-secondary btn-sm" onclick="loadFeed()"><i class="fas fa-sync me-1"></i>Refresh</button>
+          <div id="feed-spin" class="d-none"><span class="spinner-border"></span></div>
+        </div>
+      </div>
+    </div>
+    <div id="feed-container">
+      <div class="text-center text-muted py-5" style="font-size:13px;">Loading feed...</div>
+    </div>
+    <div id="feed-more" class="text-center mt-3 d-none">
+      <button class="btn btn-secondary btn-sm" onclick="loadMoreFeed()">Load More</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: ALERTS
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-alerts" class="si-panel">
+    <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+      <select class="form-select" id="alert-sev" onchange="loadAlerts()" style="width:140px;">
+        <option value="">All Severity</option>
+        <option value="critical">Critical</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <select class="form-select" id="alert-type" onchange="loadAlerts()" style="width:190px;">
+        <option value="">All Types</option>
+        <option value="keyword_hit">Keyword Hit</option>
+        <option value="serendipity_discovery">Serendipity</option>
+        <option value="flash_event">Flash Event</option>
+        <option value="silence_detected">Silence Detection</option>
+        <option value="sep_detected">SEP Detection</option>
+      </select>
+      <button class="btn btn-secondary btn-sm" onclick="loadAlerts()"><i class="fas fa-sync me-1"></i>Refresh</button>
+      <button class="btn btn-danger btn-sm" onclick="ackAll()"><i class="fas fa-check me-1"></i>Ack All</button>
+      <span id="alert-count-lbl" class="text-muted ms-auto" style="font-size:12px;"></span>
+    </div>
+    <div class="panel">
+      <div id="alerts-body" class="panel-body-flush">
+        <div class="text-center text-muted py-4" style="font-size:13px;">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: IOCs
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-iocs" class="si-panel">
+    <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+      <select class="form-select" id="ioc-type" onchange="loadIocs()" style="width:150px;">
+        <option value="">All Types</option>
+        <option value="ip">IP</option>
+        <option value="domain">Domain</option>
+        <option value="sha256">SHA256</option>
+        <option value="sha1">SHA1</option>
+        <option value="md5">MD5</option>
+        <option value="cve">CVE</option>
+        <option value="url">URL</option>
+        <option value="email">Email</option>
+        <option value="wallet_btc">BTC Wallet</option>
+        <option value="wallet_eth">ETH Wallet</option>
+        <option value="mitre_technique">MITRE</option>
+      </select>
+      <input class="form-control" id="ioc-search" placeholder="Search IOCs..." style="width:220px;"
+             onkeyup="debounce(loadIocs,400)()">
+      <button class="btn btn-secondary btn-sm" onclick="loadIocs()"><i class="fas fa-sync me-1"></i>Refresh</button>
+      <button class="btn btn-primary btn-sm" onclick="importAll()"><i class="fas fa-upload me-1"></i>Import All to V Hunt</button>
+    </div>
+    <div class="panel">
+      <div class="panel-body-flush table-responsive">
+        <table class="table data-table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>TYPE</th><th>VALUE</th><th>CONFIDENCE</th>
+              <th>PLATFORM</th><th>AUTHOR</th><th>EXTRACTED</th><th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody id="iocs-tbody">
+            <tr><td colspan="7" class="text-center text-muted py-4">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: KEYWORDS
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-keywords" class="si-panel">
+    <div class="row">
+      <div class="col-lg-6">
+        <div class="panel mb-3">
+          <div class="panel-header">
+            <div class="panel-title"><span class="accent-dot"></span>Add Keyword</div>
+          </div>
+          <div class="panel-body">
+            <div class="d-flex gap-2 flex-wrap">
+              <input class="form-control" id="new-kw" placeholder="keyword or domain.com" style="flex:1;min-width:140px;">
+              <select class="form-select" id="new-kw-cat" style="width:160px;">
+                <option value="org">Org / Target</option>
+                <option value="threat">Threat Activity</option>
+                <option value="ioc">IOC Sharing</option>
+                <option value="cve">CVE / Vuln</option>
+                <option value="actor">Threat Actor</option>
+                <option value="darkweb">Dark Web</option>
+                <option value="disinfo">Disinformation</option>
+                <option value="telegram_channel">Telegram Channel</option>
+                <option value="discord_channel">Discord Channel ID</option>
+              </select>
+              <button class="btn btn-primary btn-sm" onclick="addKeyword()"><i class="fas fa-plus me-1"></i>Add</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title"><span class="accent-dot"></span>Active Keywords</div>
+            <button class="btn btn-secondary btn-xs" onclick="loadKeywords()"><i class="fas fa-sync"></i></button>
+          </div>
+          <div class="panel-body-flush table-responsive">
+            <table class="table data-table table-hover mb-0">
+              <thead><tr><th>KEYWORD</th><th>CATEGORY</th><th>HITS</th><th></th></tr></thead>
+              <tbody id="kw-tbody">
+                <tr><td colspan="4" class="text-center text-muted py-3">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Top Hits</div></div>
+          <div class="panel-body" id="kw-chart-body" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: IDENTITIES
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-identities" class="si-panel">
+    <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+      <input class="form-control" id="id-search" placeholder="Search handle..." style="width:220px;"
+             onkeyup="debounce(loadIdentities,400)()">
+      <button class="btn btn-secondary btn-sm" onclick="loadIdentities()"><i class="fas fa-sync me-1"></i>Refresh</button>
+      <button class="btn btn-primary btn-sm" onclick="openPivot()"><i class="fas fa-link me-1"></i>Pivot Chain</button>
+      <button class="btn btn-secondary btn-sm" onclick="openCorrelate()"><i class="fas fa-exchange-alt me-1"></i>Correlate</button>
+    </div>
+    <div class="panel">
+      <div class="panel-body-flush table-responsive">
+        <table class="table data-table table-hover mb-0">
+          <thead>
+            <tr><th>HANDLE</th><th>PLATFORM</th><th>POSTS</th><th>RISK</th><th>FIRST SEEN</th><th>LAST SEEN</th><th>ACTIONS</th></tr>
+          </thead>
+          <tbody id="id-tbody">
+            <tr><td colspan="7" class="text-center text-muted py-4">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: THREAT ACTORS
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-actors" class="si-panel">
+    <div class="d-flex gap-2 mb-3">
+      <button class="btn btn-secondary btn-sm" onclick="loadActors()"><i class="fas fa-sync me-1"></i>Refresh</button>
+      <button class="btn btn-primary btn-sm" onclick="openEngine('build_actor')"><i class="fas fa-plus me-1"></i>Build Profile</button>
+    </div>
+    <div id="actors-grid" class="row g-3"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: NETWORK MAP
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-network" class="si-panel">
+    <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+      <select class="form-select" id="net-platform" style="width:140px;">
+        <option value="">All Platforms</option>
+        <option value="reddit">Reddit</option>
+        <option value="telegram">Telegram</option>
+        <option value="mastodon">Mastodon</option>
+      </select>
+      <select class="form-select" id="net-days" style="width:120px;">
+        <option value="3">3 days</option>
+        <option value="7" selected>7 days</option>
+        <option value="14">14 days</option>
+        <option value="30">30 days</option>
+      </select>
+      <button class="btn btn-primary btn-sm" onclick="buildNet()"><i class="fas fa-project-diagram me-1"></i>Build Map</button>
+      <button class="btn btn-secondary btn-sm" onclick="loadCentrality()"><i class="fas fa-chart-bar me-1"></i>Centrality</button>
+      <span id="net-stats" class="text-muted ms-auto" style="font-family:'JetBrains Mono',monospace;font-size:11px;"></span>
+    </div>
+    <svg id="si-net-svg"></svg>
+    <div id="centrality-out" class="mt-3"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: ANALYSIS ENGINE
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-analysis" class="si-panel">
+
+    <div class="si-section-label"><i class="fas fa-shield-alt me-1"></i>Phase 3 — AI-Powered Analysis</div>
+    <div class="si-engine-grid">
+      <div class="si-engine-card phase3" onclick="openEngine('semantic_meme')">
+        <span class="si-engine-icon">🔍</span>
+        <div class="si-engine-phase">Phase 3</div>
+        <div class="si-engine-title">Semantic Meme Engine</div>
+        <div class="si-engine-desc">Decode irony, sarcasm, dog whistles and extremist cultural references.</div>
+      </div>
+      <div class="si-engine-card phase3" onclick="openEngine('deepfake')">
+        <span class="si-engine-icon">🤖</span>
+        <div class="si-engine-phase">Phase 3</div>
+        <div class="si-engine-title">Deepfake / Bot Filter</div>
+        <div class="si-engine-desc">Detect AI-generated content and coordinated inauthentic behavior.</div>
+      </div>
+      <div class="si-engine-card phase3" onclick="openEngine('linguistic_drift')">
+        <span class="si-engine-icon">🌀</span>
+        <div class="si-engine-phase">Phase 3</div>
+        <div class="si-engine-title">Linguistic Drift Radar</div>
+        <div class="si-engine-desc">Detect shifted emoji/word meanings used to evade keyword filters.</div>
+      </div>
+      <div class="si-engine-card phase3" onclick="openEngine('serendipity')">
+        <span class="si-engine-icon">✨</span>
+        <div class="si-engine-phase">Phase 3</div>
+        <div class="si-engine-title">Serendipity Discovery</div>
+        <div class="si-engine-desc">AI finds threats in posts that passed all keyword filters.</div>
+      </div>
+      <div class="si-engine-card phase3" onclick="openEngine('trauma_shield')">
+        <span class="si-engine-icon">🛡</span>
+        <div class="si-engine-phase">Phase 3</div>
+        <div class="si-engine-title">Trauma Shield</div>
+        <div class="si-engine-desc">Convert violent/graphic content to clinical descriptions.</div>
+      </div>
+      <div class="si-engine-card phase3" onclick="openEngine('flash_event')">
+        <span class="si-engine-icon">⚡</span>
+        <div class="si-engine-phase">Phase 3</div>
+        <div class="si-engine-title">Flash Event Predictor</div>
+        <div class="si-engine-desc">Forecast physical gatherings or attacks from mobilization signals.</div>
+      </div>
+      <div class="si-engine-card phase3" onclick="openEngine('counter_narrative')">
+        <span class="si-engine-icon">🔄</span>
+        <div class="si-engine-phase">Phase 3</div>
+        <div class="si-engine-title">Counter-Swarm Defense</div>
+        <div class="si-engine-desc">Generate counter-narratives to neutralize viral disinformation.</div>
+      </div>
+    </div>
+
+    <div class="si-section-label"><i class="fas fa-user-secret me-1"></i>Phase 4 — Advanced Identity & Tracking</div>
+    <div class="si-engine-grid">
+      <div class="si-engine-card phase4" onclick="openEngine('identity_resolve')">
+        <span class="si-engine-icon">🔗</span>
+        <div class="si-engine-phase">Phase 4</div>
+        <div class="si-engine-title">Identity Resolution</div>
+        <div class="si-engine-desc">Link dark web personas to real identities via behavioral biometrics.</div>
+      </div>
+      <div class="si-engine-card phase4" onclick="openEngine('fediverse_trace')">
+        <span class="si-engine-icon">🌐</span>
+        <div class="si-engine-phase">Phase 4</div>
+        <div class="si-engine-title">Fediverse Tracer</div>
+        <div class="si-engine-desc">Track targets across private Mastodon/Nostr servers.</div>
+      </div>
+      <div class="si-engine-card phase4" onclick="openEngine('soc_fi')">
+        <span class="si-engine-icon">💰</span>
+        <div class="si-engine-phase">Phase 4</div>
+        <div class="si-engine-title">Soc-Fi Correlation</div>
+        <div class="si-engine-desc">Link social media posts to BTC/ETH wallet transactions.</div>
+      </div>
+      <div class="si-engine-card phase4" onclick="openEngine('ripple')">
+        <span class="si-engine-icon">〰</span>
+        <div class="si-engine-phase">Phase 4</div>
+        <div class="si-engine-title">Encrypted Ripple Map</div>
+        <div class="si-engine-desc">Track narrative spread from WhatsApp/Signal via public echoes.</div>
+      </div>
+      <div class="si-engine-card phase4" onclick="openEngine('silence')">
+        <span class="si-engine-icon">🔇</span>
+        <div class="si-engine-phase">Phase 4</div>
+        <div class="si-engine-title">Silence Detection</div>
+        <div class="si-engine-desc">Alert when active groups suddenly go quiet — pre-operational indicator.</div>
+      </div>
+      <div class="si-engine-card phase4" onclick="openEngine('ghost_archive')">
+        <span class="si-engine-icon">👻</span>
+        <div class="si-engine-phase">Phase 4</div>
+        <div class="si-engine-title">Ghost Archival</div>
+        <div class="si-engine-desc">Reconstruct deleted posts via Wayback Machine and AI context.</div>
+      </div>
+      <div class="si-engine-card phase4" onclick="openEngine('turing')">
+        <span class="si-engine-icon">🎭</span>
+        <div class="si-engine-phase">Phase 4</div>
+        <div class="si-engine-title">Turing Elicitation</div>
+        <div class="si-engine-desc">Detect AI-driven personas building trust to extract secrets.</div>
+      </div>
+      <div class="si-engine-card phase4" onclick="openEngine('zk_surveillance')">
+        <span class="si-engine-icon">👁</span>
+        <div class="si-engine-phase">Phase 4</div>
+        <div class="si-engine-title">Zero-Knowledge Query</div>
+        <div class="si-engine-desc">Query platforms passively with no digital footprint left.</div>
+      </div>
+    </div>
+
+    <div class="si-section-label"><i class="fas fa-flask me-1"></i>Phase 5 — Research Grade Capabilities</div>
+    <div class="si-engine-grid">
+      <div class="si-engine-card phase5" onclick="openEngine('cog_vulnerability')">
+        <span class="si-engine-icon">🧠</span>
+        <div class="si-engine-phase">Phase 5</div>
+        <div class="si-engine-title">Cognitive Vulnerability Map</div>
+        <div class="si-engine-desc">Map which populations are most susceptible to a specific narrative.</div>
+      </div>
+      <div class="si-engine-card phase5" onclick="openEngine('digital_twin')">
+        <span class="si-engine-icon">🪞</span>
+        <div class="si-engine-phase">Phase 5</div>
+        <div class="si-engine-title">Cognitive Digital Twin</div>
+        <div class="si-engine-desc">Build an AI replica of a target. Simulate their reactions.</div>
+      </div>
+      <div class="si-engine-card phase5" onclick="openEngine('iot_fingerprint')">
+        <span class="si-engine-icon">📡</span>
+        <div class="si-engine-phase">Phase 5</div>
+        <div class="si-engine-title">IoT Background Fingerprint</div>
+        <div class="si-engine-desc">Identify physical location from environmental signals in posts.</div>
+      </div>
+      <div class="si-engine-card phase5" onclick="openEngine('polygraph')">
+        <span class="si-engine-icon">📈</span>
+        <div class="si-engine-phase">Phase 5</div>
+        <div class="si-engine-title">Remote Polygraph</div>
+        <div class="si-engine-desc">SCAN + CBCA + Reality Monitoring deception detection.</div>
+      </div>
+      <div class="si-engine-card phase5" onclick="openEngine('xr_reconstruct')">
+        <span class="si-engine-icon">🗺</span>
+        <div class="si-engine-phase">Phase 5</div>
+        <div class="si-engine-title">XR Crime Scene</div>
+        <div class="si-engine-desc">Stitch social media accounts into unified incident reconstruction.</div>
+      </div>
+      <div class="si-engine-card phase5" onclick="openEngine('black_box')">
+        <span class="si-engine-icon">📦</span>
+        <div class="si-engine-phase">Phase 5</div>
+        <div class="si-engine-title">Algorithm Black Box</div>
+        <div class="si-engine-desc">Reverse-engineer why content is being boosted or suppressed.</div>
+      </div>
+      <div class="si-engine-card phase5" onclick="openEngine('env_sense')">
+        <span class="si-engine-icon">🌫</span>
+        <div class="si-engine-phase">Phase 5</div>
+        <div class="si-engine-title">Environmental Sensing</div>
+        <div class="si-engine-desc">Detect CBRN incidents from regional social post patterns.</div>
+      </div>
+      <div class="si-engine-card phase5" onclick="openEngine('avatar_biometric')">
+        <span class="si-engine-icon">🥽</span>
+        <div class="si-engine-phase">Phase 5</div>
+        <div class="si-engine-title">Avatar Biometrics</div>
+        <div class="si-engine-desc">Identify VR/Metaverse users by unique movement patterns.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: FLASH EVENTS
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-flash" class="si-panel">
+    <div class="d-flex gap-2 mb-3">
+      <button class="btn btn-primary btn-sm" onclick="runFlash()"><i class="fas fa-bolt me-1"></i>Run Prediction</button>
+      <button class="btn btn-secondary btn-sm" onclick="loadFlash()"><i class="fas fa-sync me-1"></i>Load History</button>
+    </div>
+    <div id="flash-container">
+      <div class="text-center text-muted py-5" style="font-size:13px;">No predictions yet. Click Run Prediction to analyze current signals.</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: EXPORT
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-export" class="si-panel">
+    <div class="row">
+      <div class="col-lg-6">
+        <div class="panel mb-3">
+          <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Export Formats</div></div>
+          <div class="panel-body" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="si-export-card">
+              <span style="font-size:22px;">📦</span>
+              <div style="flex:1;">
+                <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px;">STIX 2.1 Bundle</div>
+                <div style="font-size:12px;color:var(--text2);">IOC indicators + threat actors + relationships</div>
+              </div>
+              <div class="d-flex flex-column gap-1">
+                <select class="form-select" id="stix-h" style="width:90px;padding:4px 8px;font-size:12px;">
+                  <option value="24">24h</option><option value="48">48h</option><option value="168">7d</option>
+                </select>
+                <button class="btn btn-primary btn-xs" onclick="doExport('stix')">Export</button>
+              </div>
+            </div>
+            <div class="si-export-card">
+              <span style="font-size:22px;">📊</span>
+              <div style="flex:1;">
+                <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px;">CSV Export</div>
+                <div style="font-size:12px;color:var(--text2);">Posts, IOCs, or Alerts as CSV</div>
+              </div>
+              <div class="d-flex flex-column gap-1">
+                <select class="form-select" id="csv-t" style="width:90px;padding:4px 8px;font-size:12px;">
+                  <option value="posts">Posts</option><option value="iocs">IOCs</option><option value="alerts">Alerts</option>
+                </select>
+                <button class="btn btn-secondary btn-xs" onclick="doExport('csv')">Export</button>
+              </div>
+            </div>
+            <div class="si-export-card">
+              <span style="font-size:22px;">🔬</span>
+              <div style="flex:1;">
+                <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px;">MISP Event</div>
+                <div style="font-size:12px;color:var(--text2);">Direct import format for MISP threat sharing</div>
+              </div>
+              <button class="btn btn-secondary btn-xs" onclick="doExport('misp')">Export</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Export History</div></div>
+          <div class="panel-body-flush table-responsive">
+            <table class="table data-table table-hover mb-0">
+              <thead><tr><th>TYPE</th><th>FILENAME</th><th>RECORDS</th><th>DATE</th></tr></thead>
+              <tbody id="exports-tbody"><tr><td colspan="4" class="text-center text-muted py-3">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PANEL: SETTINGS
+  ══════════════════════════════════════════════════ -->
+  <div id="panel-settings" class="si-panel">
+    <div class="row">
+      <div class="col-lg-6">
+        <div class="panel mb-3">
+          <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Platform Status</div></div>
+          <div class="panel-body">
+            <div id="plat-status" class="row g-2"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Scheduler</div></div>
+          <div class="panel-body">
+            <div class="d-flex align-items-center gap-3 mb-3">
+              <button class="btn btn-secondary btn-sm sched-btn-off" id="sched-modal-btn" onclick="toggleScheduler()">Start Scheduler</button>
+              <span id="sched-status-lbl" style="font-family:'JetBrains Mono',monospace;font-size:12px;" class="text-muted">Stopped</span>
+            </div>
+            <div class="code-block" style="font-size:11px;line-height:1.8;">
+              RSS/Paste ········· every 30 min<br>
+              Reddit/Mastodon/Sky · every 1 hour<br>
+              Telegram/Twitter ··· every 2 hours<br>
+              Full scan ··········· every 6 hours
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>API Keys & Dependencies</div></div>
+          <div class="panel-body">
+            <div class="alert alert-info mb-3">
+              <i class="fas fa-info-circle me-2"></i>
+              Configure API keys in <code>/opt/vhunt/.env</code>
+            </div>
+            <button class="btn btn-secondary btn-sm mb-3" onclick="checkDeps()"><i class="fas fa-check-circle me-1"></i>Check Dependencies</button>
+            <div id="dep-out"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /.container-fluid -->
+
+<!-- ══ ANALYSIS MODAL ═══════════════════════════════════════ -->
+<div class="modal fade" id="engineModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="engine-modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);">Analysis</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="engine-input-area" class="mb-3"></div>
+        <button class="btn btn-primary btn-sm mb-3" onclick="runEngine()"><i class="fas fa-play me-1"></i>Run Analysis</button>
+        <div id="engine-result-area"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PIVOT MODAL ══════════════════════════════════════════ -->
+<div class="modal fade" id="pivotModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);">OSINT Pivot Chain</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex gap-2 mb-3 flex-wrap">
+          <input class="form-control" id="pivot-h" placeholder="handle / username" style="flex:1;">
+          <select class="form-select" id="pivot-p" style="width:130px;">
+            <option value="github">GitHub</option><option value="reddit">Reddit</option>
+            <option value="mastodon">Mastodon</option><option value="twitter">Twitter</option>
+          </select>
+          <select class="form-select" id="pivot-d" style="width:100px;">
+            <option value="1">Depth 1</option><option value="2" selected>Depth 2</option><option value="3">Depth 3</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="runPivot()">Pivot</button>
+        </div>
+        <div id="pivot-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ IDENTITY MODAL ══════════════════════════════════════ -->
+<div class="modal fade" id="identityModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="id-modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);">Identity</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="id-modal-body"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TOASTS ═══════════════════════════════════════════════ -->
+<div id="si-toasts"></div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── STATE ─────────────────────────────────────────────────
+const S = { feedOffset:0, feedLimit:30, schedOn:false, engine:null };
+
+// ── UTILS ─────────────────────────────────────────────────
+function debounce(fn,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);}}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escA(s){return String(s||'').replace(/"/g,'&quot;');}
+function timeAgo(ts){
+  if(!ts)return'';
+  const d=Math.floor((Date.now()-new Date(ts).getTime())/1000);
+  if(d<60)return d+'s ago';
+  if(d<3600)return Math.floor(d/60)+'m ago';
+  if(d<86400)return Math.floor(d/3600)+'h ago';
+  return Math.floor(d/86400)+'d ago';
+}
+function toast(msg,type='info'){
+  const w=document.getElementById('si-toasts');
+  const el=document.createElement('div');
+  el.className=`si-toast ${type}`;
+  el.textContent=msg;
+  w.appendChild(el);
+  setTimeout(()=>el.remove(),4000);
+}
+async function api(url,opts={}){
+  const r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.json();
+}
+function rj(obj){
+  return JSON.stringify(obj,null,2)
+    .replace(/"([^"]+)":/g,'<span class="rj-key">"$1":</span>')
+    .replace(/: "([^"]*?)"/g,': <span class="rj-str">"$1"</span>')
+    .replace(/: (\d+\.?\d*)/g,': <span class="rj-num">$1</span>')
+    .replace(/: true/g,': <span class="rj-t">true</span>')
+    .replace(/: false/g,': <span class="rj-f">false</span>');
+}
+function sev(s){
+  const m={critical:'badge-critical',high:'badge-high',medium:'badge-medium',low:'badge-low'};
+  return m[s]||'badge-neutral';
+}
+function pb(p){return`<span class="pb pb-${p||'rss'}">${(p||'').toUpperCase()}</span>`;}
+
+// ── TABS ──────────────────────────────────────────────────
+function showTab(name){
+  document.querySelectorAll('.si-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.si-tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  document.querySelector(`[data-tab="${name}"]`).classList.add('active');
+  const lazy={feed:loadFeed,alerts:loadAlerts,iocs:loadIocs,keywords:loadKeywords,
+               identities:loadIdentities,actors:loadActors,flash:loadFlash,
+               export:loadExports,settings:loadSettings};
+  if(lazy[name])lazy[name]();
+}
+
+// ── STATS ─────────────────────────────────────────────────
+async function loadStats(){
+  try{
+    const d=await api('/api/socint/stats');
+    document.getElementById('sc-posts').textContent   = d.total_posts_24h??'—';
+    document.getElementById('sc-alerts').textContent  = d.unacked_alerts??'—';
+    document.getElementById('sc-iocs').textContent    = d.iocs_24h??'—';
+    document.getElementById('sc-pulse').textContent   = d.posts_last_hour??'—';
+    document.getElementById('sc-flash').textContent   = d.flash_predictions_24h??'—';
+    document.getElementById('sc-posts-sub').textContent = `across ${d.platform_count||0} platforms`;
+    document.getElementById('sc-iocs-conf').textContent = `avg confidence ${d.avg_ioc_confidence||0}`;
+    document.getElementById('badge-alerts').textContent = d.unacked_alerts||0;
+    S.schedOn = d.scheduler_running||false;
+    updateSchedBtns();
+  }catch(e){console.warn(e);}
+}
+
+// ── FEED ──────────────────────────────────────────────────
+async function loadFeed(reset=true){
+  if(reset)S.feedOffset=0;
+  const c=document.getElementById('feed-container');
+  const sp=document.getElementById('feed-spin');
+  if(reset)c.innerHTML='';
+  sp.classList.remove('d-none');
+  const pl=document.getElementById('feed-platform').value;
+  const se=document.getElementById('feed-sentiment').value;
+  const hr=document.getElementById('feed-hours').value;
+  const sq=document.getElementById('feed-search').value;
+  try{
+    let url=`/api/socint/feed?limit=${S.feedLimit}&offset=${S.feedOffset}&hours=${hr}`;
+    if(pl)url+=`&platform=${pl}`;
+    if(se)url+=`&sentiment=${se}`;
+    if(sq)url+=`&search=${encodeURIComponent(sq)}`;
+    const posts=await api(url);
+    sp.classList.add('d-none');
+    if(!posts.length&&reset){
+      c.innerHTML='<div class="text-center text-muted py-5" style="font-size:13px;">No posts found.</div>';
+      return;
+    }
+    posts.forEach(p=>{
+      const iocs=p.ioc_count>0?`<span class="badge badge-info">⬡ ${p.ioc_count} IOC${p.ioc_count>1?'s':''}</span>`:'';
+      const kws=(JSON.parse(p.keyword_hits||'[]')).slice(0,3).map(k=>
+        `<span class="badge" style="background:rgba(255,69,0,0.1);color:var(--accent2);border:1px solid rgba(255,69,0,0.2);">🔑 ${esc(k)}</span>`
+      ).join('');
+      const rel=Math.round((p.relevance||0)*100);
+      const sevCls=p.relevance>=0.7?'sev-critical':p.relevance>=0.4?'sev-high':'sev-medium';
+      const el=document.createElement('div');
+      el.className=`si-post ${sevCls}`;
+      el.innerHTML=`
+        <div class="si-post-header">
+          ${pb(p.platform)}
+          <span class="si-post-author">@${esc(p.author)}</span>
+          <span class="si-post-time">${timeAgo(p.timestamp)}</span>
+        </div>
+        <div class="si-post-content">${esc((p.content||'').substring(0,420))}</div>
+        <div class="si-post-footer">
+          ${iocs}${kws}
+          <span class="sent-badge sent-${p.sentiment||'neutral'}">${p.sentiment||'neutral'}</span>
+          <div class="rel-bar"><div class="rel-fill" style="width:${rel}%"></div></div>
+          <span class="text-dim mono" style="font-size:10px;">${rel}%</span>
+          <div class="ms-auto d-flex gap-1">
+            ${p.url?`<button class="btn btn-secondary btn-xs" onclick="window.open('${escA(p.url)}','_blank')"><i class="fas fa-external-link-alt"></i></button>`:''}
+            <button class="btn btn-secondary btn-xs" onclick="analyzePost(${p.id})"><i class="fas fa-brain"></i></button>
+          </div>
+        </div>`;
+      c.appendChild(el);
+    });
+    S.feedOffset+=posts.length;
+    document.getElementById('feed-more').classList.toggle('d-none',posts.length<S.feedLimit);
+  }catch(e){
+    sp.classList.add('d-none');
+    c.innerHTML=`<div class="alert alert-error">Error loading feed: ${e.message}</div>`;
+  }
+}
+function loadMoreFeed(){loadFeed(false);}
+
+async function analyzePost(id){
+  toast('Running AI analysis...','info');
+  try{
+    const d=await api('/api/socint/analyze/post',{method:'POST',body:JSON.stringify({post_id:id})});
+    document.getElementById('engine-modal-title').textContent=`AI Analysis — Post #${id}`;
+    document.getElementById('engine-input-area').innerHTML='';
+    document.getElementById('engine-result-area').innerHTML=`<div class="si-result">${rj(d)}</div>`;
+    new bootstrap.Modal(document.getElementById('engineModal')).show();
+  }catch(e){toast('Analysis failed: '+e.message,'err');}
+}
+
+// ── ALERTS ────────────────────────────────────────────────
+async function loadAlerts(){
+  const body=document.getElementById('alerts-body');
+  body.innerHTML='<div class="text-center py-4"><span class="spinner-border"></span></div>';
+  const sv=document.getElementById('alert-sev').value;
+  const ty=document.getElementById('alert-type').value;
+  try{
+    let url='/api/socint/alerts?limit=100';
+    if(sv)url+=`&severity=${sv}`;
+    if(ty)url+=`&alert_type=${ty}`;
+    const alerts=await api(url);
+    document.getElementById('alert-count-lbl').textContent=`${alerts.length} alerts`;
+    if(!alerts.length){
+      body.innerHTML='<div class="text-center text-muted py-4" style="font-size:13px;">No unacknowledged alerts.</div>';
+      return;
+    }
+    body.innerHTML=alerts.map(a=>`
+      <div class="si-alert-row">
+        <div>
+          <div class="si-alert-type">${esc(a.alert_type)}</div>
+          <span class="badge ${sev(a.severity)}">${a.severity||'medium'}</span>
+        </div>
+        <div class="si-alert-msg">${esc(a.summary||'')}</div>
+        <div class="d-flex flex-column align-items-end gap-1">
+          <div class="si-alert-time">${timeAgo(a.created_at)}</div>
+          <button class="btn btn-success btn-xs" onclick="ackAlert(${a.id})"><i class="fas fa-check me-1"></i>Ack</button>
+        </div>
+      </div>`).join('');
+  }catch(e){
+    body.innerHTML=`<div class="alert alert-error m-3">${e.message}</div>`;
+  }
+}
+async function ackAlert(id){
+  try{await api(`/api/socint/alerts/${id}/ack`,{method:'POST'});toast('Acknowledged','ok');loadAlerts();loadStats();}
+  catch(e){toast('Failed: '+e.message,'err');}
+}
+async function ackAll(){
+  try{await api('/api/socint/alerts/ack-all',{method:'POST'});toast('All acknowledged','ok');loadAlerts();loadStats();}
+  catch(e){toast('Failed: '+e.message,'err');}
+}
+
+// ── IOCs ──────────────────────────────────────────────────
+async function loadIocs(){
+  const tbody=document.getElementById('iocs-tbody');
+  tbody.innerHTML='<tr><td colspan="7" class="text-center"><span class="spinner-border"></span></td></tr>';
+  const ty=document.getElementById('ioc-type').value;
+  const sq=document.getElementById('ioc-search').value;
+  try{
+    let url='/api/socint/iocs?limit=200';
+    if(ty)url+=`&ioc_type=${ty}`;
+    if(sq)url+=`&search=${encodeURIComponent(sq)}`;
+    const iocs=await api(url);
+    if(!iocs.length){tbody.innerHTML='<tr><td colspan="7" class="text-center text-muted py-3">No IOCs found.</td></tr>';return;}
+    tbody.innerHTML=iocs.map(i=>`
+      <tr>
+        <td><span class="badge badge-info">${i.ioc_type}</span></td>
+        <td class="mono-cell" style="max-width:280px;word-break:break-all;color:var(--green);">${esc(i.ioc_value)}</td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress-wrap" style="width:60px;">
+              <div class="progress-fill" style="width:${Math.round(i.confidence*100)}%"></div>
+            </div>
+            <span class="text-dim mono" style="font-size:10px;">${Math.round(i.confidence*100)}%</span>
+          </div>
+        </td>
+        <td>${pb(i.platform)}</td>
+        <td class="text-accent2 mono" style="font-size:12px;">@${esc(i.author||'')}</td>
+        <td class="text-dim mono" style="font-size:11px;">${timeAgo(i.extracted_at)}</td>
+        <td><button class="btn btn-success btn-xs" onclick="importIoc(${i.id})"><i class="fas fa-upload me-1"></i>Import</button></td>
+      </tr>`).join('');
+  }catch(e){
+    tbody.innerHTML=`<tr><td colspan="7" class="text-center"><div class="alert alert-error m-2">${e.message}</div></td></tr>`;
+  }
+}
+async function importIoc(id){
+  try{await api(`/api/socint/iocs/${id}/import`,{method:'POST'});toast('IOC imported to V Hunt','ok');loadIocs();}
+  catch(e){toast('Failed: '+e.message,'err');}
+}
+async function importAll(){
+  try{const r=await api('/api/socint/iocs/import-all',{method:'POST'});toast(`Imported ${r.imported} IOCs`,'ok');loadIocs();}
+  catch(e){toast('Failed: '+e.message,'err');}
+}
+
+// ── KEYWORDS ──────────────────────────────────────────────
+async function loadKeywords(){
+  const tbody=document.getElementById('kw-tbody');
+  try{
+    const kws=await api('/api/socint/keywords');
+    tbody.innerHTML=kws.map(k=>`
+      <tr>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text);">${esc(k.keyword)}</td>
+        <td><span class="badge badge-neutral">${k.category}</span></td>
+        <td class="text-accent2 mono" style="font-size:12px;">${k.hit_count}</td>
+        <td><button class="btn btn-danger btn-xs" onclick="delKeyword(${k.id})"><i class="fas fa-times"></i></button></td>
+      </tr>`).join('')||'<tr><td colspan="4" class="text-center text-muted py-3">No keywords.</td></tr>';
+    const top=kws.filter(k=>k.hit_count>0).sort((a,b)=>b.hit_count-a.hit_count).slice(0,10);
+    const mx=Math.max(...top.map(k=>k.hit_count),1);
+    document.getElementById('kw-chart-body').innerHTML=top.map(k=>`
+      <div class="d-flex align-items-center gap-2">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);min-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(k.keyword)}</span>
+        <div class="kw-bar-wrap"><div class="kw-bar-fill" style="width:${Math.round(k.hit_count/mx*100)}%"></div></div>
+        <span class="text-accent2 mono" style="font-size:11px;min-width:28px;text-align:right;">${k.hit_count}</span>
+      </div>`).join('');
+  }catch(e){tbody.innerHTML=`<tr><td colspan="4" class="text-center"><div class="alert alert-error m-2">${e.message}</div></td></tr>`;}
+}
+async function addKeyword(){
+  const kw=document.getElementById('new-kw').value.trim();
+  const cat=document.getElementById('new-kw-cat').value;
+  if(!kw)return toast('Enter a keyword','err');
+  try{
+    await api('/api/socint/keywords',{method:'POST',body:JSON.stringify({keyword:kw,category:cat})});
+    document.getElementById('new-kw').value='';
+    toast(`"${kw}" added`,'ok');
+    loadKeywords();
+  }catch(e){toast('Failed: '+e.message,'err');}
+}
+async function delKeyword(id){
+  try{await api(`/api/socint/keywords/${id}`,{method:'DELETE'});toast('Removed','ok');loadKeywords();}
+  catch(e){toast('Failed: '+e.message,'err');}
+}
+
+// ── IDENTITIES ────────────────────────────────────────────
+async function loadIdentities(){
+  const tbody=document.getElementById('id-tbody');
+  tbody.innerHTML='<tr><td colspan="7" class="text-center"><span class="spinner-border"></span></td></tr>';
+  const sq=document.getElementById('id-search').value;
+  try{
+    let url='/api/socint/identities?limit=100';
+    if(sq)url+=`&search=${encodeURIComponent(sq)}`;
+    const ids=await api(url);
+    if(!ids.length){tbody.innerHTML='<tr><td colspan="7" class="text-center text-muted py-3">No identities tracked yet.</td></tr>';return;}
+    tbody.innerHTML=ids.map(i=>{
+      const risk=Math.round((i.risk_score||0)*100);
+      const rc=risk>=70?'var(--red)':risk>=40?'var(--yellow)':'var(--green)';
+      return`<tr>
+        <td class="mono-cell text-accent2">@${esc(i.handle)}</td>
+        <td>${pb(i.platform)}</td>
+        <td class="mono-cell">${i.post_count}</td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress-wrap" style="width:50px;">
+              <div class="progress-fill" style="width:${risk}%;background:${rc};"></div>
+            </div>
+            <span class="mono" style="font-size:10px;color:${rc};">${risk}%</span>
+          </div>
+        </td>
+        <td class="text-dim mono" style="font-size:11px;">${timeAgo(i.first_seen)}</td>
+        <td class="text-dim mono" style="font-size:11px;">${timeAgo(i.last_seen)}</td>
+        <td class="d-flex gap-1">
+          <button class="btn btn-secondary btn-xs" onclick="viewId('${escA(i.handle)}','${i.platform}')">View</button>
+          <button class="btn btn-secondary btn-xs" onclick="resolveId('${escA(i.handle)}','${i.platform}')">Resolve</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }catch(e){tbody.innerHTML=`<tr><td colspan="7"><div class="alert alert-error m-2">${e.message}</div></td></tr>`;}
+}
+async function viewId(handle,platform){
+  document.getElementById('id-modal-title').textContent=`@${handle} — ${platform}`;
+  document.getElementById('id-modal-body').innerHTML='<div class="text-center py-3"><span class="spinner-border"></span></div>';
+  new bootstrap.Modal(document.getElementById('identityModal')).show();
+  try{
+    const d=await api(`/api/socint/identity?handle=${encodeURIComponent(handle)}&platform=${platform}`);
+    document.getElementById('id-modal-body').innerHTML=`<div class="si-result">${rj(d)}</div>`;
+  }catch(e){document.getElementById('id-modal-body').innerHTML=`<div class="alert alert-error">${e.message}</div>`;}
+}
+async function resolveId(handle,platform){
+  toast('Running identity resolution...','info');
+  try{
+    const d=await api('/api/socint/resolve-identity',{method:'POST',body:JSON.stringify({handle,platform})});
+    document.getElementById('id-modal-title').textContent=`RESOLUTION — @${handle}`;
+    document.getElementById('id-modal-body').innerHTML=`<div class="si-result">${rj(d)}</div>`;
+    new bootstrap.Modal(document.getElementById('identityModal')).show();
+  }catch(e){toast('Failed: '+e.message,'err');}
+}
+function openPivot(){ new bootstrap.Modal(document.getElementById('pivotModal')).show(); }
+function openCorrelate(){ openEngine('correlate'); }
+
+async function runPivot(){
+  const h=document.getElementById('pivot-h').value.trim();
+  const p=document.getElementById('pivot-p').value;
+  const d=document.getElementById('pivot-d').value;
+  if(!h)return toast('Enter a handle','err');
+  document.getElementById('pivot-result').innerHTML='<div class="text-center py-3"><span class="spinner-border"></span></div>';
+  try{
+    const r=await api('/api/socint/pivot',{method:'POST',body:JSON.stringify({handle:h,platform:p,depth:parseInt(d)})});
+    document.getElementById('pivot-result').innerHTML=`<div class="si-result">${rj(r)}</div>`;
+  }catch(e){document.getElementById('pivot-result').innerHTML=`<div class="alert alert-error">${e.message}</div>`;}
+}
+
+// ── THREAT ACTORS ─────────────────────────────────────────
+async function loadActors(){
+  const grid=document.getElementById('actors-grid');
+  grid.innerHTML='<div class="col-12 text-center py-4"><span class="spinner-border"></span></div>';
+  try{
+    const actors=await api('/api/socint/threat-actors');
+    if(!actors.length){grid.innerHTML='<div class="col-12 text-muted py-4" style="font-size:13px;">No threat actors profiled yet.</div>';return;}
+    grid.innerHTML=actors.map(a=>`
+      <div class="col-lg-4 col-md-6">
+        <div class="panel h-100">
+          <div class="panel-header">
+            <div class="panel-title"><span class="accent-dot"></span>${esc(a.name||a.actor_id)}</div>
+            <span class="badge ${sev(a.overall_risk||'low')}">${a.overall_risk||'unknown'}</span>
+          </div>
+          <div class="panel-body" style="font-size:12px;">
+            <div class="d-flex gap-1 flex-wrap mb-2">
+              <span class="badge badge-info">${a.actor_type||'unknown'}</span>
+              <span class="badge badge-medium">${a.motivation||'unknown'}</span>
+              <span class="badge badge-low">${a.sophistication||'unknown'}</span>
+            </div>
+            <div class="text-muted mb-2">Attribution: <span class="text-accent2 mono">${Math.round((a.confidence||0)*100)}%</span></div>
+            ${a.ttps?.length?`<div class="text-dim" style="font-size:11px;margin-bottom:4px;">TTPs: ${a.ttps.slice(0,3).join(', ')}</div>`:''}
+            ${a.targets?.length?`<div class="text-dim" style="font-size:11px;">Targets: ${a.targets.slice(0,2).join(', ')}</div>`:''}
+            <div class="mt-2">
+              <button class="btn btn-secondary btn-xs" onclick="viewActor('${escA(a.actor_id)}')">Full Profile</button>
+            </div>
+          </div>
+        </div>
+      </div>`).join('');
+  }catch(e){grid.innerHTML=`<div class="col-12"><div class="alert alert-error">${e.message}</div></div>`;}
+}
+async function viewActor(id){
+  document.getElementById('engine-modal-title').textContent=`THREAT ACTOR: ${id}`;
+  document.getElementById('engine-input-area').innerHTML='';
+  document.getElementById('engine-result-area').innerHTML='<div class="text-center py-3"><span class="spinner-border"></span></div>';
+  new bootstrap.Modal(document.getElementById('engineModal')).show();
+  try{
+    const d=await api(`/api/socint/threat-actors/${id}`);
+    document.getElementById('engine-result-area').innerHTML=`<div class="si-result">${rj(d)}</div>`;
+  }catch(e){document.getElementById('engine-result-area').innerHTML=`<div class="alert alert-error">${e.message}</div>`;}
+}
+
+// ── NETWORK MAP ───────────────────────────────────────────
+async function buildNet(){
+  const pl=document.getElementById('net-platform').value;
+  const dy=document.getElementById('net-days').value;
+  document.getElementById('net-stats').textContent='Building...';
+  try{
+    const d=await api(`/api/socint/network?platform=${pl}&days=${dy}`);
+    document.getElementById('net-stats').textContent=`${d.total_nodes} nodes · ${d.total_edges} edges`;
+    renderNet(d);
+  }catch(e){toast('Network error: '+e.message,'err');}
+}
+function renderNet(data){
+  const svg=d3.select('#si-net-svg');
+  svg.selectAll('*').remove();
+  const w=document.getElementById('si-net-svg').clientWidth||800, h=460;
+  svg.attr('viewBox',`0 0 ${w} ${h}`);
+  const color=d3.scaleOrdinal(['#ff6b35','#3b82f6','#22c55e','#ffa500','#ff3333','#a78bfa']);
+  const sim=d3.forceSimulation(data.nodes)
+    .force('link',d3.forceLink(data.edges).id(d=>d.id).distance(90))
+    .force('charge',d3.forceManyBody().strength(-140))
+    .force('center',d3.forceCenter(w/2,h/2))
+    .force('collision',d3.forceCollide(22));
+  const link=svg.append('g').selectAll('line').data(data.edges).join('line')
+    .attr('stroke','#2a2a30').attr('stroke-width',d=>Math.min(Math.sqrt(d.weight||1),4));
+  const node=svg.append('g').selectAll('g').data(data.nodes).join('g')
+    .call(d3.drag()
+      .on('start',(e,d)=>{if(!e.active)sim.alphaTarget(0.3).restart();d.fx=d.x;d.fy=d.y;})
+      .on('drag', (e,d)=>{d.fx=e.x;d.fy=e.y;})
+      .on('end',  (e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+  node.append('circle').attr('r',8).attr('fill',d=>color(d.platform||'x'))
+    .attr('stroke','#0e0e10').attr('stroke-width',2);
+  node.append('text').attr('dy','0.35em').attr('x',12)
+    .attr('font-size','9px').attr('font-family',"'JetBrains Mono',monospace")
+    .attr('fill','#4a4a5a').text(d=>(d.id||'').split(':').pop()?.substring(0,14));
+  node.append('title').text(d=>d.id);
+  sim.on('tick',()=>{
+    link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y)
+        .attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+    node.attr('transform',d=>`translate(${d.x},${d.y})`);
+  });
+}
+async function loadCentrality(){
+  const pl=document.getElementById('net-platform').value;
+  const dy=document.getElementById('net-days').value;
+  try{
+    const d=await api(`/api/socint/network/centrality?platform=${pl}&days=${dy}`);
+    document.getElementById('centrality-out').innerHTML=`
+      <div class="panel mt-3">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Top Influencers</div></div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead><tr><th>HANDLE</th><th>CENTRALITY</th><th>DEGREE</th><th>BETWEENNESS</th><th>CONNECTIONS</th></tr></thead>
+            <tbody>${(d.top_influencers||[]).map(n=>`
+              <tr>
+                <td class="mono-cell text-accent2">@${esc(n.handle)}</td>
+                <td><div class="progress-wrap" style="width:80px;"><div class="progress-fill" style="width:${Math.round(n.centrality_score*100)}%"></div></div></td>
+                <td class="text-dim mono" style="font-size:11px;">${n.degree_centrality}</td>
+                <td class="text-dim mono" style="font-size:11px;">${n.betweenness_centrality}</td>
+                <td class="text-accent2 mono">${n.connections}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }catch(e){toast('Centrality error: '+e.message,'err');}
+}
+
+// ── ANALYSIS ENGINE ───────────────────────────────────────
+const ENG={
+  semantic_meme:    {t:'Semantic Meme Engine',        i:'text',         ph:'Paste content to analyze...'},
+  deepfake:         {t:'Deepfake / Bot Filter',        i:'text',         ph:'Paste post content...'},
+  linguistic_drift: {t:'Linguistic Drift Radar',       i:'text',         ph:'Paste content to decode...'},
+  serendipity:      {t:'Serendipity Discovery',        i:'hours',        ph:''},
+  trauma_shield:    {t:'Trauma Shield',                i:'text',         ph:'Paste potentially distressing content...'},
+  flash_event:      {t:'Flash Event Predictor',        i:'hours',        ph:''},
+  counter_narrative:{t:'Counter-Swarm Defense',        i:'text_platform',ph:'Paste the narrative to counter...'},
+  identity_resolve: {t:'Identity Resolution',          i:'handle_plat',  ph:''},
+  fediverse_trace:  {t:'Fediverse Tracer',             i:'handle',       ph:'user@instance.social'},
+  soc_fi:           {t:'Soc-Fi Crypto Correlation',    i:'wallet_handle',ph:''},
+  ripple:           {t:'Encrypted Ripple Mapping',     i:'text',         ph:'Paste the seed claim/narrative...'},
+  silence:          {t:'Silence Detection',            i:'none',         ph:''},
+  ghost_archive:    {t:'Ghost Archival',               i:'url_author',   ph:''},
+  turing:           {t:'Turing Elicitation Detection', i:'handle_plat',  ph:''},
+  zk_surveillance:  {t:'Zero-Knowledge Query',         i:'zk',           ph:''},
+  cog_vulnerability:{t:'Cognitive Vulnerability Map',  i:'text',         ph:'Paste the narrative...'},
+  digital_twin:     {t:'Cognitive Digital Twin',       i:'handle_plat',  ph:''},
+  iot_fingerprint:  {t:'IoT Background Fingerprint',   i:'text',         ph:'Paste content with environmental details...'},
+  polygraph:        {t:'Remote Polygraph',             i:'text',         ph:'Paste statement to analyze for deception...'},
+  xr_reconstruct:   {t:'XR Crime Scene',               i:'incident',     ph:''},
+  black_box:        {t:'Algorithm Black Box',          i:'plat_only',    ph:''},
+  env_sense:        {t:'Environmental Sensing',        i:'region',       ph:'Enter region/country name...'},
+  avatar_biometric: {t:'Avatar Biometrics',            i:'text',         ph:'Describe VR/gaming behavior...'},
+  build_actor:      {t:'Build Threat Actor Profile',   i:'handle_plat',  ph:''},
+  correlate:        {t:'Handle Correlation',           i:'handle_plat',  ph:''},
+};
+
+function openEngine(type){
+  S.engine=type;
+  const cfg=ENG[type]||{t:type,i:'text',ph:''};
+  document.getElementById('engine-modal-title').textContent=cfg.t;
+  document.getElementById('engine-result-area').innerHTML='';
+  let html='';
+  const sel=`<select class="form-select" id="ei-plat" style="width:140px;">
+    <option value="reddit">Reddit</option><option value="telegram">Telegram</option>
+    <option value="mastodon">Mastodon</option><option value="twitter">Twitter</option>
+    <option value="discord">Discord</option><option value="github">GitHub</option></select>`;
+  switch(cfg.i){
+    case 'text':         html=`<textarea class="form-control" id="ei-text" rows="5" placeholder="${cfg.ph}" style="resize:vertical;"></textarea>`; break;
+    case 'text_platform':html=`<textarea class="form-control mb-2" id="ei-text" rows="4" placeholder="${cfg.ph}" style="resize:vertical;"></textarea>
+                               <div class="d-flex gap-2">${sel}<input class="form-control" id="ei-audience" placeholder="Target audience"></div>`; break;
+    case 'handle_plat':  html=`<div class="d-flex gap-2">${sel}<input class="form-control" id="ei-handle" placeholder="handle / username"></div>`; break;
+    case 'handle':       html=`<input class="form-control" id="ei-handle" placeholder="${cfg.ph}">`; break;
+    case 'wallet_handle':html=`<div class="d-flex flex-column gap-2"><input class="form-control" id="ei-wallet" placeholder="Wallet address (BTC or ETH)"><input class="form-control" id="ei-handle" placeholder="Social handle (optional)"></div>`; break;
+    case 'hours':        html=`<div class="d-flex align-items-center gap-3"><label class="form-label mb-0">Look back:</label><select class="form-select" id="ei-hours" style="width:130px;"><option value="3">3 hours</option><option value="6">6 hours</option><option value="12" selected>12 hours</option><option value="24">24 hours</option></select></div>`; break;
+    case 'url_author':   html=`<div class="d-flex flex-column gap-2">${sel}<input class="form-control" id="ei-url" placeholder="Original URL of deleted post"><input class="form-control" id="ei-handle" placeholder="Author handle"></div>`; break;
+    case 'zk':           html=`<div class="d-flex flex-column gap-2">${sel}<input class="form-control" id="ei-target" placeholder="Target (username or URL)"></div>`; break;
+    case 'incident':     html=`<div class="d-flex flex-column gap-2"><input class="form-control" id="ei-text" placeholder="Incident keywords (e.g. explosion downtown)"><input class="form-control" id="ei-loc" placeholder="Location (optional)"></div>`; break;
+    case 'plat_only':    html=sel; break;
+    case 'region':       html=`<input class="form-control" id="ei-region" placeholder="${cfg.ph}">`; break;
+    case 'none':         html=`<div class="alert alert-info">Click Run Analysis to execute with current data.</div>`; break;
+  }
+  document.getElementById('engine-input-area').innerHTML=html;
+  new bootstrap.Modal(document.getElementById('engineModal')).show();
+}
+
+async function runEngine(){
+  const type=S.engine;
+  if(!type)return;
+  document.getElementById('engine-result-area').innerHTML='<div class="text-center py-3"><span class="spinner-border"></span> <span class="text-muted" style="font-size:13px;vertical-align:middle;">Running analysis...</span></div>';
+  const g=id=>document.getElementById(id)?.value||'';
+  const payloads={
+    semantic_meme:    {text:g('ei-text')},
+    deepfake:         {text:g('ei-text')},
+    linguistic_drift: {text:g('ei-text')},
+    serendipity:      {hours:parseInt(g('ei-hours'))||12},
+    trauma_shield:    {text:g('ei-text')},
+    flash_event:      {hours_back:parseInt(g('ei-hours'))||12},
+    counter_narrative:{narrative:g('ei-text'),platform:g('ei-plat'),audience:g('ei-audience')},
+    identity_resolve: {handle:g('ei-handle'),platform:g('ei-plat')},
+    fediverse_trace:  {handle:g('ei-handle')},
+    soc_fi:           {wallet:g('ei-wallet'),handle:g('ei-handle')},
+    ripple:           {seed_claim:g('ei-text')},
+    silence:          {},
+    ghost_archive:    {url:g('ei-url'),author:g('ei-handle'),platform:g('ei-plat')},
+    turing:           {handle:g('ei-handle'),platform:g('ei-plat')},
+    zk_surveillance:  {platform:g('ei-plat'),target:g('ei-target')},
+    cog_vulnerability:{narrative:g('ei-text')},
+    digital_twin:     {handle:g('ei-handle'),platform:g('ei-plat')},
+    iot_fingerprint:  {text:g('ei-text')},
+    polygraph:        {text:g('ei-text')},
+    xr_reconstruct:   {keyword:g('ei-text'),location:g('ei-loc')},
+    black_box:        {platform:g('ei-plat')},
+    env_sense:        {region:g('ei-region')},
+    avatar_biometric: {text:g('ei-text')},
+    build_actor:      {handle:g('ei-handle'),platform:g('ei-plat')},
+    correlate:        {handle:g('ei-handle'),platform:g('ei-plat')},
+  };
+  try{
+    const d=await api(`/api/socint/analysis/${type}`,{method:'POST',body:JSON.stringify(payloads[type]||{})});
+    document.getElementById('engine-result-area').innerHTML=`<div class="si-result">${rj(d)}</div>`;
+  }catch(e){
+    document.getElementById('engine-result-area').innerHTML=`<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+// ── FLASH EVENTS ──────────────────────────────────────────
+async function loadFlash(){
+  const c=document.getElementById('flash-container');
+  c.innerHTML='<div class="text-center py-3"><span class="spinner-border"></span></div>';
+  try{
+    const evs=await api('/api/socint/flash-events');
+    if(!evs.length){c.innerHTML='<div class="text-center text-muted py-5" style="font-size:13px;">No flash event predictions.</div>';return;}
+    c.innerHTML=evs.map(e=>`
+      <div class="si-flash-item">
+        <div class="si-flash-header">
+          <span class="si-flash-type">⚡ ${esc(e.event_type||'EVENT').toUpperCase()}</span>
+          <span class="badge ${sev(e.threat_level||'medium')}">${e.threat_level||'medium'}</span>
+          <span class="si-flash-conf">Confidence: ${Math.round((e.confidence||0)*100)}%</span>
+          <span class="si-alert-time">${timeAgo(e.created_at)}</span>
+        </div>
+        <div style="font-size:13px;color:var(--text);margin-bottom:4px;">📍 ${esc(e.predicted_location||'Unknown')}</div>
+        <div style="font-size:12px;color:var(--orange);">⏱ ${esc(e.predicted_time||'Time unknown')}</div>
+        ${e.signal_sources?.length?`<div class="text-dim mt-1" style="font-size:11px;">Signals: ${e.signal_sources.slice(0,3).map(s=>esc(s)).join(' · ')}</div>`:''}
+      </div>`).join('');
+  }catch(e){c.innerHTML=`<div class="alert alert-error">${e.message}</div>`;}
+}
+async function runFlash(){
+  toast('Running flash event prediction...','info');
+  try{
+    const d=await api('/api/socint/analysis/flash_event',{method:'POST',body:JSON.stringify({hours_back:12})});
+    toast(`Prediction done — ${d.predictions?.length||0} events`,'ok');
+    loadFlash();
+  }catch(e){toast('Failed: '+e.message,'err');}
+}
+
+// ── EXPORT ────────────────────────────────────────────────
+async function doExport(type){
+  toast(`Generating ${type.toUpperCase()}...`,'info');
+  try{
+    if(type==='stix'){
+      const h=document.getElementById('stix-h').value;
+      const d=await api(`/api/socint/export/stix?hours=${h}`);
+      const b=new Blob([JSON.stringify(d.bundle,null,2)],{type:'application/json'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=d.filename||'socint_stix.json';a.click();
+      toast(`STIX: ${d.object_count} objects`,'ok');
+    } else if(type==='csv'){
+      const t=document.getElementById('csv-t').value;
+      const r=await fetch(`/api/socint/export/csv?type=${t}&hours=24`);
+      const txt=await r.text();
+      const b=new Blob([txt],{type:'text/csv'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`socint_${t}.csv`;a.click();
+      toast('CSV exported','ok');
+    } else if(type==='misp'){
+      const d=await api('/api/socint/export/misp');
+      const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='socint_misp.json';a.click();
+      toast('MISP exported','ok');
+    }
+    loadExports();
+  }catch(e){toast('Export failed: '+e.message,'err');}
+}
+async function loadExports(){
+  const tbody=document.getElementById('exports-tbody');
+  try{
+    const exps=await api('/api/socint/exports');
+    tbody.innerHTML=exps.map(e=>`
+      <tr>
+        <td><span class="badge badge-info">${e.export_type}</span></td>
+        <td class="mono-cell" style="font-size:11px;">${esc(e.filename)}</td>
+        <td class="text-accent2 mono">${e.record_count}</td>
+        <td class="text-dim mono" style="font-size:11px;">${timeAgo(e.created_at)}</td>
+      </tr>`).join('')||'<tr><td colspan="4" class="text-center text-muted py-3">No exports yet.</td></tr>';
+  }catch(e){tbody.innerHTML=`<tr><td colspan="4"><div class="alert alert-error m-2">${e.message}</div></td></tr>`;}
+}
+
+// ── SETTINGS ──────────────────────────────────────────────
+async function loadSettings(){
+  try{
+    const d=await api('/api/socint/stats');
+    const PLATS=[
+      {n:'Reddit',   k:'reddit',   req:'REDDIT_CLIENT_ID'},
+      {n:'Telegram', k:'telegram', req:'TELEGRAM_API_ID'},
+      {n:'Mastodon', k:'mastodon', req:'MASTODON_ACCESS_TOKEN'},
+      {n:'Bluesky',  k:'bluesky',  req:'BSKY_HANDLE'},
+      {n:'Twitter',  k:'twitter',  req:'TWITTER_BEARER_TOKEN'},
+      {n:'Discord',  k:'discord',  req:'DISCORD_BOT_TOKEN'},
+      {n:'YouTube',  k:'youtube',  req:'YOUTUBE_API_KEY'},
+      {n:'RSS',      k:'rss',      req:''},
+      {n:'Paste',    k:'paste',    req:''},
+    ];
+    const cfg=d.configured_platforms||[];
+    document.getElementById('plat-status').innerHTML=PLATS.map(p=>{
+      const live=!p.req||cfg.includes(p.k);
+      const dc=!p.req?'live':live?'live':'key';
+      const st=!p.req?'Always active':live?'Configured':`Needs ${p.req}`;
+      return`<div class="col-6 col-lg-4">
+        <div class="d-flex align-items-center gap-2 p-2" style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;">
+          <div class="plat-dot ${dc}"></div>
+          <div>
+            <div style="font-size:12px;font-weight:500;color:var(--text);">${p.n}</div>
+            <div style="font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace;">${st}</div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    S.schedOn=d.scheduler_running||false;
+    updateSchedBtns();
+  }catch(e){console.warn(e);}
+}
+async function checkDeps(){
+  const out=document.getElementById('dep-out');
+  out.innerHTML='<div class="text-center"><span class="spinner-border"></span></div>';
+  try{
+    const d=await api('/api/socint/dependencies');
+    out.innerHTML=`<div class="code-block" style="font-size:11px;line-height:1.9;">`+
+      Object.entries(d).map(([pkg,st])=>
+        `<span style="color:${st==='installed'?'var(--green)':'var(--red)'};">${st==='installed'?'✓':'✗'}</span> ${pkg} <span style="color:var(--text3);">${st}</span>`
+      ).join('<br>')+'</div>';
+  }catch(e){out.innerHTML=`<div class="alert alert-error">${e.message}</div>`;}
+}
+
+// ── SCAN / SCHEDULER ──────────────────────────────────────
+async function runScan(){
+  const btn=document.getElementById('scan-btn');
+  const orig=btn.innerHTML;
+  btn.innerHTML='<span class="spinner-border" style="width:12px;height:12px;"></span> Scanning...';
+  btn.disabled=true;
+  toast('Running full scan on all platforms...','info');
+  try{
+    const d=await api('/api/socint/scan',{method:'POST'});
+    const s=d.summary||{};
+    toast(`Scan complete — ${s.total_saved||0} posts, ${s.total_iocs||0} IOCs`,'ok');
+    loadStats();loadFeed();loadAlerts();
+  }catch(e){toast('Scan error: '+e.message,'err');}
+  finally{btn.innerHTML=orig;btn.disabled=false;}
+}
+async function toggleScheduler(){
+  try{
+    const ep=S.schedOn?'/api/socint/scheduler/stop':'/api/socint/scheduler/start';
+    await api(ep,{method:'POST'});
+    S.schedOn=!S.schedOn;
+    updateSchedBtns();
+    toast(`Scheduler ${S.schedOn?'started':'stopped'}`,'ok');
+  }catch(e){toast('Scheduler error: '+e.message,'err');}
+}
+function updateSchedBtns(){
+  ['sched-btn','sched-modal-btn'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    if(S.schedOn){
+      el.textContent='Scheduler: ON';
+      el.classList.remove('sched-btn-off');
+      el.classList.add('sched-btn-on');
+    } else {
+      el.textContent=id==='sched-btn'?'Scheduler: OFF':'Start Scheduler';
+      el.classList.add('sched-btn-off');
+      el.classList.remove('sched-btn-on');
+    }
+  });
+  const lbl=document.getElementById('sched-status-lbl');
+  if(lbl){lbl.textContent=S.schedOn?'Running':'Stopped';lbl.style.color=S.schedOn?'var(--green)':'var(--text3)';}
+}
+
+// ── INIT ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  loadStats();
+  loadFeed();
+  setInterval(loadStats,60000);
+});
+</script>
+{% endblock %}

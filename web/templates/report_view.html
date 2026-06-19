@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ report.title or 'Report' }}{% endblock %}
+{% block page_title %}▤ Report Viewer{% endblock %}
+
+{% block extra_head %}
+<style>
+.report-section { line-height:1.8; }
+.report-section h2 { color:var(--accent); font-size:17px; margin:24px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+.report-section p { margin-bottom:12px; font-size:14px; }
+.report-section ul { padding-left:24px; margin-bottom:12px; }
+.report-section li { margin-bottom:6px; font-size:14px; }
+.report-section strong { color:var(--text); }
+.report-section code { background:var(--bg2); padding:2px 6px; border-radius:3px; font-family:monospace; font-size:12px; color:var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set c = report.content_parsed or {} %}
+<div style="max-width:900px">
+  <!-- Header -->
+  <div class="card mb-4">
+    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:12px">
+      <div>
+        <div style="font-size:11px;color:var(--dim);margin-bottom:4px">{{ report.report_type or '' }} | ID: {{ report.id }}</div>
+        <h1 style="font-size:22px;font-weight:800">{{ c.title or report.title or 'Report' }}</h1>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        {% set sev = (c.severity or report.severity or 'MEDIUM')|upper %}
+        <span class="badge badge-{{ sev|lower if sev in ['CRITICAL','HIGH','MEDIUM','LOW'] else 'info' }}">{{ sev }}</span>
+        <span style="font-size:12px;color:var(--dim)">{{ c.classification or 'TLP:WHITE' }}</span>
+      </div>
+    </div>
+    {% if c.summary %}
+    <p style="font-size:14px;color:var(--text2);line-height:1.7;border-left:3px solid var(--accent);padding-left:12px">{{ c.summary }}</p>
+    {% endif %}
+    <div style="font-size:11px;color:var(--dim);margin-top:10px">Generated: {{ (report.created_at or '')[:19] }}</div>
+  </div>
+
+  <!-- Sections -->
+  {% for section in (c.sections or []) %}
+  <div class="card mb-4">
+    <div class="report-section">
+      <h2>{{ section.heading or '' }}</h2>
+      <div id="section-{{ loop.index }}">{{ section.content or '' }}</div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- IOCs if present -->
+  {% if c.iocs %}
+  <div class="card mb-4">
+    <div class="section-title">Indicators of Compromise</div>
+    {% for ioc_type, ioc_list in c.iocs.items() %}
+    {% if ioc_list %}
+    <div style="margin-bottom:12px">
+      <div style="font-size:12px;color:var(--dim);text-transform:uppercase;margin-bottom:6px">{{ ioc_type }}</div>
+      {% for ioc in ioc_list %}
+      <span class="badge badge-info mono" style="margin:2px">{{ ioc }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Recommendations -->
+  {% if c.recommendations %}
+  <div class="card mb-4">
+    <div class="section-title">Recommendations</div>
+    {% for rec in c.recommendations %}
+    <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
+      <span style="color:var(--green)">▶</span> {{ rec }}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div style="display:flex;gap:8px">
+    <a href="/reports" class="btn btn-secondary">← All Reports</a>
+    <button class="btn btn-secondary" onclick="window.print()">Print</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Render markdown-ish content in sections
+document.querySelectorAll('[id^="section-"]').forEach(el => {
+  let txt = el.innerText;
+  txt = txt
+    .replace(/^### (.*$)/gm,'<h3 style="color:var(--accent);font-size:14px;margin:16px 0 8px">$1</h3>')
+    .replace(/^## (.*$)/gm,'<h2>$1</h2>')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`(.*?)`/g,'<code>$1</code>')
+    .replace(/^- (.*$)/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g,'<ul>$&</ul>')
+    .replace(/\n\n/g,'</p><p>');
+  el.innerHTML = '<p>' + txt + '</p>';
+});
+</script>
+{% endblock %}

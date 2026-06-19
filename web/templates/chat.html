@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}AI Chat{% endblock %}
+{% block breadcrumb %}AI Threat Intelligence Chat{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.ph2{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;font-size:12.5px;color:#c8c8d4;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:520px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.sr4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sr3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>AI Threat Intelligence Chat</h2><p>Interactive CTI assistant powered by 6-AI swarm · Full intel context</p></div>
+  <div class="ph-right">
+    <button onclick="clearChat()" class="ab ab-g">✕ Clear Chat</button>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 260px;gap:20px;height:calc(100vh - 220px)">
+
+  <!-- Chat window -->
+  <div class="panel" style="display:flex;flex-direction:column;height:100%;margin-bottom:0">
+    <div class="ph2"><div class="pht"><span class="dot" style="background:#a855f7;animation:blink 2s infinite"></span>Conversation</div>
+      <span style="font-size:11px;color:#4a4a5a" id="chatStatus">Ready</span>
+    </div>
+    <div id="chatMsgs" style="flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:#2a2a30 transparent"></div>
+    <div style="padding:14px 16px;border-top:1px solid #2a2a30;display:flex;gap:10px;background:#202025">
+      <input type="text" id="chatInput" placeholder="Ask about threats, IOCs, actors, CVEs..." style="flex:1;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:10px 14px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s" onfocus="this.style.borderColor='#a855f7'" onblur="this.style.borderColor='#2a2a30'" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg();}">
+      <button onclick="sendMsg()" class="ab" style="background:#a855f7;color:#fff;font-weight:600;padding:10px 20px" id="chatBtn">Send</button>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div style="display:flex;flex-direction:column;gap:16px;height:100%">
+    <!-- Quick prompts -->
+    <div class="panel" style="margin-bottom:0">
+      <div class="ph2"><div class="pht"><span class="dot" style="background:#f59e0b"></span>Quick Prompts</div></div>
+      <div class="pb" style="display:flex;flex-direction:column;gap:6px">
+        {% for prompt in [
+          'What are the top threats this week?',
+          'Analyze recent ransomware activity',
+          'Which threat actors are most active?',
+          'Summarize critical CVEs in the database',
+          'What IOCs should I block now?',
+          'Predict next attack vector based on trends',
+          'Compare LockBit vs BlackCat ransomware',
+          'What sectors are most targeted?',
+          'Explain the latest mutation variants',
+          'Generate a threat brief for my CISO'
+        ] %}
+        <button onclick="setPrompt('{{ prompt }}')" style="text-align:left;background:#202025;border:1px solid #2a2a30;color:#8e8e9e;padding:8px 12px;border-radius:7px;font-size:12px;cursor:pointer;font-family:'Inter',sans-serif;line-height:1.4;transition:all 0.15s" onmouseover="this.style.borderColor='#a855f7';this.style.color='#e8e8ec'" onmouseout="this.style.borderColor='#2a2a30';this.style.color='#8e8e9e'">{{ prompt }}</button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+const chatHistory = [];
+
+function setPrompt(p) {
+  document.getElementById('chatInput').value = p;
+  document.getElementById('chatInput').focus();
+}
+
+function clearChat() {
+  document.getElementById('chatMsgs').innerHTML = '';
+  chatHistory.length = 0;
+  document.getElementById('chatStatus').textContent = 'Ready';
+}
+
+function addMsg(role, text, isLoading=false) {
+  const msgs = document.getElementById('chatMsgs');
+  const div = document.createElement('div');
+  const isUser = role === 'user';
+  div.style.cssText = `max-width:${isUser?'80%':'92%'};${isUser?'align-self:flex-end;margin-left:auto':'align-self:flex-start'}`;
+  div.innerHTML = `
+    <div style="font-size:9.5px;font-weight:600;color:${isUser?'#a855f7':'#4a4a5a'};text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;${isUser?'text-align:right':''}">
+      ${isUser?'You':'V Hunt AI'}
+    </div>
+    <div style="background:${isUser?'rgba(168,85,247,0.1)':'#202025'};border:1px solid ${isUser?'rgba(168,85,247,0.2)':'#2a2a30'};padding:12px 16px;border-radius:${isUser?'12px 12px 2px 12px':'12px 12px 12px 2px'};font-size:13px;color:#e8e8ec;line-height:1.7;white-space:pre-wrap" id="${isLoading?'loadingMsg':''}">
+      ${isLoading?'<div class="spinner-border" style="width:14px;height:14px;border-width:2px;color:#a855f7;vertical-align:middle"></div> Thinking...':text}
+    </div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+async function sendMsg() {
+  const inp = document.getElementById('chatInput');
+  const msg = inp.value.trim();
+  if (!msg) return;
+  inp.value = '';
+  addMsg('user', msg);
+  chatHistory.push({role:'user', content:msg});
+  const btn = document.getElementById('chatBtn');
+  btn.textContent = '...'; btn.disabled = true;
+  document.getElementById('chatStatus').textContent = 'Thinking...';
+  const loadingDiv = addMsg('assistant', '', true);
+  try {
+    const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message: msg, history: chatHistory.slice(-10)})});
+    const d = await r.json();
+    loadingDiv.remove();
+    if (d.error) { addMsg('assistant', '❌ Error: ' + d.error); return; }
+    const reply = d.response || d.message || 'No response received';
+    addMsg('assistant', reply);
+    chatHistory.push({role:'assistant', content:reply});
+    document.getElementById('chatStatus').textContent = 'Ready · ' + chatHistory.length/2 + ' exchanges';
+  } catch(e) { loadingDiv.remove(); addMsg('assistant', '❌ Connection error: ' + e.message); }
+  btn.textContent = 'Send'; btn.disabled = false;
+}
+
+// Welcome message
+window.addEventListener('DOMContentLoaded', () => {
+  addMsg('assistant', "Hello! I'm the V Hunt AI assistant with full access to your threat intelligence database — " +
+    "IOCs, CVEs, predictions, threat actors, mutations, and more.\n\nAsk me anything about your collected intelligence, or use the quick prompts on the right to get started.");
+});
+</script>
+{% endblock %}

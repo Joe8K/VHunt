@@ -1,0 +1,9 @@
+{
+  "name": "telegram_monitor",
+  "version": "1.0",
+  "description": "Monitors 19 Telegram threat intel channels",
+  "author": "V Hunt",
+  "type": "collector",
+  "entry_point": "main.py",
+  "config": {}
+}

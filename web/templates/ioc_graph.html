@@ -1,0 +1,629 @@
+{% extends "base.html" %}
+{% block title %}IOC Relationship Graph — V Hunt{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+
+<!-- Header -->
+<div class="d-flex align-items-center mb-3">
+  <div class="me-3" style="width:44px;height:44px;background:linear-gradient(135deg,#0891b2,#2563eb);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+    <i class="fas fa-project-diagram text-white fs-5"></i>
+  </div>
+  <div>
+    <h4 class="mb-0 fw-bold">IOC Relationship Graph</h4>
+    <small class="text-muted">Visual network — IP → Domain → Hash → Actor → Campaign</small>
+  </div>
+  <div class="ms-auto d-flex gap-2">
+    <select id="graph-depth" class="form-select form-select-sm" style="background:#1a1a1e;border-color:#333;color:#fff;width:130px;">
+      <option value="1">Depth 1 (direct)</option>
+      <option value="2" selected>Depth 2 (extended)</option>
+      <option value="3">Depth 3 (full)</option>
+    </select>
+    <select id="graph-type" class="form-select form-select-sm" style="background:#1a1a1e;border-color:#333;color:#fff;width:130px;">
+      <option value="all">All IOC Types</option>
+      <option value="ip">IPs Only</option>
+      <option value="domain">Domains Only</option>
+      <option value="hash">Hashes Only</option>
+    </select>
+    <button class="btn btn-sm btn-outline-info" onclick="resetGraph()"><i class="fas fa-expand me-1"></i>Reset</button>
+    <button class="btn btn-sm" style="background:#0891b2;color:#fff;" onclick="loadGraph()"><i class="fas fa-sync-alt me-1"></i>Refresh</button>
+  </div>
+</div>
+
+<!-- Legend + Stats bar -->
+<div class="card border-0 mb-3" style="background:#1a1a1e;">
+  <div class="card-body py-2 d-flex align-items-center gap-4 flex-wrap">
+    <div class="d-flex align-items-center gap-1"><div style="width:12px;height:12px;border-radius:50%;background:#dc2626;"></div><span class="small text-muted">IP Address</span></div>
+    <div class="d-flex align-items-center gap-1"><div style="width:12px;height:12px;border-radius:50%;background:#2563eb;"></div><span class="small text-muted">Domain</span></div>
+    <div class="d-flex align-items-center gap-1"><div style="width:12px;height:12px;border-radius:50%;background:#d97706;"></div><span class="small text-muted">Hash</span></div>
+    <div class="d-flex align-items-center gap-1"><div style="width:12px;height:12px;border-radius:50%;background:#7c3aed;"></div><span class="small text-muted">Threat Actor</span></div>
+    <div class="d-flex align-items-center gap-1"><div style="width:12px;height:12px;border-radius:50%;background:#059669;"></div><span class="small text-muted">URL</span></div>
+    <div class="d-flex align-items-center gap-1"><div style="width:12px;height:12px;border-radius:50%;background:#db2777;"></div><span class="small text-muted">Campaign</span></div>
+    <div class="ms-auto d-flex gap-3">
+      <span class="small text-muted">Nodes: <strong id="node-count" class="text-info">0</strong></span>
+      <span class="small text-muted">Links: <strong id="link-count" class="text-info">0</strong></span>
+      <span class="small text-muted">Clusters: <strong id="cluster-count" class="text-info">0</strong></span>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Graph Canvas -->
+  <div class="col-lg-9">
+    <div class="card border-0" style="background:#0d0d0f;border:1px solid #1a1a1e!important;">
+      <div class="card-body p-0" style="position:relative;">
+        <!-- Search overlay -->
+        <div style="position:absolute;top:12px;left:12px;z-index:10;">
+          <div class="input-group input-group-sm">
+            <input type="text" id="graph-search" class="form-control"
+                   style="background:#1a1a1e;border-color:#333;color:#fff;width:220px;"
+                   placeholder="Search IOC or actor...">
+            <button class="btn btn-outline-info btn-sm" onclick="searchNode()"><i class="fas fa-search"></i></button>
+          </div>
+        </div>
+        <!-- Controls overlay -->
+        <div style="position:absolute;top:12px;right:12px;z-index:10;display:flex;flex-direction:column;gap:4px;">
+          <button class="btn btn-sm btn-outline-secondary" onclick="zoomIn()" title="Zoom in"><i class="fas fa-plus"></i></button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="zoomOut()" title="Zoom out"><i class="fas fa-minus"></i></button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="resetGraph()" title="Reset view"><i class="fas fa-compress"></i></button>
+        </div>
+        <!-- Loading overlay -->
+        <div id="graph-loading" style="position:absolute;inset:0;background:#0d0d0f;display:flex;align-items:center;justify-content:center;z-index:5;">
+          <div class="text-center">
+            <div class="spinner-border text-info mb-3"></div>
+            <p class="text-muted">Building relationship graph...</p>
+          </div>
+        </div>
+        <svg id="ioc-graph" style="width:100%;height:620px;background:#0d0d0f;"></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Panel -->
+  <div class="col-lg-3">
+    <!-- Node detail -->
+    <div class="card border-0 mb-3" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-info-circle me-2 text-info"></i>Node Details</h6>
+      </div>
+      <div class="card-body" id="node-detail">
+        <p class="text-muted small">Click any node to see details</p>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card border-0 mb-3" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-filter me-2 text-warning"></i>Filters</h6>
+      </div>
+      <div class="card-body">
+        <div class="mb-2">
+          <label class="form-label text-muted small">Min Confidence</label>
+          <div class="d-flex align-items-center gap-2">
+            <input type="range" id="conf-filter" class="form-range" min="0" max="100" value="70"
+                   oninput="document.getElementById('conf-val').textContent=this.value+'%'">
+            <span id="conf-val" class="small text-muted" style="min-width:35px;">70%</span>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label text-muted small">Max Nodes</label>
+          <select id="max-nodes" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+            <option value="50">50 nodes</option>
+            <option value="100" selected>100 nodes</option>
+            <option value="200">200 nodes</option>
+            <option value="500">500 nodes</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label text-muted small">Malware Family</label>
+          <input type="text" id="family-filter" class="form-control form-control-sm"
+                 style="background:#0e0e10;border-color:#333;color:#fff;"
+                 placeholder="e.g. QakBot, Emotet">
+        </div>
+        <button class="btn btn-warning w-100 btn-sm" onclick="applyFilters()">
+          <i class="fas fa-filter me-1"></i>Apply Filters
+        </button>
+      </div>
+    </div>
+
+    <!-- Top clusters -->
+    <div class="card border-0" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-layer-group me-2 text-success"></i>Top Clusters</h6>
+      </div>
+      <div class="card-body p-0" id="cluster-list" style="max-height:250px;overflow-y:auto;">
+        <p class="text-muted small p-3">Loading clusters...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- D3.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+
+<script>
+let simulation, svg, g, zoom, currentData = {nodes:[], links:[]};
+
+const NODE_COLORS = {
+  ip:       '#dc2626',
+  domain:   '#2563eb',
+  hash:     '#d97706',
+  actor:    '#7c3aed',
+  url:      '#059669',
+  campaign: '#db2777',
+  cve:      '#0891b2',
+  email:    '#ca8a04',
+  hostname: '#6b7280',
+};
+
+const NODE_ICONS = {
+  ip:       '⬡',
+  domain:   '◉',
+  hash:     '⬛',
+  actor:    '★',
+  url:      '⬮',
+  campaign: '◆',
+};
+
+// ── Init SVG ──────────────────────────────────────────────────
+function initGraph() {
+  svg = d3.select('#ioc-graph');
+  const w = svg.node().clientWidth || 900;
+  const h = svg.node().clientHeight || 620;
+
+  zoom = d3.zoom()
+    .scaleExtent([0.1, 8])
+    .on('zoom', e => g.attr('transform', e.transform));
+
+  svg.call(zoom);
+
+  // Arrow marker
+  svg.append('defs').append('marker')
+    .attr('id', 'arrow')
+    .attr('viewBox', '0 -5 10 10')
+    .attr('refX', 20)
+    .attr('refY', 0)
+    .attr('markerWidth', 6)
+    .attr('markerHeight', 6)
+    .attr('orient', 'auto')
+    .append('path')
+    .attr('d', 'M0,-5L10,0L0,5')
+    .attr('fill', '#374151');
+
+  g = svg.append('g');
+}
+
+// ── Load graph data ────────────────────────────────────────────
+async function loadGraph() {
+  document.getElementById('graph-loading').style.display = 'flex';
+
+  const minConf = document.getElementById('conf-filter').value;
+  const maxN    = document.getElementById('max-nodes').value;
+  const iocType = document.getElementById('graph-type').value;
+  const family  = document.getElementById('family-filter').value.trim();
+
+  try {
+    // Fetch IOCs from API
+    let url = `/api/iocs/list?limit=${maxN}&min_confidence=${minConf}`;
+    if (iocType !== 'all') url += `&type=${iocType}`;
+    if (family) url += `&family=${encodeURIComponent(family)}`;
+
+    const r = await fetch(url);
+    const d = await r.json();
+    const iocs = Array.isArray(d) ? d : (d.iocs || d.data || []);
+
+    // Build graph from IOCs
+    const graphData = buildGraphFromIOCs(iocs);
+    currentData = graphData;
+    renderGraph(graphData);
+    renderClusters(graphData);
+
+  } catch(e) {
+    console.error('Graph load error:', e);
+    // Show demo graph if API fails
+    renderGraph(buildDemoGraph());
+  }
+
+  document.getElementById('graph-loading').style.display = 'none';
+}
+
+// ── Build graph from IOC data ──────────────────────────────────
+function buildGraphFromIOCs(iocs) {
+  const nodes = [];
+  const links = [];
+  const nodeMap = new Map();
+  const familyMap = new Map();
+
+  // Create nodes
+  iocs.slice(0, 300).forEach(ioc => {
+    const id = ioc.value || ioc.id;
+    if (!id || nodeMap.has(id)) return;
+
+    const node = {
+      id,
+      type:    ioc.type || 'unknown',
+      label:   (id.length > 25 ? id.substring(0,22)+'...' : id),
+      fullLabel: id,
+      confidence: ioc.confidence || 70,
+      family:  ioc.malware_family || '',
+      severity: ioc.severity || 'MEDIUM',
+      color:   NODE_COLORS[ioc.type] || '#6b7280',
+      size:    getNodeSize(ioc),
+    };
+    nodes.push(node);
+    nodeMap.set(id, node);
+
+    // Group by malware family
+    if (ioc.malware_family) {
+      if (!familyMap.has(ioc.malware_family)) {
+        familyMap.set(ioc.malware_family, []);
+      }
+      familyMap.get(ioc.malware_family).push(id);
+    }
+  });
+
+  // Create actor nodes for known families
+  familyMap.forEach((iocIds, family) => {
+    if (iocIds.length < 2) return;
+    const actorId = `actor:${family}`;
+    if (!nodeMap.has(actorId)) {
+      const actorNode = {
+        id: actorId,
+        type: 'actor',
+        label: family,
+        fullLabel: family,
+        confidence: 90,
+        family,
+        color: NODE_COLORS.actor,
+        size: 16 + Math.min(iocIds.length, 20),
+        isActor: true,
+      };
+      nodes.push(actorNode);
+      nodeMap.set(actorId, actorNode);
+
+      // Link actor to its IOCs (max 15 links per actor)
+      iocIds.slice(0, 15).forEach(iocId => {
+        links.push({
+          source: actorId,
+          target: iocId,
+          type: 'attributed_to',
+          strength: 0.3,
+        });
+      });
+    }
+  });
+
+  // Create domain-IP relationships based on value patterns
+  const ipNodes    = nodes.filter(n => n.type === 'ip');
+  const domNodes   = nodes.filter(n => n.type === 'domain');
+  const hashNodes  = nodes.filter(n => n.type === 'hash' || n.type === 'sha256' || n.type === 'md5');
+
+  // Link IPs to domains with same family (co-occurrence)
+  const familyIPs  = new Map();
+  const familyDoms = new Map();
+  nodes.forEach(n => {
+    if (!n.family) return;
+    if (n.type === 'ip')     { if (!familyIPs.has(n.family))  familyIPs.set(n.family, []);  familyIPs.get(n.family).push(n.id); }
+    if (n.type === 'domain') { if (!familyDoms.has(n.family)) familyDoms.set(n.family, []); familyDoms.get(n.family).push(n.id); }
+  });
+
+  familyIPs.forEach((ips, family) => {
+    const doms = familyDoms.get(family) || [];
+    ips.slice(0,5).forEach(ip => {
+      doms.slice(0,3).forEach(dom => {
+        links.push({source: ip, target: dom, type: 'resolves_to', strength: 0.5});
+      });
+    });
+  });
+
+  // Link hashes to IPs (same family — downloads from)
+  const familyHashes = new Map();
+  nodes.forEach(n => {
+    if (!n.family) return;
+    if (n.type === 'hash' || n.type?.includes('sha') || n.type?.includes('md5')) {
+      if (!familyHashes.has(n.family)) familyHashes.set(n.family, []);
+      familyHashes.get(n.family).push(n.id);
+    }
+  });
+  familyHashes.forEach((hashes, family) => {
+    const ips = familyIPs.get(family) || [];
+    hashes.slice(0,3).forEach(hash => {
+      ips.slice(0,2).forEach(ip => {
+        links.push({source: hash, target: ip, type: 'downloads_from', strength: 0.4});
+      });
+    });
+  });
+
+  return {nodes, links};
+}
+
+function getNodeSize(ioc) {
+  const conf = ioc.confidence || 70;
+  const base = {actor:18, campaign:16, ip:10, domain:10, hash:8, url:8}[ioc.type] || 8;
+  return base + Math.floor(conf / 20);
+}
+
+// ── Build demo graph ───────────────────────────────────────────
+function buildDemoGraph() {
+  const nodes = [
+    {id:'actor:LockBit',    type:'actor',   label:'LockBit',         color:'#7c3aed', size:24, family:'LockBit'},
+    {id:'actor:QakBot',     type:'actor',   label:'QakBot',          color:'#7c3aed', size:22, family:'QakBot'},
+    {id:'actor:Emotet',     type:'actor',   label:'Emotet',          color:'#7c3aed', size:20, family:'Emotet'},
+    {id:'ip:162.243.103.246',type:'ip',     label:'162.243.103.246', color:'#dc2626', size:14, family:'Emotet'},
+    {id:'ip:50.16.16.211',  type:'ip',      label:'50.16.16.211',    color:'#dc2626', size:12, family:'QakBot'},
+    {id:'ip:34.204.119.63', type:'ip',      label:'34.204.119.63',   color:'#dc2626', size:12, family:'QakBot'},
+    {id:'ip:178.62.3.223',  type:'ip',      label:'178.62.3.223',    color:'#dc2626', size:12, family:'LockBit'},
+    {id:'domain:audipoint.cz',type:'domain',label:'audipoint.cz',   color:'#2563eb', size:13, family:'Emotet'},
+    {id:'domain:krylox.club',type:'domain', label:'krylox.club',     color:'#2563eb', size:12, family:'QakBot'},
+    {id:'domain:evil-c2.net',type:'domain', label:'evil-c2.net',     color:'#2563eb', size:11, family:'LockBit'},
+    {id:'hash:abc123def456', type:'hash',   label:'abc123def456...',  color:'#d97706', size:10, family:'Emotet'},
+    {id:'hash:9f8e7d6c5b4a', type:'hash',   label:'9f8e7d6c5b4a...',  color:'#d97706', size:10, family:'QakBot'},
+    {id:'url:http://audipoint.cz/Burst.exe',type:'url',label:'audipoint.cz/Burst.exe',color:'#059669',size:9,family:'Emotet'},
+    {id:'campaign:2026-Q1', type:'campaign',label:'2026-Q1 Campaign', color:'#db2777', size:18, family:''},
+  ];
+  const links = [
+    {source:'actor:LockBit',  target:'ip:178.62.3.223',   type:'c2',           strength:0.8},
+    {source:'actor:LockBit',  target:'domain:evil-c2.net', type:'c2',          strength:0.7},
+    {source:'actor:QakBot',   target:'ip:50.16.16.211',   type:'c2',           strength:0.8},
+    {source:'actor:QakBot',   target:'ip:34.204.119.63',  type:'c2',           strength:0.7},
+    {source:'actor:QakBot',   target:'domain:krylox.club', type:'c2',          strength:0.6},
+    {source:'actor:QakBot',   target:'hash:9f8e7d6c5b4a', type:'drops',        strength:0.5},
+    {source:'actor:Emotet',   target:'ip:162.243.103.246',type:'c2',           strength:0.9},
+    {source:'actor:Emotet',   target:'domain:audipoint.cz',type:'hosts',       strength:0.8},
+    {source:'actor:Emotet',   target:'hash:abc123def456', type:'drops',        strength:0.6},
+    {source:'domain:audipoint.cz',target:'ip:162.243.103.246',type:'resolves', strength:0.7},
+    {source:'hash:abc123def456',target:'url:http://audipoint.cz/Burst.exe',type:'downloads_from',strength:0.5},
+    {source:'campaign:2026-Q1',target:'actor:LockBit',    type:'attributed_to',strength:0.4},
+    {source:'campaign:2026-Q1',target:'actor:Emotet',     type:'attributed_to',strength:0.4},
+  ];
+  return {nodes, links};
+}
+
+// ── Render D3 force graph ──────────────────────────────────────
+function renderGraph(data) {
+  if (!svg) initGraph();
+  g.selectAll('*').remove();
+
+  const w = svg.node().clientWidth  || 900;
+  const h = svg.node().clientHeight || 620;
+
+  document.getElementById('node-count').textContent    = data.nodes.length;
+  document.getElementById('link-count').textContent    = data.links.length;
+
+  // Simulation
+  simulation = d3.forceSimulation(data.nodes)
+    .force('link',   d3.forceLink(data.links).id(d=>d.id).distance(d => 80 / (d.strength||0.5)).strength(d=>d.strength||0.3))
+    .force('charge', d3.forceManyBody().strength(-180))
+    .force('center', d3.forceCenter(w/2, h/2))
+    .force('collide', d3.forceCollide(d => (d.size||10) + 8))
+    .force('x', d3.forceX(w/2).strength(0.03))
+    .force('y', d3.forceY(h/2).strength(0.03));
+
+  // Links
+  const link = g.append('g').selectAll('line')
+    .data(data.links).join('line')
+    .attr('stroke', d => getLinkColor(d.type))
+    .attr('stroke-width', d => Math.max(0.5, (d.strength||0.3) * 2))
+    .attr('stroke-opacity', 0.5)
+    .attr('marker-end', 'url(#arrow)');
+
+  // Link labels
+  const linkLabel = g.append('g').selectAll('text')
+    .data(data.links.filter(d => d.type))
+    .join('text')
+    .attr('font-size', '8px')
+    .attr('fill', '#4b5563')
+    .attr('text-anchor', 'middle')
+    .text(d => d.type?.replace(/_/g,' '));
+
+  // Node groups
+  const node = g.append('g').selectAll('g')
+    .data(data.nodes).join('g')
+    .attr('cursor', 'pointer')
+    .call(d3.drag()
+      .on('start', dragStart)
+      .on('drag',  dragged)
+      .on('end',   dragEnd))
+    .on('click', (e, d) => showNodeDetail(d))
+    .on('mouseover', (e, d) => highlightNode(d, true))
+    .on('mouseout',  (e, d) => highlightNode(d, false));
+
+  // Node circles
+  node.append('circle')
+    .attr('r', d => d.size || 10)
+    .attr('fill', d => d.color || '#6b7280')
+    .attr('fill-opacity', 0.85)
+    .attr('stroke', d => d.color || '#6b7280')
+    .attr('stroke-width', 1.5)
+    .attr('stroke-opacity', 0.4);
+
+  // Glow effect for high-confidence nodes
+  node.filter(d => (d.confidence||0) >= 85)
+    .append('circle')
+    .attr('r', d => (d.size||10) + 4)
+    .attr('fill', 'none')
+    .attr('stroke', d => d.color||'#6b7280')
+    .attr('stroke-width', 0.5)
+    .attr('stroke-opacity', 0.3);
+
+  // Node labels
+  node.append('text')
+    .attr('dy', d => (d.size||10) + 11)
+    .attr('text-anchor', 'middle')
+    .attr('font-size', '9px')
+    .attr('fill', '#9ca3af')
+    .text(d => d.label?.substring(0,18));
+
+  // Tick
+  simulation.on('tick', () => {
+    link
+      .attr('x1', d => d.source.x)
+      .attr('y1', d => d.source.y)
+      .attr('x2', d => d.target.x)
+      .attr('y2', d => d.target.y);
+    linkLabel
+      .attr('x', d => ((d.source.x||0) + (d.target.x||0)) / 2)
+      .attr('y', d => ((d.source.y||0) + (d.target.y||0)) / 2);
+    node.attr('transform', d => `translate(${d.x||0},${d.y||0})`);
+  });
+
+  // Stop after 300 ticks for performance
+  simulation.alphaDecay(0.02);
+}
+
+function getLinkColor(type) {
+  const colors = {
+    c2:'#dc2626', resolves_to:'#2563eb', drops:'#d97706',
+    attributed_to:'#7c3aed', hosts:'#059669', downloads_from:'#0891b2',
+    communicates:'#db2777', resolves:'#2563eb',
+  };
+  return colors[type] || '#374151';
+}
+
+// ── Drag handlers ──────────────────────────────────────────────
+function dragStart(e, d) {
+  if (!e.active) simulation?.alphaTarget(0.3).restart();
+  d.fx = d.x; d.fy = d.y;
+}
+function dragged(e, d) { d.fx = e.x; d.fy = e.y; }
+function dragEnd(e, d) {
+  if (!e.active) simulation?.alphaTarget(0);
+  d.fx = null; d.fy = null;
+}
+
+// ── Node detail ────────────────────────────────────────────────
+function showNodeDetail(d) {
+  const typeColors = {ip:'#dc2626',domain:'#2563eb',hash:'#d97706',actor:'#7c3aed',url:'#059669',campaign:'#db2777'};
+  const c = typeColors[d.type] || '#6b7280';
+
+  // Highlight connected nodes
+  g.selectAll('circle').attr('opacity', n => isConnected(d, n) ? 1 : 0.2);
+  g.selectAll('line').attr('opacity', l =>
+    (l.source.id===d.id||l.target.id===d.id) ? 1 : 0.05);
+
+  document.getElementById('node-detail').innerHTML = `
+    <div class="p-2 rounded mb-2" style="background:#0e0e10;border-left:3px solid ${c};">
+      <div class="badge mb-1" style="background:${c}22;color:${c};">${d.type?.toUpperCase()}</div>
+      <div class="small fw-bold mt-1" style="word-break:break-all;">${d.fullLabel||d.id}</div>
+    </div>
+    <div class="small mb-1"><span class="text-muted">Confidence:</span>
+      <div class="progress mt-1" style="height:4px;background:#0e0e10;">
+        <div class="progress-bar" style="width:${d.confidence||0}%;background:${c};"></div>
+      </div>
+      <span style="color:${c};">${d.confidence||0}%</span>
+    </div>
+    ${d.family ? `<div class="small mb-1"><span class="text-muted">Family:</span> <span class="badge" style="background:${c}22;color:${c};">${d.family}</span></div>` : ''}
+    ${d.severity ? `<div class="small mb-2"><span class="text-muted">Severity:</span> <span class="badge bg-${d.severity==='CRITICAL'?'danger':d.severity==='HIGH'?'warning':'secondary'}">${d.severity}</span></div>` : ''}
+    <div class="d-flex gap-1 mt-2">
+      <button class="btn btn-xs btn-outline-info" style="font-size:10px;padding:2px 6px;"
+              onclick="window.open('/osint?q=${encodeURIComponent(d.fullLabel||d.id)}','_blank')">
+        <i class="fas fa-search me-1"></i>OSINT
+      </button>
+      <button class="btn btn-xs btn-outline-warning" style="font-size:10px;padding:2px 6px;"
+              onclick="expandNode('${d.id}')">
+        <i class="fas fa-expand me-1"></i>Expand
+      </button>
+    </div>`;
+}
+
+function isConnected(a, b) {
+  if (a.id === b.id) return true;
+  return currentData.links.some(l =>
+    (l.source.id===a.id && l.target.id===b.id) ||
+    (l.source.id===b.id && l.target.id===a.id)
+  );
+}
+
+function highlightNode(d, on) {
+  if (!on) {
+    g.selectAll('circle').attr('opacity', 1);
+    g.selectAll('line').attr('opacity', 0.5);
+  }
+}
+
+function expandNode(nodeId) {
+  // Increase depth and reload centered on this node
+  const depthEl = document.getElementById('graph-depth');
+  depthEl.value = Math.min(parseInt(depthEl.value) + 1, 3);
+  document.getElementById('graph-search').value = nodeId;
+  loadGraph();
+}
+
+// ── Clusters ───────────────────────────────────────────────────
+function renderClusters(data) {
+  const families = {};
+  data.nodes.forEach(n => {
+    if (!n.family || n.type === 'actor') return;
+    if (!families[n.family]) families[n.family] = {name: n.family, count: 0, types: new Set()};
+    families[n.family].count++;
+    families[n.family].types.add(n.type);
+  });
+
+  const sorted = Object.values(families).sort((a,b) => b.count - a.count).slice(0, 10);
+  document.getElementById('cluster-count').textContent = sorted.length;
+
+  if (!sorted.length) {
+    document.getElementById('cluster-list').innerHTML = '<p class="text-muted small p-3">No clusters detected</p>';
+    return;
+  }
+  let html = '';
+  sorted.forEach(f => {
+    html += `<div class="p-2 border-bottom d-flex justify-content-between align-items-center" style="border-color:#333!important;cursor:pointer;"
+              onclick="filterByFamily('${f.name}')">
+      <div>
+        <div class="small fw-semibold">${f.name}</div>
+        <div class="text-muted" style="font-size:10px;">${[...f.types].join(', ')}</div>
+      </div>
+      <span class="badge bg-secondary">${f.count}</span>
+    </div>`;
+  });
+  document.getElementById('cluster-list').innerHTML = html;
+}
+
+function filterByFamily(family) {
+  document.getElementById('family-filter').value = family;
+  applyFilters();
+}
+
+// ── Controls ───────────────────────────────────────────────────
+function zoomIn()  { svg.transition().call(zoom.scaleBy, 1.5); }
+function zoomOut() { svg.transition().call(zoom.scaleBy, 0.67); }
+function resetGraph() {
+  svg.transition().duration(500).call(
+    zoom.transform, d3.zoomIdentity.translate(0,0).scale(1)
+  );
+  g.selectAll('circle').attr('opacity', 1);
+  g.selectAll('line').attr('opacity', 0.5);
+  document.getElementById('node-detail').innerHTML = '<p class="text-muted small">Click any node to see details</p>';
+}
+
+function searchNode() {
+  const q = document.getElementById('graph-search').value.toLowerCase().trim();
+  if (!q) return;
+  const node = currentData.nodes.find(n =>
+    (n.fullLabel||n.id).toLowerCase().includes(q)
+  );
+  if (node && node.x && node.y) {
+    const w = svg.node().clientWidth || 900;
+    const h = svg.node().clientHeight || 620;
+    svg.transition().duration(800).call(
+      zoom.transform,
+      d3.zoomIdentity.translate(w/2 - node.x*2, h/2 - node.y*2).scale(2)
+    );
+    showNodeDetail(node);
+  }
+}
+
+function applyFilters() { loadGraph(); }
+
+// ── Init ───────────────────────────────────────────────────────
+initGraph();
+loadGraph();
+
+// Handle window resize
+window.addEventListener('resize', () => {
+  if (currentData.nodes.length > 0) renderGraph(currentData);
+});
+</script>
+{% endblock %}

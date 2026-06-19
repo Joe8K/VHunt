@@ -1,0 +1,395 @@
+{% extends "base.html" %}
+{% block title %}Brand Lookalike Monitor — V Hunt{% endblock %}
+{% block content %}
+<style>
+.bm-header{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.bm-header h1{font-size:1.55rem;font-weight:700;color:var(--text);margin:0}
+.bm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:24px}
+.bm-stat{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.bm-stat .sv{font-size:1.9rem;font-weight:800;color:var(--text);font-family:'JetBrains Mono',monospace;line-height:1}
+.bm-stat .sl{font-size:.7rem;color:var(--text2);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+.bm-stat .sb{position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--accent);border-radius:0 0 10px 10px}
+.bm-stat.red .sb{background:var(--red)}.bm-stat.yellow .sb{background:var(--yellow)}
+.bm-stat.green .sb{background:var(--green)}.bm-stat.blue .sb{background:var(--blue)}
+.bm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px;overflow-x:auto}
+.bm-tab{padding:9px 16px;border:none;background:transparent;color:var(--text2);font-size:.83rem;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .2s;font-family:inherit}
+.bm-tab:hover{color:var(--text)}.bm-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.bm-panel{display:none}.bm-panel.active{display:block}
+.bm-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+.bm-card h3{font-size:.88rem;font-weight:600;color:var(--text);margin:0 0 14px 0;display:flex;align-items:center;gap:8px}
+.bm-card h3 i{color:var(--accent)}
+.bm-table-wrap{overflow-x:auto}
+.bm-table{width:100%;border-collapse:collapse;font-size:.8rem}
+.bm-table th{text-align:left;padding:9px 10px;color:var(--text2);font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);white-space:nowrap}
+.bm-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+.bm-table tr:last-child td{border-bottom:none}.bm-table tr:hover td{background:var(--bg3)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:.78rem}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.68rem;font-weight:700;text-transform:uppercase}
+.b-critical{background:rgba(255,51,51,.15);color:var(--red)}
+.b-high{background:rgba(255,69,0,.15);color:var(--accent)}
+.b-medium{background:rgba(255,165,0,.15);color:var(--yellow)}
+.b-low{background:rgba(59,130,246,.15);color:var(--blue)}
+.b-info{background:rgba(100,100,100,.15);color:var(--text2)}
+.layer-tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:.67rem;font-weight:700;border:1px solid;margin-right:3px}
+.layer-a{color:#f59e0b;border-color:rgba(245,158,11,.3);background:rgba(245,158,11,.08)}
+.layer-b{color:#8b5cf6;border-color:rgba(139,92,246,.3);background:rgba(139,92,246,.08)}
+.layer-c{color:#3b82f6;border-color:rgba(59,130,246,.3);background:rgba(59,130,246,.08)}
+.layer-d{color:#ef4444;border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.08)}
+.layer-e{color:#10b981;border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.08)}
+.layer-f{color:#f97316;border-color:rgba(249,115,22,.3);background:rgba(249,115,22,.08)}
+.layer-g{color:#06b6d4;border-color:rgba(6,182,212,.3);background:rgba(6,182,212,.08)}
+.score-bar{display:flex;align-items:center;gap:8px}
+.score-bar .bar{flex:1;background:var(--border);border-radius:4px;height:5px}
+.score-bar .fill{height:5px;border-radius:4px;transition:width .3s}
+.btn-bm{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 18px;font-size:.83rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s;font-family:inherit}
+.btn-bm:hover{background:var(--accent2)}.btn-bm:disabled{opacity:.5;cursor:not-allowed}
+.btn-bm.sec{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.btn-bm.sec:hover{border-color:var(--accent);color:var(--accent)}
+.bm-fg label{display:block;font-size:.72rem;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+.bm-fg select,.bm-fg input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;font-size:.83rem;font-family:inherit;outline:none;transition:border-color .2s}
+.bm-fg select:focus,.bm-fg input:focus{border-color:var(--accent)}
+.bm-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px}
+.bm-empty{text-align:center;padding:36px;color:var(--text2);font-size:.83rem}
+.bm-empty i{font-size:2.2rem;margin-bottom:10px;display:block;opacity:.4}
+.spin{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bm-spinner{display:none;align-items:center;gap:8px;color:var(--text2);font-size:.82rem;margin-top:10px}
+.bm-spinner.show{display:flex}
+.check-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:.65rem}
+.ci-yes{background:rgba(34,197,94,.15);color:var(--green)}
+.ci-no{background:rgba(100,100,100,.1);color:var(--text2)}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);animation:pa 1.5s infinite}
+@keyframes pa{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+</style>
+
+<div class="bm-header">
+  <i class="fas fa-clone" style="font-size:1.8rem;color:var(--accent)"></i>
+  <div>
+    <h1>Brand Lookalike Domain Monitor</h1>
+    <div style="font-size:.77rem;color:var(--text2);margin-top:2px">
+      <span class="pulse"></span>&nbsp;
+      7-Layer Generation Engine — Typosquat · IDN Homoglyph · TLD · Combosquat · Bitsquat · Soundsquat · Subdomain
+    </div>
+  </div>
+  <div style="margin-left:auto">
+    <button class="btn-bm" onclick="triggerScanAll()"><i class="fas fa-sync"></i> Scan All Orgs</button>
+  </div>
+</div>
+
+<div class="bm-stats">
+  <div class="bm-stat red"><div class="sv" id="bmCritical">—</div><div class="sl">Critical Risk</div><div class="sb"></div></div>
+  <div class="bm-stat yellow"><div class="sv" id="bmHigh">—</div><div class="sl">High Risk</div><div class="sb"></div></div>
+  <div class="bm-stat"><div class="sv" id="bmLive">—</div><div class="sl">Live Domains</div><div class="sb"></div></div>
+  <div class="bm-stat blue"><div class="sv" id="bmMX">—</div><div class="sl">With MX (Phish Email)</div><div class="sb"></div></div>
+  <div class="bm-stat yellow"><div class="sv" id="bmNew7">—</div><div class="sl">Registered &lt;7 Days</div><div class="sb"></div></div>
+  <div class="bm-stat green"><div class="sv" id="bmTotal">—</div><div class="sl">Total Generated</div><div class="sb"></div></div>
+</div>
+
+<div class="bm-tabs">
+  <button class="bm-tab active" onclick="switchTab('threats')"><i class="fas fa-exclamation-triangle"></i> Active Threats</button>
+  <button class="bm-tab" onclick="switchTab('all')"><i class="fas fa-list"></i> All Lookalikes</button>
+  <button class="bm-tab" onclick="switchTab('generate')"><i class="fas fa-magic"></i> Generate / Scan</button>
+  <button class="bm-tab" onclick="switchTab('layers')"><i class="fas fa-layer-group"></i> Layer Breakdown</button>
+</div>
+
+<!-- PANEL: Active Threats -->
+<div class="bm-panel active" id="panel-threats">
+  <div class="bm-card">
+    <h3><i class="fas fa-fire"></i> Active Phishing Threats (DNS Resolved, Risk ≥ HIGH)</h3>
+    <div class="bm-table-wrap">
+      <table class="bm-table">
+        <thead><tr>
+          <th>Lookalike Domain</th><th>Original</th><th>Org</th>
+          <th>Risk Score</th><th>DNS</th><th>MX</th><th>SSL</th>
+          <th>Age</th><th>VT</th><th>Layer</th><th>Last Checked</th>
+        </tr></thead>
+        <tbody id="threatsTable"><tr><td colspan="11"><div class="bm-empty"><i class="fas fa-shield-alt"></i>No active threats detected</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL: All Lookalikes -->
+<div class="bm-panel" id="panel-all">
+  <div class="bm-card">
+    <h3><i class="fas fa-filter"></i> Filter</h3>
+    <div class="bm-form-row">
+      <div class="bm-fg">
+        <label>Risk Level</label>
+        <select id="filterRisk" onchange="loadAll()">
+          <option value="">All</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+          <option value="INFO">Info</option>
+        </select>
+      </div>
+      <div class="bm-fg">
+        <label>DNS Resolved Only</label>
+        <select id="filterDNS" onchange="loadAll()">
+          <option value="">All</option>
+          <option value="1">DNS Resolved Only</option>
+        </select>
+      </div>
+      <div class="bm-fg">
+        <label>Org</label>
+        <input type="text" id="filterOrg2" placeholder="org name..." oninput="debounce2()">
+      </div>
+    </div>
+  </div>
+  <div class="bm-card">
+    <h3><i class="fas fa-globe"></i> All Lookalike Domains
+      <span id="allCount" style="margin-left:auto;font-size:.75rem;color:var(--text2);font-weight:400"></span>
+    </h3>
+    <div class="bm-table-wrap">
+      <table class="bm-table">
+        <thead><tr>
+          <th>Lookalike</th><th>Original</th><th>Layer</th><th>Type</th>
+          <th>Risk</th><th>Score</th><th>DNS</th><th>MX</th><th>SSL</th>
+          <th>Age (days)</th><th>VT</th>
+        </tr></thead>
+        <tbody id="allTable"><tr><td colspan="11"><div class="bm-empty"><i class="fas fa-globe"></i>Loading...</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL: Generate -->
+<div class="bm-panel" id="panel-generate">
+  <div class="bm-card">
+    <h3><i class="fas fa-magic"></i> Generate & Monitor Lookalikes for a Domain</h3>
+    <div class="bm-form-row">
+      <div class="bm-fg">
+        <label>Organization Name</label>
+        <input type="text" id="genOrg" placeholder="e.g. acme-corp">
+      </div>
+      <div class="bm-fg">
+        <label>Domain to Monitor</label>
+        <input type="text" id="genDomain" placeholder="e.g. acme.com">
+      </div>
+      <div class="bm-fg">
+        <label>Layers to Use</label>
+        <select id="genLayers">
+          <option value="ABCDEFG">All 7 Layers</option>
+          <option value="ACD">Quick (A+C+D only)</option>
+          <option value="AB">Typosquat + IDN only</option>
+          <option value="B">IDN Homoglyphs only</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="btn-bm" onclick="genScan()" id="btnGen"><i class="fas fa-play"></i> Generate & Scan</button>
+      <div class="bm-spinner" id="genSpinner"><div class="spin"></div> Generating lookalikes and checking DNS — this takes 3–8 minutes...</div>
+    </div>
+    <div id="genResult" style="margin-top:14px;display:none;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px;font-family:'JetBrains Mono',monospace;font-size:.8rem;color:var(--green)"></div>
+  </div>
+
+  <div class="bm-card">
+    <h3><i class="fas fa-layer-group"></i> 7-Layer Generation Engine</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:.8rem">
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;border-left:3px solid #f59e0b">
+        <div class="layer-tag layer-a">Layer A</div> <strong>Typosquats</strong>
+        <div style="color:var(--text2);margin-top:4px">Omission, repetition, transposition, keyboard adjacency, leet substitution</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;border-left:3px solid #8b5cf6">
+        <div class="layer-tag layer-b">Layer B</div> <strong>IDN Homoglyphs</strong>
+        <div style="color:var(--text2);margin-top:4px">Unicode confusable chars — Cyrillic, Greek lookalikes. Real attacker technique</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;border-left:3px solid #3b82f6">
+        <div class="layer-tag layer-c">Layer C</div> <strong>TLD Abuse</strong>
+        <div style="color:var(--text2);margin-top:4px">100+ TLDs checked — .io, .ai, .co, .app, .dev, country TLDs</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;border-left:3px solid #ef4444">
+        <div class="layer-tag layer-d">Layer D</div> <strong>Combosquats</strong>
+        <div style="color:var(--text2);margin-top:4px">brand-login.com, signin-brand.com, brand-secure.com — 30+ keywords</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;border-left:3px solid #10b981">
+        <div class="layer-tag layer-e">Layer E</div> <strong>Bitsquatting</strong>
+        <div style="color:var(--text2);margin-top:4px">1-bit CPU error variants. Used in targeted hardware attacks</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;border-left:3px solid #f97316">
+        <div class="layer-tag layer-f">Layer F</div> <strong>Soundsquatting</strong>
+        <div style="color:var(--text2);margin-top:4px">Phonetic lookalikes — vowel swaps, phoneme substitutions</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;border-left:3px solid #06b6d4">
+        <div class="layer-tag layer-g">Layer G</div> <strong>Subdomain Abuse</strong>
+        <div style="color:var(--text2);margin-top:4px">brand.phish-site.com — monitors brand as attacker subdomain</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL: Layer Breakdown -->
+<div class="bm-panel" id="panel-layers">
+  <div class="bm-card">
+    <h3><i class="fas fa-chart-bar"></i> Findings by Layer</h3>
+    <div id="layerChart" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"></div>
+  </div>
+</div>
+
+<script>
+let _deb2;
+function debounce2(){clearTimeout(_deb2);_deb2=setTimeout(loadAll,500)}
+
+function switchTab(tab){
+  const tabs=['threats','all','generate','layers'];
+  document.querySelectorAll('.bm-tab').forEach((t,i)=>t.classList.toggle('active',tabs[i]===tab));
+  document.querySelectorAll('.bm-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  if(tab==='threats')loadThreats();
+  if(tab==='all')loadAll();
+  if(tab==='layers')loadLayers();
+}
+
+function loadStats(){
+  fetch('/api/brand-monitor/stats').then(r=>r.json()).then(d=>{
+    if(d.error)return;
+    document.getElementById('bmCritical').textContent=d.critical||0;
+    document.getElementById('bmHigh').textContent=d.high||0;
+    document.getElementById('bmLive').textContent=d.live||0;
+    document.getElementById('bmMX').textContent=d.with_mx||0;
+    document.getElementById('bmNew7').textContent=d.new_7days||0;
+    document.getElementById('bmTotal').textContent=d.total||0;
+  }).catch(()=>{});
+}
+
+function loadThreats(){
+  fetch('/api/brand-monitor/list?risk_level=HIGH&dns_only=1&limit=100')
+    .then(r=>r.json()).then(d=>{
+    const rows=d.lookalikes||[];
+    const tb=document.getElementById('threatsTable');
+    if(!rows.length){
+      tb.innerHTML='<tr><td colspan="11"><div class="bm-empty"><i class="fas fa-shield-alt"></i>No active threats — all clear</div></td></tr>';
+      return;
+    }
+    tb.innerHTML=rows.map(r=>buildRow(r,true)).join('');
+  }).catch(()=>{});
+}
+
+function loadAll(){
+  const risk=document.getElementById('filterRisk').value;
+  const dns=document.getElementById('filterDNS').value;
+  const org=document.getElementById('filterOrg2').value;
+  let url='/api/brand-monitor/list?limit=300';
+  if(risk)url+=`&risk_level=${risk}`;
+  if(dns)url+=`&dns_only=1`;
+  if(org)url+=`&org_name=${encodeURIComponent(org)}`;
+  fetch(url).then(r=>r.json()).then(d=>{
+    const rows=d.lookalikes||[];
+    document.getElementById('allCount').textContent=rows.length+' records';
+    const tb=document.getElementById('allTable');
+    if(!rows.length){tb.innerHTML='<tr><td colspan="11"><div class="bm-empty"><i class="fas fa-globe"></i>No results</div></td></tr>';return;}
+    tb.innerHTML=rows.map(r=>buildRow(r,false)).join('');
+  }).catch(()=>{});
+}
+
+function buildRow(r,showOrg){
+  const score=parseFloat(r.phishing_score||0);
+  const color=score>=8.5?'var(--red)':score>=6.5?'var(--accent)':score>=4?'var(--yellow)':'var(--text2)';
+  return `<tr>
+    <td class="mono" style="color:var(--accent2);font-weight:600">${escHtml(r.lookalike_domain||'')}</td>
+    <td class="mono" style="color:var(--text2)">${escHtml(r.original_domain||'')}</td>
+    ${showOrg?'':''}
+    <td><span class="layer-tag layer-${(r.generation_layer||'a').toLowerCase()}">${r.generation_layer||'?'}</span></td>
+    <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem;color:var(--text2)" title="${escHtml(r.mutation_type||'')}">${escHtml((r.mutation_type||'').replace(/_/g,' ').slice(0,30))}</td>
+    <td>${riskBadge(r.risk_level)}</td>
+    <td>
+      <div class="score-bar">
+        <span style="color:${color};font-family:'JetBrains Mono',monospace;font-size:.8rem;min-width:24px">${score.toFixed(1)}</span>
+        <div class="bar"><div class="fill" style="width:${score*10}%;background:${color}"></div></div>
+      </div>
+    </td>
+    <td>${r.dns_resolves?'<span class="check-icon ci-yes"><i class="fas fa-check"></i></span>':'<span class="check-icon ci-no"><i class="fas fa-times"></i></span>'}</td>
+    <td>${r.has_mx?'<span class="check-icon ci-yes"><i class="fas fa-envelope"></i></span>':'<span class="check-icon ci-no">—</span>'}</td>
+    <td>${r.has_ssl?'<span class="check-icon ci-yes"><i class="fas fa-lock"></i></span>':'<span class="check-icon ci-no">—</span>'}</td>
+    <td style="color:${(r.whois_age_days||999)<=7?'var(--red)':(r.whois_age_days||999)<=30?'var(--yellow)':'var(--text2)'}">
+      ${r.whois_age_days!=null?r.whois_age_days+'d':'—'}
+    </td>
+    <td style="color:${(r.vt_score||0)>0?'var(--red)':'var(--text2)'}">
+      ${r.vt_score!=null?`${r.vt_score}/${r.vt_total}`:'—'}
+    </td>
+  </tr>`;
+}
+
+function loadLayers(){
+  fetch('/api/brand-monitor/stats').then(r=>r.json()).then(d=>{
+    const by_layer=d.by_layer||[];
+    const max=Math.max(...by_layer.map(l=>l.cnt),1);
+    const colors={'A':'#f59e0b','B':'#8b5cf6','C':'#3b82f6','D':'#ef4444','E':'#10b981','F':'#f97316','G':'#06b6d4'};
+    const names={'A':'Typosquat','B':'IDN Homoglyph','C':'TLD Abuse','D':'Combosquat','E':'Bitsquat','F':'Soundsquat','G':'Subdomain'};
+    document.getElementById('layerChart').innerHTML=by_layer.map(l=>`
+      <div style="background:var(--bg3);border-radius:8px;padding:14px;border-top:3px solid ${colors[l.generation_layer]||'var(--accent)'}">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <span style="font-weight:600;color:var(--text);font-size:.85rem">Layer ${l.generation_layer} — ${names[l.generation_layer]||''}</span>
+          <span style="font-family:'JetBrains Mono',monospace;color:${colors[l.generation_layer]||'var(--accent)'};font-size:.9rem;font-weight:700">${l.cnt}</span>
+        </div>
+        <div style="background:var(--border);border-radius:4px;height:6px">
+          <div style="background:${colors[l.generation_layer]||'var(--accent)'};border-radius:4px;height:6px;width:${(l.cnt/max*100).toFixed(0)}%"></div>
+        </div>
+      </div>
+    `).join('');
+  }).catch(()=>{});
+}
+
+function triggerScanAll(){
+  const btn=event.target.closest('button');
+  btn.disabled=true;
+  btn.innerHTML='<div class="spin" style="width:14px;height:14px;border-width:2px"></div> Scanning...';
+  fetch('/api/brand-monitor/scan-all',{method:'POST'})
+    .then(r=>r.json()).then(d=>{
+      btn.disabled=false;btn.innerHTML='<i class="fas fa-sync"></i> Scan All Orgs';
+      loadStats();loadThreats();
+    }).catch(()=>{btn.disabled=false;btn.innerHTML='<i class="fas fa-sync"></i> Scan All Orgs';});
+}
+
+function genScan(){
+  const org=document.getElementById('genOrg').value.trim();
+  const domain=document.getElementById('genDomain').value.trim();
+  const layers=document.getElementById('genLayers').value;
+  if(!org||!domain){alert('Org and Domain are required');return;}
+  const btn=document.getElementById('btnGen');
+  const spinner=document.getElementById('genSpinner');
+  const result=document.getElementById('genResult');
+  btn.disabled=true;spinner.classList.add('show');result.style.display='none';
+  fetch('/api/brand-monitor/scan',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({org_name:org,domain,layers})
+  }).then(r=>{
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(d=>{
+    btn.disabled=false;spinner.classList.remove('show');
+    result.style.display='block';
+    if(d.error){result.style.color='var(--red)';result.textContent='Error: '+d.error;return;}
+    const s=d.result||{};
+    result.style.color='var(--green)';
+    result.textContent=[
+      s.status==='scanning' ? '⏳ SCAN STARTED (background)' : '✅ SCAN COMPLETE',``,
+      `Domain:           ${s.domain||domain}`,
+      s.message ? `Note: ${s.message}` : '',
+      `Total generated:  ${s.total_generated||0}`,
+      `Total monitored:  ${s.total_monitored||0}`,
+      `Critical found:   ${s.critical_found||0}`,
+      `High risk found:  ${s.high_found||0}`,
+    ].filter(Boolean).join('\n');
+    loadStats();loadThreats();
+  }).catch(e=>{
+    btn.disabled=false;spinner.classList.remove('show');
+    result.style.display='block';result.style.color='var(--red)';
+    result.textContent='Failed: '+e.message;
+  });
+}
+
+function riskBadge(r){
+  const m={CRITICAL:'b-critical',HIGH:'b-high',MEDIUM:'b-medium',LOW:'b-low',INFO:'b-info'};
+  return `<span class="badge ${m[r]||'b-info'}">${r||'INFO'}</span>`;
+}
+function escHtml(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  loadStats();loadThreats();
+  setInterval(loadStats,60000);
+});
+</script>
+{% endblock %}

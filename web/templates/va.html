@@ -1,0 +1,913 @@
+{% extends "base.html" %}
+{% block title %}VA Engine — V Hunt{% endblock %}
+
+{% block content %}
+
+<!-- PAGE HEADER -->
+<div class="va-header">
+  <div class="va-header-left">
+    <div class="va-eyebrow"><span class="shield-pip"></span> VULNERABILITY ASSESSMENT ENGINE</div>
+    <h1 class="va-title">VA Engine</h1>
+    <p class="va-sub">Network &middot; Web &middot; SCA &middot; Secrets &middot; Attack Paths &middot; AI Remediation</p>
+  </div>
+  <button class="btn-new-scan" onclick="openScanModal()">
+    <i class="fas fa-plus"></i> New Scan
+  </button>
+</div>
+
+<!-- STAT GRID: 3+3 -->
+<div class="va-stat-grid">
+  <div class="va-stat critical">
+    <div class="vs-icon"><i class="fas fa-circle-exclamation"></i></div>
+    <div class="vs-body">
+      <div class="vs-val" id="st-critical">—</div>
+      <div class="vs-label">Critical</div>
+    </div>
+  </div>
+  <div class="va-stat high">
+    <div class="vs-icon"><i class="fas fa-triangle-exclamation"></i></div>
+    <div class="vs-body">
+      <div class="vs-val" id="st-high">—</div>
+      <div class="vs-label">High</div>
+    </div>
+  </div>
+  <div class="va-stat medium">
+    <div class="vs-icon"><i class="fas fa-circle-dot"></i></div>
+    <div class="vs-body">
+      <div class="vs-val" id="st-medium">—</div>
+      <div class="vs-label">Medium</div>
+    </div>
+  </div>
+  <div class="va-stat">
+    <div class="vs-icon"><i class="fas fa-server"></i></div>
+    <div class="vs-body">
+      <div class="vs-val" id="st-assets">—</div>
+      <div class="vs-label">Assets Scanned</div>
+    </div>
+  </div>
+  <div class="va-stat">
+    <div class="vs-icon"><i class="fas fa-key"></i></div>
+    <div class="vs-body">
+      <div class="vs-val" id="st-secrets">—</div>
+      <div class="vs-label">Secrets Found</div>
+    </div>
+  </div>
+  <div class="va-stat">
+    <div class="vs-icon"><i class="fas fa-cube"></i></div>
+    <div class="vs-body">
+      <div class="vs-val" id="st-scans">—</div>
+      <div class="vs-label">Total Scans</div>
+    </div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="va-tabs-wrap">
+  <div class="va-tabs">
+    <button class="va-tab active" data-tab="scans"><i class="fas fa-history"></i> Scan History</button>
+    <button class="va-tab" data-tab="findings"><i class="fas fa-bug"></i> Findings</button>
+    <button class="va-tab" data-tab="sca"><i class="fas fa-cubes"></i> SCA</button>
+    <button class="va-tab" data-tab="secrets"><i class="fas fa-key"></i> Secrets</button>
+    <button class="va-tab" data-tab="paths"><i class="fas fa-route"></i> Attack Paths</button>
+  </div>
+
+  <!-- TAB: Scan History -->
+  <div class="va-tab-content active" id="tab-scans">
+    <div class="tab-toolbar">
+      <button class="btn-toolbar" onclick="loadScans()"><i class="fas fa-sync"></i> Refresh</button>
+      <span class="tab-count" id="scans-count"></span>
+      <button class="btn-toolbar-primary" onclick="openScanModal()"><i class="fas fa-plus"></i> New Scan</button>
+    </div>
+    <div id="scans-list">
+      <div class="empty-state"><i class="fas fa-crosshairs"></i><p>No scans yet &mdash; click <strong>New Scan</strong> to begin</p></div>
+    </div>
+  </div>
+
+  <!-- TAB: Findings -->
+  <div class="va-tab-content" id="tab-findings" style="display:none">
+    <div class="tab-toolbar">
+      <select id="filter-sev" class="toolbar-select" onchange="loadFindings()">
+        <option value="">All Severities</option>
+        <option value="critical">Critical</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <select id="filter-scan" class="toolbar-select" onchange="loadFindings()">
+        <option value="">All Scans</option>
+      </select>
+      <button class="btn-toolbar" onclick="loadFindings()"><i class="fas fa-sync"></i></button>
+      <span class="tab-count" id="findings-count"></span>
+    </div>
+    <div id="findings-list">
+      <div class="empty-state"><i class="fas fa-bug"></i><p>Run a scan to see findings</p></div>
+    </div>
+  </div>
+
+  <!-- TAB: SCA -->
+  <div class="va-tab-content" id="tab-sca" style="display:none">
+    <div class="tab-toolbar">
+      <span class="toolbar-hint"><i class="fas fa-info-circle"></i> Provide a project path when scanning to detect vulnerable dependencies</span>
+      <span class="tab-count" id="sca-count"></span>
+    </div>
+    <div id="sca-list">
+      <div class="empty-state"><i class="fas fa-cubes"></i><p>No SCA results &mdash; scan with a project path set</p></div>
+    </div>
+  </div>
+
+  <!-- TAB: Secrets -->
+  <div class="va-tab-content" id="tab-secrets" style="display:none">
+    <div class="tab-toolbar">
+      <span class="toolbar-hint"><i class="fas fa-info-circle"></i> 15 pattern types: AWS keys, JWT, GitHub tokens, DB URLs and more</span>
+      <span class="tab-count" id="secrets-count"></span>
+    </div>
+    <div id="secrets-list">
+      <div class="empty-state"><i class="fas fa-key"></i><p>No secrets found &mdash; scan with a code path set</p></div>
+    </div>
+  </div>
+
+  <!-- TAB: Attack Paths -->
+  <div class="va-tab-content" id="tab-paths" style="display:none">
+    <div class="tab-toolbar">
+      <span class="toolbar-hint"><i class="fas fa-info-circle"></i> Attack paths are generated during Full scans</span>
+      <span class="tab-count" id="paths-count"></span>
+    </div>
+    <div id="paths-list">
+      <div class="empty-state"><i class="fas fa-route"></i><p>No attack paths &mdash; run a Full scan to generate exploit chains</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- FINDING DETAIL MODAL -->
+<div id="finding-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow" id="modal-sev-label">Finding Detail</div>
+        <h3 id="modal-title" style="margin:0;font-size:1rem"></h3>
+      </div>
+      <button class="modal-close" onclick="document.getElementById('finding-modal').style.display='none'"><i class="fas fa-times"></i></button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<!-- NEW SCAN MODAL -->
+<div id="scan-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeScanModal()">
+  <div class="modal-box scan-modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">4-TIER ASSESSMENT</div>
+        <h3 style="margin:0;font-size:1rem"><i class="fas fa-crosshairs"></i> New Vulnerability Scan</h3>
+      </div>
+      <button class="modal-close" onclick="closeScanModal()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Target -->
+      <div class="scan-field">
+        <label>Target <span class="req">*</span></label>
+        <input type="text" id="scan-target" class="scan-input" placeholder="192.168.1.1 or https://example.com" autofocus />
+        <div class="field-hint">IP address for network scan &middot; URL for web scan</div>
+      </div>
+
+      <!-- Scan type -->
+      <div class="scan-field">
+        <label>Scan Type</label>
+        <div class="scan-type-row">
+          <button class="scan-type-btn active" data-type="network" onclick="setScanType('network',this)">
+            <i class="fas fa-network-wired"></i>
+            <strong>Network</strong>
+            <small>38 ports &middot; banners &middot; CVE match</small>
+          </button>
+          <button class="scan-type-btn" data-type="web" onclick="setScanType('web',this)">
+            <i class="fas fa-globe"></i>
+            <strong>Web App</strong>
+            <small>Headers &middot; TLS &middot; exposed paths</small>
+          </button>
+          <button class="scan-type-btn" data-type="full" onclick="setScanType('full',this)">
+            <i class="fas fa-layer-group"></i>
+            <strong>Full Scan</strong>
+            <small>All tiers &middot; attack paths &middot; EASM</small>
+          </button>
+        </div>
+        <input type="hidden" id="scan-type-val" value="network" />
+      </div>
+
+      <!-- Tier breakdown -->
+      <div class="tier-breakdown">
+        <div class="tier-row"><span class="tier-tag t1">T1</span><span>Port scan + banners + CVE correlation + CVSS v4 + EPSS + Compliance mapping</span></div>
+        <div class="tier-row"><span class="tier-tag t2">T2</span><span>RBVM threat intel + patch gap + SCA (requirements.txt/package.json) + Secret scanner</span></div>
+        <div class="tier-row"><span class="tier-tag t3">T3</span><span>Attack path mapping + EASM external discovery + identity exposure</span></div>
+        <div class="tier-row"><span class="tier-tag t4">T4</span><span>AI remediation: Groq generates &rarr; Gemini validates (hallucination reduction)</span></div>
+      </div>
+
+      <!-- Optional paths -->
+      <div class="scan-optional-row">
+        <div class="scan-field">
+          <label>SCA Path <span class="opt-tag">Optional</span></label>
+          <input type="text" id="scan-sca" class="scan-input" placeholder="/path/to/project" />
+        </div>
+        <div class="scan-field">
+          <label>Secret Scan Path <span class="opt-tag">Optional</span></label>
+          <input type="text" id="scan-secret" class="scan-input" placeholder="/path/to/codebase" />
+        </div>
+      </div>
+
+      <!-- AI toggle -->
+      <label class="ai-toggle-row">
+        <span class="toggle-wrap">
+          <input type="checkbox" id="scan-ai" checked />
+          <span class="tgl-track"><span class="tgl-thumb"></span></span>
+        </span>
+        <span>
+          <strong>AI Remediation</strong>
+          <small>Groq generates fix &rarr; Gemini validates &middot; Ansible snippets &middot; Dual-provider</small>
+        </span>
+      </label>
+
+      <!-- Progress (hidden until scan starts) -->
+      <div id="scan-progress" style="display:none">
+        <div class="prog-header">
+          <span id="prog-label"><i class="fas fa-spinner fa-spin"></i> Initializing...</span>
+          <span id="prog-pct">0%</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+        <div class="prog-log" id="prog-log"></div>
+      </div>
+
+      <!-- Result summary (hidden until done) -->
+      <div id="scan-result" style="display:none" class="scan-result-box">
+        <div class="sr-header"><i class="fas fa-check-circle"></i> Scan Complete</div>
+        <div class="sr-grid" id="sr-grid"></div>
+        <div class="sr-actions">
+          <button class="btn-sr" onclick="closeScanModal();activateTab('findings')">View Findings</button>
+          <button class="btn-sr" onclick="closeScanModal();activateTab('paths')">Attack Paths</button>
+          <button class="btn-sr" onclick="closeScanModal();activateTab('sca')">SCA Results</button>
+        </div>
+      </div>
+
+      <div class="scan-footer-btns" id="scan-launch-area">
+        <button class="btn-cancel" onclick="closeScanModal()">Cancel</button>
+        <button class="btn-launch" id="btn-launch" onclick="launchScan()">
+          <i class="fas fa-play"></i> Start Scan
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+/* ── Header ───────────────────────────────────────── */
+.va-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;gap:1rem;flex-wrap:wrap}
+.va-eyebrow{font-size:0.65rem;font-weight:700;letter-spacing:0.14em;color:var(--muted);text-transform:uppercase;margin-bottom:0.35rem;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:0.5rem}
+.shield-pip{width:6px;height:6px;background:var(--accent);border-radius:50%;display:inline-block}
+.va-title{font-size:1.75rem;font-weight:800;margin:0 0 0.25rem;color:var(--text);letter-spacing:-0.02em}
+.va-sub{color:var(--muted);font-size:0.8rem;margin:0}
+.btn-new-scan{display:flex;align-items:center;gap:0.5rem;padding:0.65rem 1.25rem;background:linear-gradient(135deg,#ff4500,#ff6b35);color:#fff;border:none;border-radius:8px;font-size:0.88rem;font-weight:700;cursor:pointer;letter-spacing:0.03em;transition:opacity 0.2s;white-space:nowrap;align-self:flex-start}
+.btn-new-scan:hover{opacity:0.88}
+
+/* ── Stat grid ────────────────────────────────────── */
+.va-stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.65rem;margin-bottom:1.1rem}
+@media(max-width:900px){.va-stat-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.va-stat-grid{grid-template-columns:repeat(2,1fr)}}
+.va-stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:0.9rem 1rem;display:flex;align-items:center;gap:0.75rem;position:relative;overflow:hidden}
+.va-stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:transparent}
+.va-stat.critical::before{background:#ff4444}
+.va-stat.high::before{background:#ff8800}
+.va-stat.medium::before{background:#ffcc00}
+.vs-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:0.95rem;background:rgba(255,255,255,0.04);color:var(--muted);flex-shrink:0}
+.va-stat.critical .vs-icon{background:rgba(255,68,68,0.1);color:#ff4444}
+.va-stat.high .vs-icon{background:rgba(255,136,0,0.1);color:#ff8800}
+.va-stat.medium .vs-icon{background:rgba(255,204,0,0.1);color:#ffcc00}
+.vs-val{font-size:1.7rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--text);line-height:1}
+.va-stat.critical .vs-val{color:#ff4444}
+.va-stat.high .vs-val{color:#ff8800}
+.va-stat.medium .vs-val{color:#ffcc00}
+.vs-label{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-top:0.12rem}
+
+/* ── Tabs ─────────────────────────────────────────── */
+.va-tabs-wrap{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.va-tabs{display:flex;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.va-tabs::-webkit-scrollbar{display:none}
+.va-tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);padding:0.75rem 1.1rem;font-size:0.8rem;cursor:pointer;white-space:nowrap;transition:all 0.18s;display:flex;align-items:center;gap:0.35rem}
+.va-tab:hover{color:var(--text);background:rgba(255,255,255,0.02)}
+.va-tab.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(255,69,0,0.04);font-weight:600}
+.va-tab-content{padding:0.9rem 1rem}
+
+/* ── Toolbar ──────────────────────────────────────── */
+.tab-toolbar{display:flex;align-items:center;gap:0.45rem;margin-bottom:0.8rem;flex-wrap:wrap}
+.toolbar-select{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.35rem 0.55rem;border-radius:6px;font-size:0.78rem}
+.btn-toolbar{padding:0.35rem 0.75rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);color:var(--muted);border-radius:6px;cursor:pointer;font-size:0.78rem;transition:all 0.18s}
+.btn-toolbar:hover{color:var(--text);border-color:var(--accent)}
+.btn-toolbar-primary{margin-left:auto;padding:0.35rem 0.85rem;background:rgba(255,69,0,0.12);border:1px solid rgba(255,69,0,0.3);color:var(--accent);border-radius:6px;cursor:pointer;font-size:0.78rem;font-weight:600}
+.tab-count{font-size:0.72rem;color:var(--muted);margin-left:auto}
+.toolbar-hint{font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:0.35rem}
+
+/* ── Results ──────────────────────────────────────── */
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--muted)}
+.empty-state i{font-size:1.8rem;opacity:0.2;display:block;margin-bottom:0.5rem}
+.empty-state p{margin:0;font-size:0.82rem}
+.empty-state strong{color:var(--accent)}
+
+/* Scan row */
+.scan-row{background:var(--bg);border:1px solid var(--border);border-radius:8px;margin-bottom:0.45rem;display:flex;align-items:center;transition:border-color 0.18s,opacity 0.3s,transform 0.3s}
+.scan-row:hover{border-color:var(--accent)}
+.scan-row-main{display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:0.75rem;padding:0.75rem 1rem;flex:1;cursor:pointer;min-width:0}
+.scan-type-badge{font-size:0.6rem;padding:2px 6px;border-radius:3px;font-weight:700;font-family:'JetBrains Mono',monospace;background:rgba(255,69,0,0.1);color:var(--accent);border:1px solid rgba(255,69,0,0.2);text-transform:uppercase}
+.scan-target{font-family:'JetBrains Mono',monospace;font-size:0.83rem;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scan-status-badge{font-size:0.65rem;padding:2px 7px;border-radius:3px;font-family:'JetBrains Mono',monospace;font-weight:700}
+.status-complete{background:rgba(100,200,100,0.12);color:#64c864;border:1px solid rgba(100,200,100,0.25)}
+.status-error{background:rgba(255,68,68,0.12);color:#ff4444;border:1px solid rgba(255,68,68,0.25)}
+.status-running{background:rgba(255,165,0,0.12);color:#ffa500;border:1px solid rgba(255,165,0,0.25)}
+.scan-sev-badges{display:flex;gap:0.3rem}
+.sev-mini{font-size:0.68rem;font-weight:700;font-family:'JetBrains Mono',monospace}
+.sev-mini.c{color:#ff4444}.sev-mini.h{color:#ff8800}.sev-mini.m{color:#ffcc00}
+.scan-time{font-size:0.7rem;color:var(--muted);white-space:nowrap}
+.btn-delete-scan{flex-shrink:0;width:34px;height:100%;min-height:42px;background:none;border:none;border-left:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:0.78rem;transition:all 0.18s;border-radius:0 8px 8px 0;padding:0 10px}
+.btn-delete-scan:hover{color:#ff4444;background:rgba(255,68,68,0.08)}
+.btn-delete-scan:disabled{opacity:0.4;cursor:not-allowed}
+
+/* Finding card */
+.finding-card{background:var(--bg);border:1px solid var(--border);border-left:3px solid transparent;border-radius:8px;padding:0.75rem 1rem;margin-bottom:0.4rem;cursor:pointer;transition:border-color 0.18s}
+.finding-card:hover{border-color:var(--accent)}
+.finding-card.sev-critical{border-left-color:#ff4444}
+.finding-card.sev-high{border-left-color:#ff8800}
+.finding-card.sev-medium{border-left-color:#ffcc00}
+.finding-card.sev-low{border-left-color:#64c864}
+.finding-top{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.3rem}
+.finding-title{font-size:0.85rem;font-weight:600;color:var(--text);flex:1;min-width:0;line-height:1.4}
+.finding-badges{display:flex;align-items:center;gap:0.3rem;flex-wrap:wrap;margin-bottom:0.25rem}
+.sev-chip{font-size:0.62rem;font-weight:700;padding:2px 6px;border-radius:3px;font-family:'JetBrains Mono',monospace;flex-shrink:0;text-transform:uppercase}
+.sev-chip-critical{background:rgba(255,68,68,0.15);color:#ff4444;border:1px solid rgba(255,68,68,0.3)}
+.sev-chip-high{background:rgba(255,136,0,0.15);color:#ff8800;border:1px solid rgba(255,136,0,0.3)}
+.sev-chip-medium{background:rgba(255,204,0,0.15);color:#ffcc00;border:1px solid rgba(255,204,0,0.3)}
+.sev-chip-low{background:rgba(100,200,100,0.12);color:#64c864;border:1px solid rgba(100,200,100,0.25)}
+.badge-cve{font-family:'JetBrains Mono',monospace;font-size:0.68rem;background:rgba(255,69,0,0.1);color:var(--accent);padding:1px 5px;border-radius:3px}
+.badge-cvss{font-family:'JetBrains Mono',monospace;font-size:0.68rem;background:rgba(255,255,255,0.05);color:var(--text);padding:1px 5px;border-radius:3px}
+.badge-exploit{font-size:0.62rem;padding:1px 5px;border-radius:3px;background:rgba(255,68,68,0.12);color:#ff4444;border:1px solid rgba(255,68,68,0.25)}
+.finding-meta{font-size:0.72rem;color:var(--muted);margin-top:0.25rem;display:flex;gap:0.75rem;flex-wrap:wrap}
+
+/* SCA row */
+.sca-row{display:flex;align-items:center;gap:0.65rem;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:0.6rem 0.9rem;margin-bottom:0.35rem}
+.sca-pkg{font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:var(--text);flex:1}
+.sca-ver{font-size:0.72rem;color:var(--muted)}
+.sca-fix{font-size:0.72rem;color:#64c864}
+
+/* Secret row */
+.secret-row{display:flex;align-items:center;gap:0.65rem;background:var(--bg);border:1px solid var(--border);border-left:3px solid #ff8800;border-radius:7px;padding:0.6rem 0.9rem;margin-bottom:0.35rem}
+.secret-type{font-size:0.72rem;font-weight:700;color:#ff8800;font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.secret-val{font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.secret-path{font-size:0.68rem;color:var(--muted)}
+
+/* Attack path */
+.path-card{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.85rem 1rem;margin-bottom:0.45rem}
+.path-risk-badge{float:right;font-size:0.7rem;font-weight:700;font-family:'JetBrains Mono',monospace;padding:2px 7px;border-radius:3px}
+.path-risk-high{background:rgba(255,68,68,0.12);color:#ff4444;border:1px solid rgba(255,68,68,0.25)}
+.path-risk-med{background:rgba(255,165,0,0.12);color:#ffa500;border:1px solid rgba(255,165,0,0.25)}
+.path-desc{font-size:0.8rem;color:var(--text);line-height:1.5;margin-top:0.35rem}
+
+/* ── Modals ───────────────────────────────────────── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:12px;width:100%;max-width:580px;max-height:90vh;overflow-y:auto}
+.scan-modal-box{max-width:640px}
+.modal-header{display:flex;align-items:flex-start;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card);z-index:1}
+.modal-eyebrow{font-size:0.6rem;font-weight:700;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-bottom:0.2rem;font-family:'JetBrains Mono',monospace}
+.modal-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:0.25rem}
+.modal-close:hover{color:var(--text)}
+.modal-body{padding:1.25rem}
+
+/* Scan form */
+.scan-field{margin-bottom:0.9rem}
+.scan-field label{display:block;font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.3rem;font-weight:600}
+.req{color:#ff4444}
+.opt-tag{font-size:0.6rem;font-weight:400;text-transform:none;letter-spacing:0;background:var(--bg);color:var(--muted);padding:1px 4px;border-radius:3px;border:1px solid var(--border);vertical-align:middle;margin-left:0.2rem}
+.scan-input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.55rem 0.75rem;border-radius:7px;font-family:'JetBrains Mono',monospace;font-size:0.85rem;box-sizing:border-box;transition:border-color 0.18s}
+.scan-input:focus{outline:none;border-color:var(--accent)}
+.field-hint{font-size:0.7rem;color:var(--muted);margin-top:0.25rem}
+
+.scan-type-row{display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin-bottom:0.5rem}
+.scan-type-btn{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.75rem 0.5rem;cursor:pointer;text-align:center;transition:all 0.18s;display:flex;flex-direction:column;align-items:center;gap:0.2rem}
+.scan-type-btn i{font-size:1.1rem;color:var(--muted);margin-bottom:0.1rem}
+.scan-type-btn strong{font-size:0.8rem;color:var(--text);display:block}
+.scan-type-btn small{font-size:0.65rem;color:var(--muted);line-height:1.3}
+.scan-type-btn.active{border-color:var(--accent);background:rgba(255,69,0,0.07)}
+.scan-type-btn.active i{color:var(--accent)}
+.scan-type-btn.active strong{color:var(--accent)}
+
+.tier-breakdown{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.75rem;margin-bottom:0.9rem}
+.tier-row{display:flex;align-items:baseline;gap:0.6rem;padding:0.22rem 0;font-size:0.75rem;color:var(--muted);line-height:1.4}
+.tier-tag{font-size:0.6rem;font-weight:700;padding:1px 5px;border-radius:3px;font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.t1{background:rgba(255,69,0,0.12);color:#ff4500;border:1px solid rgba(255,69,0,0.2)}
+.t2{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.t3{background:rgba(255,165,0,0.12);color:#ffa500;border:1px solid rgba(255,165,0,0.2)}
+.t4{background:rgba(100,200,100,0.12);color:#64c864;border:1px solid rgba(100,200,100,0.2)}
+
+.scan-optional-row{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:0.9rem}
+@media(max-width:500px){.scan-optional-row{grid-template-columns:1fr}}
+.scan-optional-row .scan-field{margin-bottom:0}
+
+.ai-toggle-row{display:flex;align-items:flex-start;gap:0.65rem;cursor:pointer;padding:0.75rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;margin-bottom:0.9rem}
+.ai-toggle-row input{display:none}
+.toggle-wrap{flex-shrink:0;margin-top:2px}
+.tgl-track{width:34px;height:18px;background:var(--border);border-radius:9px;position:relative;display:block;transition:background 0.2s}
+.ai-toggle-row input:checked+.tgl-track{background:var(--accent)}
+.tgl-thumb{position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:left 0.2s}
+.ai-toggle-row input:checked+.tgl-track .tgl-thumb{left:18px}
+.ai-toggle-row strong{display:block;font-size:0.83rem;color:var(--text)}
+.ai-toggle-row small{font-size:0.7rem;color:var(--muted)}
+
+.prog-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;font-size:0.8rem;color:var(--text)}
+.prog-track{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:0.5rem}
+.prog-fill{height:100%;background:linear-gradient(90deg,#ff4500,#ff6b35);border-radius:2px;transition:width 0.4s}
+.prog-log{font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--muted);max-height:80px;overflow-y:auto}
+.prog-log .ok{color:#64c864}.prog-log .warn{color:#ffa500}
+
+.scan-result-box{background:rgba(100,200,100,0.05);border:1px solid rgba(100,200,100,0.2);border-radius:8px;padding:1rem;margin-bottom:0.9rem}
+.sr-header{display:flex;align-items:center;gap:0.5rem;font-weight:700;color:#64c864;margin-bottom:0.75rem;font-size:0.9rem}
+.sr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:0.5rem;margin-bottom:0.75rem}
+.sr-stat{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:0.55rem 0.65rem;text-align:center}
+.sr-val{font-size:1.3rem;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--text)}
+.sr-val.c{color:#ff4444}.sr-val.h{color:#ff8800}
+.sr-lbl{font-size:0.65rem;color:var(--muted);text-transform:uppercase}
+.sr-actions{display:flex;gap:0.5rem;flex-wrap:wrap}
+.btn-sr{padding:0.4rem 0.85rem;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;cursor:pointer;font-size:0.78rem;transition:all 0.18s}
+.btn-sr:hover{border-color:var(--accent);color:var(--accent)}
+
+.scan-footer-btns{display:flex;gap:0.5rem;justify-content:flex-end;margin-top:0.5rem}
+.btn-cancel{padding:0.6rem 1.1rem;background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:7px;cursor:pointer;font-size:0.85rem;transition:all 0.18s}
+.btn-cancel:hover{color:var(--text)}
+.btn-launch{padding:0.6rem 1.4rem;background:linear-gradient(135deg,#ff4500,#ff6b35);color:#fff;border:none;border-radius:7px;font-size:0.88rem;font-weight:700;cursor:pointer;letter-spacing:0.03em;transition:opacity 0.2s;display:flex;align-items:center;gap:0.45rem}
+.btn-launch:hover{opacity:0.88}
+.btn-launch:disabled{opacity:0.45;cursor:not-allowed}
+
+/* Finding modal */
+.modal-section{margin-bottom:1rem}
+.modal-section h4{font-size:0.68rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin:0 0 0.45rem;font-weight:700}
+.meta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:0.45rem;margin-bottom:1rem}
+.meta-item{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.5rem 0.65rem}
+.meta-item label{font-size:0.62rem;color:var(--muted);display:block;text-transform:uppercase;margin-bottom:0.1rem}
+.meta-item span{font-size:0.82rem;color:var(--text);font-family:'JetBrains Mono',monospace}
+.desc-box{font-size:0.82rem;color:var(--text);line-height:1.6;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.65rem 0.75rem}
+.remediation-box{font-size:0.78rem;color:var(--text);line-height:1.6;background:var(--bg);border:1px solid rgba(100,200,100,0.25);border-left:3px solid #64c864;border-radius:6px;padding:0.65rem 0.75rem;white-space:pre-wrap;font-family:'JetBrains Mono',monospace}
+.compliance-chips{display:flex;flex-wrap:wrap;gap:0.3rem}
+.comp-chip{font-size:0.62rem;padding:2px 6px;border-radius:3px;background:rgba(255,69,0,0.08);color:var(--accent);border:1px solid rgba(255,69,0,0.18)}
+.exploit-warning{display:flex;align-items:center;gap:0.5rem;background:rgba(255,68,68,0.07);border:1px solid rgba(255,68,68,0.25);border-radius:6px;padding:0.5rem 0.75rem;font-size:0.8rem;color:#ff4444;margin-bottom:1rem}
+.modal-sev-label-critical{color:#ff4444}
+.modal-sev-label-high{color:#ff8800}
+.modal-sev-label-medium{color:#ffcc00}
+.modal-sev-label-low{color:#64c864}
+</style>
+
+{%- raw -%}
+<script>
+// ── Tab switching ─────────────────────────────────────────────────
+document.querySelectorAll('.va-tab').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    document.querySelectorAll('.va-tab').forEach(function(t){t.classList.remove('active');});
+    document.querySelectorAll('.va-tab-content').forEach(function(c){c.style.display='none';});
+    btn.classList.add('active');
+    var tid=btn.getAttribute('data-tab');
+    var el=document.getElementById('tab-'+tid);
+    if(el) el.style.display='';
+    if(tid==='scans')    loadScans();
+    if(tid==='findings') loadFindings();
+    if(tid==='sca')      loadLastSCA();
+    if(tid==='secrets')  loadLastSecrets();
+    if(tid==='paths')    loadLastPaths();
+  });
+});
+function activateTab(tid){
+  var b=document.querySelector('.va-tab[data-tab="'+tid+'"]');
+  if(b) b.click();
+}
+
+// ── Scan type selector ────────────────────────────────────────────
+function setScanType(type, el){
+  document.querySelectorAll('.scan-type-btn').forEach(function(b){b.classList.remove('active');});
+  el.classList.add('active');
+  document.getElementById('scan-type-val').value=type;
+}
+
+// ── Modal ─────────────────────────────────────────────────────────
+var lastScanId=null;
+function openScanModal(){
+  document.getElementById('scan-modal').style.display='flex';
+  document.getElementById('scan-progress').style.display='none';
+  document.getElementById('scan-result').style.display='none';
+  document.getElementById('scan-launch-area').style.display='flex';
+  document.getElementById('scan-target').focus();
+}
+function closeScanModal(){
+  document.getElementById('scan-modal').style.display='none';
+}
+
+// ── Launch scan ───────────────────────────────────────────────────
+async function launchScan(){
+  var target=document.getElementById('scan-target').value.trim();
+  if(!target){
+    document.getElementById('scan-target').focus();
+    document.getElementById('scan-target').style.borderColor='#ff4444';
+    setTimeout(function(){document.getElementById('scan-target').style.borderColor='';},2000);
+    return;
+  }
+  var btn=document.getElementById('btn-launch');
+  btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Scanning...';
+  document.getElementById('scan-progress').style.display='';
+  document.getElementById('scan-result').style.display='none';
+  setP(5,'Initializing scan engine...');
+
+  var payload={
+    target:target,
+    scan_type:document.getElementById('scan-type-val').value,
+    sca_path:document.getElementById('scan-sca').value.trim()||null,
+    secret_path:document.getElementById('scan-secret').value.trim()||null,
+    ai_remediation:document.getElementById('scan-ai').checked
+  };
+
+  try{
+    setP(15,'Connecting to target...');
+    var resp=await fetch('/api/va/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    setP(40,'Scanning ports and services...');
+    var data=await resp.json();
+    if(data.error) throw new Error(data.error);
+    setP(65,'Correlating CVEs and threat intel...');
+    await sleep(500);
+    setP(85,'Generating AI remediation...');
+    await sleep(500);
+    setP(100,'Scan complete');
+    lastScanId=data.scan_id;  // integer e.g. 6
+    showResult(data);
+    loadStats();
+    loadScans();  // rebuilds filter dropdown from fresh API data
+  }catch(e){
+    plog('ERROR: '+e.message,'warn');
+    setP(0,'Scan failed — '+e.message);
+  }
+  btn.disabled=false; btn.innerHTML='<i class="fas fa-play"></i> Start Scan';
+}
+
+function setP(pct,msg){
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-pct').textContent=pct+'%';
+  document.getElementById('prog-label').textContent=msg;
+  plog(msg,pct===100?'ok':'');
+}
+function plog(msg,cls){
+  var log=document.getElementById('prog-log');
+  var d=document.createElement('div'); if(cls) d.className=cls;
+  d.textContent='['+new Date().toLocaleTimeString()+'] '+msg;
+  log.appendChild(d); log.scrollTop=log.scrollHeight;
+}
+function showResult(data){
+  document.getElementById('scan-result').style.display='';
+  document.getElementById('scan-launch-area').style.display='none';
+  var g=document.getElementById('sr-grid');
+  // API returns data.summary.{total,critical,high,medium,low}
+  // Also data.findings[] array directly
+  var summ=data.summary||{};
+  var findings=data.findings||[];
+  var stats=[
+    {v:summ.total||findings.length||0,        l:'Findings',  c:''},
+    {v:summ.critical||0,                       l:'Critical',  c:'c'},
+    {v:summ.high||0,                           l:'High',      c:'h'},
+    {v:summ.medium||0,                         l:'Medium',    c:''},
+    {v:(data.network&&data.network.open_ports)?data.network.open_ports.length:0, l:'Open Ports', c:''},
+    {v:(data.sca||[]).length,                  l:'SCA Vulns', c:''}
+  ];
+  g.innerHTML=stats.map(function(s){
+    return '<div class="sr-stat"><div class="sr-val '+s.c+'">'+s.v+'</div><div class="sr-lbl">'+s.l+'</div></div>';
+  }).join('');
+}
+
+// ── Data loaders ──────────────────────────────────────────────────
+async function loadScans(){
+  try{
+    var data=await fetch('/api/va/scans').then(function(r){return r.json();});
+    var scans=data.scans||[];
+    document.getElementById('scans-count').textContent=scans.length+' scans';
+    var list=document.getElementById('scans-list');
+
+    // Populate filter dropdown — scan_id is an integer
+    var sel=document.getElementById('filter-scan');
+    sel.innerHTML='<option value="">All Scans</option>';
+    scans.forEach(function(s){
+      sel.innerHTML+='<option value="'+s.scan_id+'">'+esc(s.target)+' (#'+s.scan_id+')</option>';
+    });
+
+    if(!scans.length){
+      list.innerHTML=empt('fas fa-crosshairs','No scans yet &mdash; click <strong>New Scan</strong> to begin');
+      return;
+    }
+    list.innerHTML=scans.map(function(s){
+      var sCls=s.status==='completed'?'status-complete':(s.status==='error'?'status-error':'status-running');
+      var crit=s.critical_count||0; var high=s.high_count||0; var med=s.medium_count||0;
+      return '<div class="scan-row" id="scan-row-'+s.scan_id+'">'+
+        '<div class="scan-row-main" onclick="drillScan('+s.scan_id+')">'+
+        '<span class="scan-type-badge">'+esc(s.scan_type)+'</span>'+
+        '<span class="scan-target">'+esc(s.target)+'</span>'+
+        '<span class="scan-status-badge '+sCls+'">'+esc(s.status)+'</span>'+
+        '<div class="scan-sev-badges">'+
+        (crit?'<span class="sev-mini c">'+crit+' C</span>':'')+
+        (high?'<span class="sev-mini h">'+high+' H</span>':'')+
+        (med?'<span class="sev-mini m">'+med+' M</span>':'')+
+        '</div>'+
+        '<span class="scan-time">'+fd(s.started_at)+'</span>'+
+        '</div>'+
+        '<button class="btn-delete-scan" title="Delete scan" onclick="deleteScan('+s.scan_id+',\''+esc(s.target)+'\',event)">'+
+        '<i class="fas fa-trash-alt"></i></button>'+
+        '</div>';
+    }).join('');
+  }catch(e){document.getElementById('scans-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+
+async function loadFindings(){
+  var sev=document.getElementById('filter-sev').value;
+  var sid=document.getElementById('filter-scan').value;
+  var url='/api/va/findings?limit=200'+(sev?'&severity='+sev.toUpperCase():'')+(sid?'&scan_id='+sid:'');
+  try{
+    var data=await fetch(url).then(function(r){return r.json();});
+    var findings=data.findings||[];
+    document.getElementById('findings-count').textContent=findings.length+' findings';
+    var list=document.getElementById('findings-list');
+    if(!findings.length){
+      list.innerHTML=empt('fas fa-shield-check','No findings match your filters');
+      return;
+    }
+    list.innerHTML=findings.map(function(f){
+      // severity from DB is uppercase: CRITICAL, HIGH, MEDIUM, LOW
+      var sevRaw=(f.severity||'LOW');
+      var sevLow=sevRaw.toLowerCase();
+      var exploit=(f.exploit_available===1||f.exploit_available===true)?'<span class="badge-exploit"><i class="fas fa-bolt"></i> Exploit</span>':'';
+      var wild=(f.in_wild===1||f.in_wild===true)?'<span class="badge-exploit">In Wild</span>':'';
+      var severityChip='<span class="sev-chip sev-chip-'+sevLow+'">'+sevRaw+'</span>';
+      return '<div class="finding-card sev-'+sevLow+'" onclick="showFinding(this)">'+
+        '<script type="application/json" class="finding-data">'+JSON.stringify(f)+'</scr'+'ipt>'+
+        '<div class="finding-top">'+
+        severityChip+
+        '<span class="finding-title">'+esc(f.title||f.cve_id||'Finding')+'</span>'+
+        '</div>'+
+        '<div class="finding-badges">'+
+        (f.cve_id?'<span class="badge-cve">'+esc(f.cve_id)+'</span>':'')+
+        (f.cvss4_score?'<span class="badge-cvss">CVSS '+f.cvss4_score+'</span>':'')+
+        (f.epss_score?'<span class="badge-cvss">EPSS '+((f.epss_score||0)*100).toFixed(1)+'%</span>':'')+
+        exploit+wild+
+        '</div>'+
+        '<div class="finding-meta">'+
+        (f.host?'<span><i class="fas fa-server" style="margin-right:3px;opacity:0.5"></i>'+esc(f.host)+(f.port?':'+f.port:'')+'</span>':'')+
+        (f.service&&f.service.trim()?'<span>'+esc(f.service)+'</span>':'')+
+        '<span style="margin-left:auto;font-size:0.68rem;color:var(--muted)">Scan #'+f.scan_id+'</span>'+
+        '</div>'+
+        '</div>';
+    }).join('');
+  }catch(e){document.getElementById('findings-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+
+async function loadLastSCA(){
+  if(!lastScanId){document.getElementById('sca-list').innerHTML=empt('fas fa-cubes','Run a scan with an SCA path to see results');return;}
+  try{
+    var data=await fetch('/api/va/sca/'+lastScanId).then(function(r){return r.json();});
+    var res=data.sca_results||[];
+    document.getElementById('sca-count').textContent=res.length+' packages';
+    var list=document.getElementById('sca-list');
+    if(!res.length){list.innerHTML=empt('fas fa-check-circle','No vulnerable dependencies found');return;}
+    list.innerHTML=res.map(function(r){
+      var sev=(r.severity||'low').toLowerCase();
+      return '<div class="sca-row finding-card sev-'+sev+'">'+
+        '<span class="sca-pkg">'+esc(r.package_name)+'</span>'+
+        '<span class="sca-ver">v'+esc(r.version||'?')+'</span>'+
+        (r.cve_id?'<span class="badge-cve">'+esc(r.cve_id)+'</span>':'')+
+        (r.fixed_version?'<span class="sca-fix">Fix: v'+esc(r.fixed_version)+'</span>':'')+
+        '</div>';
+    }).join('');
+  }catch(e){document.getElementById('sca-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+
+async function loadLastSecrets(){
+  if(!lastScanId){document.getElementById('secrets-list').innerHTML=empt('fas fa-key','Run a scan with a secret scan path');return;}
+  try{
+    var data=await fetch('/api/va/secrets/'+lastScanId).then(function(r){return r.json();});
+    var res=data.secrets||[];
+    document.getElementById('secrets-count').textContent=res.length+' secrets';
+    var list=document.getElementById('secrets-list');
+    if(!res.length){list.innerHTML=empt('fas fa-check-circle','No secrets found — good hygiene!');return;}
+    list.innerHTML=res.map(function(s){
+      return '<div class="secret-row">'+
+        '<span class="secret-type">'+esc(s.secret_type||'SECRET')+'</span>'+
+        '<span class="secret-val">'+esc(s.masked_value||'[masked]')+'</span>'+
+        '<span class="secret-path">'+esc(s.file_path||'')+(s.line_number?':'+s.line_number:'')+'</span>'+
+        '</div>';
+    }).join('');
+  }catch(e){document.getElementById('secrets-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+
+async function loadLastPaths(){
+  if(!lastScanId){document.getElementById('paths-list').innerHTML=empt('fas fa-route','Run a Full scan to generate attack paths');return;}
+  try{
+    var data=await fetch('/api/va/attack-paths/'+lastScanId).then(function(r){return r.json();});
+    var paths=data.attack_paths||[];
+    document.getElementById('paths-count').textContent=paths.length+' paths';
+    var list=document.getElementById('paths-list');
+    if(!paths.length){list.innerHTML=empt('fas fa-check-circle','No attack paths generated');return;}
+    list.innerHTML=paths.map(function(p){
+      var riskScore=p.risk_score||0;
+      var rCls=riskScore>=7?'path-risk-high':'path-risk-med';
+      return '<div class="path-card">'+
+        '<span class="path-risk-badge '+rCls+'">Risk '+riskScore+'</span>'+
+        '<strong style="font-size:0.82rem">Attack Path</strong>'+
+        '<div class="path-desc">'+esc(p.description||'No description')+'</div>'+
+        '</div>';
+    }).join('');
+  }catch(e){document.getElementById('paths-list').innerHTML=empt('fas fa-exclamation-triangle',e.message);}
+}
+
+// ── Drill into scan ───────────────────────────────────────────────
+function drillScan(scanId){
+  lastScanId=scanId;
+  document.getElementById('filter-scan').value=String(scanId);
+  activateTab('findings');
+}
+
+// ── Delete scan ───────────────────────────────────────────────────
+async function deleteScan(scanId, target, evt){
+  evt.stopPropagation();
+  if(!confirm('Delete scan #'+scanId+' ('+target+') and all its findings?\nThis cannot be undone.')) return;
+
+  var btn=evt.currentTarget;
+  btn.innerHTML='<i class="fas fa-spinner fa-spin"></i>';
+  btn.disabled=true;
+
+  try{
+    var resp=await fetch('/api/va/scan/'+scanId,{method:'DELETE'});
+    var data=await resp.json();
+    if(data.error) throw new Error(data.error);
+
+    // Animate row out
+    var row=document.getElementById('scan-row-'+scanId);
+    if(row){
+      row.style.transition='opacity 0.3s,transform 0.3s';
+      row.style.opacity='0';
+      row.style.transform='translateX(30px)';
+      setTimeout(function(){row.remove();},320);
+    }
+
+    // Update count
+    var countEl=document.getElementById('scans-count');
+    if(countEl){
+      var n=parseInt(countEl.textContent)||1;
+      countEl.textContent=(n-1)+' scans';
+    }
+
+    // Remove from filter dropdown
+    var sel=document.getElementById('filter-scan');
+    var opt=sel.querySelector('option[value="'+scanId+'"]');
+    if(opt) opt.remove();
+
+    // Reset lastScanId if it was this scan
+    if(lastScanId===scanId) lastScanId=null;
+
+    loadStats();
+
+    // Show empty state if no scans left
+    setTimeout(function(){
+      var rows=document.querySelectorAll('.scan-row');
+      if(rows.length===0){
+        document.getElementById('scans-list').innerHTML=
+          empt('fas fa-crosshairs','No scans yet &mdash; click <strong>New Scan</strong> to begin');
+      }
+    },400);
+
+  }catch(e){
+    btn.innerHTML='<i class="fas fa-trash-alt"></i>';
+    btn.disabled=false;
+    alert('Delete failed: '+e.message);
+  }
+}
+
+// ── Show finding detail ───────────────────────────────────────────
+function showFinding(cardEl){
+  // Data stored in embedded <script type="application/json"> tag to avoid HTML escaping issues
+  var jsonEl=cardEl.querySelector('.finding-data');
+  var f;
+  try{ f=JSON.parse(jsonEl.textContent); }catch(e){ return; }
+
+  var sev=(f.severity||'LOW').toLowerCase();
+  var sevLabel=document.getElementById('modal-sev-label');
+  sevLabel.className='modal-eyebrow modal-sev-label-'+sev;
+  sevLabel.textContent=(f.severity||'LOW')+' SEVERITY';
+  document.getElementById('modal-title').textContent=f.title||f.cve_id||'Finding';
+
+  // ai_fix comes as a JSON string from DB — parse it to get actual text
+  var aiFixText='';
+  if(f.ai_fix){
+    try{
+      var aiObj=JSON.parse(f.ai_fix);
+      aiFixText=aiObj.primary_fix||aiObj.fix||aiObj.remediation||JSON.stringify(aiObj,null,2);
+    }catch(e){ aiFixText=f.ai_fix; }
+    // Don't show if it's just the fallback error object
+    if(aiFixText && aiFixText.indexOf('cannot import')!==-1) aiFixText='';
+    if(aiFixText && aiFixText.indexOf('AI validation unavailable')!==-1) aiFixText='';
+  }
+
+  // compliance_frameworks comes as JSON string "{}" or "PCI-DSS,NIST"
+  var compHtml='';
+  if(f.compliance_frameworks && f.compliance_frameworks!=='{}' && f.compliance_frameworks!==''){
+    var cfs=[];
+    try{
+      var cfParsed=JSON.parse(f.compliance_frameworks);
+      if(Array.isArray(cfParsed)) cfs=cfParsed;
+      else if(typeof cfParsed==='object') cfs=Object.keys(cfParsed);
+    }catch(e){
+      cfs=f.compliance_frameworks.split(',').filter(function(x){return x.trim();});
+    }
+    if(cfs.length){
+      compHtml='<div class="modal-section"><h4>Compliance Frameworks</h4><div class="compliance-chips">'+
+        cfs.map(function(c){return '<span class="comp-chip">'+esc(c.trim())+'</span>';}).join('')+
+        '</div></div>';
+    }
+  }
+
+  var exploitFlag=(f.exploit_available===1||f.exploit_available===true);
+  var wildFlag=(f.in_wild===1||f.in_wild===true);
+  var exploitHtml=(exploitFlag||wildFlag)?
+    '<div class="exploit-warning"><i class="fas fa-triangle-exclamation"></i>'+
+    (exploitFlag?'Public exploit available. ':'')+(wildFlag?'Actively exploited in the wild.':'')+
+    '</div>':'';
+
+  // RBVM data from evidence field
+  var rbvmHtml='';
+  if(f.evidence){
+    try{
+      var ev=JSON.parse(f.evidence);
+      if(ev && ev.rbvm_priority && ev.rbvm_priority!=='LOW'){
+        rbvmHtml='<div class="modal-section"><h4>Threat Intel (RBVM)</h4>'+
+          '<div class="desc-box" style="font-size:0.78rem">'+
+          '<strong>Priority:</strong> '+esc(ev.rbvm_priority)+'<br>'+
+          esc(ev.rbvm_reason||'')+(ev.threat_actors&&ev.threat_actors.length?'<br><strong>Actors:</strong> '+ev.threat_actors.join(', '):'')+
+          '</div></div>';
+      }
+    }catch(e){}
+  }
+
+  document.getElementById('modal-body').innerHTML=
+    exploitHtml+
+    '<div class="meta-grid">'+
+    mi('Host',f.host||'—')+
+    mi('Port',f.port?(f.port+'/'+(f.protocol||'tcp')):'—')+
+    mi('Service',f.service&&f.service.trim()?f.service:'—')+
+    mi('CVE ID',f.cve_id||'—')+
+    mi('CVSS v4',f.cvss4_score||'—')+
+    mi('EPSS',f.epss_score?((f.epss_score*100).toFixed(1)+'%'):'—')+
+    mi('Exploit',exploitFlag?'⚠ Yes':'No')+
+    mi('In Wild',wildFlag?'🔴 Yes':'No')+
+    mi('Scan',f.scan_id?'#'+f.scan_id:'—')+
+    mi('Detected',fd(f.created_at))+
+    '</div>'+
+    '<div class="modal-section"><h4>Description</h4><div class="desc-box">'+esc(f.description||'No description available.')+'</div></div>'+
+    rbvmHtml+
+    (aiFixText?'<div class="modal-section"><h4>AI Remediation <span style="font-weight:400;color:var(--muted);font-size:0.68rem">(Groq &rarr; Gemini validated)</span></h4><div class="remediation-box">'+esc(aiFixText)+'</div></div>':'')+ 
+    (!aiFixText&&f.remediation?'<div class="modal-section"><h4>Remediation</h4><div class="remediation-box">'+esc(f.remediation)+'</div></div>':'')+
+    compHtml;
+
+  document.getElementById('finding-modal').style.display='flex';
+}
+function mi(label,val){
+  return '<div class="meta-item"><label>'+label+'</label><span>'+esc(String(val))+'</span></div>';
+}
+
+// ── Stats ─────────────────────────────────────────────────────────
+async function loadStats(){
+  try{
+    var data=await fetch('/api/va/stats').then(function(r){return r.json();});
+    // API returns: critical, high, assets, total_findings, total_scans, sca_vulns, secrets_found
+    st('st-critical', data.critical||data.total_critical||0);
+    st('st-high',     data.high||data.total_high||0);
+    st('st-medium',   data.medium||data.total_medium||0);
+    st('st-assets',   data.assets||data.total_assets||0);
+    st('st-secrets',  data.secrets_found||data.total_secrets||0);
+    st('st-scans',    data.total_scans||0);
+  }catch(e){}
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function st(id,val){var e=document.getElementById(id);if(e)e.textContent=val;}
+function esc(s){
+  if(s===null||s===undefined)return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fd(s){
+  if(!s)return '—';
+  try{
+    var d=new Date(s);
+    return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){return s;}
+}
+function empt(icon,msg){return '<div class="empty-state"><i class="'+icon+'"></i><p>'+msg+'</p></div>';}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+
+// ── Init ──────────────────────────────────────────────────────────
+loadStats();
+loadScans();
+</script>
+{%- endraw -%}
+{% endblock %}

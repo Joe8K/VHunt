@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Correlation{% endblock %}
+{% block breadcrumb %}Correlation Analysis{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.ph2{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;font-size:12.5px;color:#c8c8d4;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:520px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.sr4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sr3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>Correlation Analysis</h2><p>AI-powered intelligence correlation · Pattern detection · Campaign attribution</p></div>
+  <div class="ph-right">
+    <button onclick="runCorrelate()" class="ab ab-p" id="corrBtn">⬢ Run Analysis</button>
+  </div>
+</div>
+
+<div class="lrw">
+  <div style="position:sticky;top:74px">
+    <div class="panel" style="margin-bottom:16px">
+      <div class="ph2"><div class="pht"><span class="dot" style="background:#ff4500"></span>Analysis Config</div></div>
+      <div class="pb">
+        <div class="ff"><label>Date Range Start</label><input type="date" id="corrStart"></div>
+        <div class="ff"><label>Date Range End</label><input type="date" id="corrEnd"></div>
+        <div style="margin-bottom:16px;padding:12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;font-size:12.5px;color:#8e8e9e;line-height:1.6">
+          Leave dates empty to analyze all collected intelligence. The AI will identify patterns, campaign clusters, actor attributions, and emerging threat correlations.
+        </div>
+        <button onclick="runCorrelate()" class="ab ab-p" id="corrBtn2" style="width:100%;justify-content:center">⬢ Run Correlation</button>
+        <div id="corrMsg" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:0">
+      <div class="ph2"><div class="pht"><span class="dot" style="background:#f59e0b"></span>What This Does</div></div>
+      <div class="pb">
+          <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid #2a2a30;font-size:12.5px;color:#8e8e9e"><span style="color:#ff4500;flex-shrink:0;margin-top:1px">◆</span>Correlates IOCs across all sources to find campaign patterns</div>
+          <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid #2a2a30;font-size:12.5px;color:#8e8e9e"><span style="color:#ff4500;flex-shrink:0;margin-top:1px">◆</span>Identifies shared infrastructure between threat actors</div>
+          <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid #2a2a30;font-size:12.5px;color:#8e8e9e"><span style="color:#ff4500;flex-shrink:0;margin-top:1px">◆</span>Links CVEs to active exploitation campaigns</div>
+          <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid #2a2a30;font-size:12.5px;color:#8e8e9e"><span style="color:#ff4500;flex-shrink:0;margin-top:1px">◆</span>Detects anomalies and emerging attack trends</div>
+          <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid #2a2a30;font-size:12.5px;color:#8e8e9e"><span style="color:#ff4500;flex-shrink:0;margin-top:1px">◆</span>Attributes activity to known threat groups</div>
+          <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;font-size:12.5px;color:#8e8e9e"><span style="color:#ff4500;flex-shrink:0;margin-top:1px">◆</span>Generates actionable intelligence summary</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="corrResult">
+    <div class="panel"><div class="pb es">Configure analysis parameters and click Run Correlation</div></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+async function runCorrelate() {
+  ['corrBtn','corrBtn2'].forEach(id => { const b=document.getElementById(id); if(b){b.textContent='⏳ Analyzing...';b.disabled=true;} });
+  const res = document.getElementById('corrResult');
+  res.innerHTML = '<div class="panel"><div class="pb" style="text-align:center;padding:50px"><div class="spinner-border" style="color:#ff4500;width:32px;height:32px;border-width:3px"></div><p style="color:#8e8e9e;margin-top:20px;font-size:13px">AI correlating intelligence...<br><span style="color:#4a4a5a;font-size:12px">This may take 30-60 seconds</span></p></div></div>';
+  try {
+    const r = await fetch('/api/correlate', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({date_start: document.getElementById('corrStart').value||null, date_end: document.getElementById('corrEnd').value||null})});
+    const d = await r.json();
+    if (d.error) { res.innerHTML = `<div class="panel"><div class="pb"><div class="err">❌ ${d.error}</div></div></div>`; return; }
+
+    // Handle actual API response field names
+    const analysis = d.analysis || d.result || d.summary || d.intelligence_summary || '';
+    const correlations = d.correlations || d.campaign_clusters || [];
+    const patterns = d.patterns || d.emerging_threats || [];
+    // Build rich display from real API fields
+    const actors = d.active_threat_actors || [];
+    const vulns = d.critical_vulnerabilities || [];
+    const malware = d.malware_families || [];
+    const iocClusters = d.ioc_clusters || d.malware_family_clusters || [];
+
+    res.innerHTML = `<div class="panel">
+      <div class="ph2"><div class="pht"><span class="dot" style="background:#ff4500"></span>Correlation Results</div>
+        <button onclick="navigator.clipboard.writeText(document.getElementById('corrText').textContent)" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">Copy</button>
+      </div>
+      <div class="pb">
+        ${analysis ? '<div style="margin-bottom:20px"><div class="sl">AI Analysis</div><div id="corrText" style="font-size:13px;color:#c8c8d4;line-height:1.8;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:16px;white-space:pre-wrap">' + (typeof analysis==='string'?analysis:JSON.stringify(analysis,null,2)) + '</div></div>' : ''}
+
+        ${actors.length ? '<div style="margin-bottom:20px"><div class="sl">Active Threat Actors (' + actors.length + ')</div><div style="display:flex;flex-direction:column;gap:8px">' +
+          actors.slice(0,6).map(a => '<div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:12px;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:13px;font-weight:600;color:#e8e8ec;margin-bottom:3px">' + (a.name||'Unknown') + '</div><div style="font-size:11.5px;color:#8e8e9e">' + (a.motivation||'') + '</div></div><div style="display:flex;gap:6px;align-items:center"><span class="bk bk-info">conf: ' + (a.confidence||0) + '%</span><span class="bk bk-dim">since ' + (a.active_since||'?') + '</span></div></div>').join('') +
+          '</div></div>' : ''}
+
+        ${vulns.length ? '<div style="margin-bottom:20px"><div class="sl">Critical Vulnerabilities (' + vulns.length + ')</div><div style="display:flex;flex-direction:column;gap:8px">' +
+          vulns.slice(0,5).map(v => '<div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:12px;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:13px;font-weight:600;color:#ff5555;margin-bottom:3px">' + (v.cve_id||v.id||'CVE') + '</div><div style="font-size:11.5px;color:#8e8e9e">' + (v.description||v.title||'').substring(0,80) + '</div></div><span class="bk bk-critical">' + (v.severity||'CRITICAL') + '</span></div>').join('') +
+          '</div></div>' : ''}
+
+        ${malware.length ? '<div style="margin-bottom:20px"><div class="sl">Malware Families (' + malware.length + ')</div><div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          malware.slice(0,12).map(m => '<span class="bk bk-purple">' + (typeof m==='string'?m:(m.family||m.name||JSON.stringify(m).substring(0,20))) + '</span>').join('') +
+          '</div></div>' : ''}
+
+        ${iocClusters.length ? '<div style="margin-bottom:20px"><div class="sl">IOC Clusters (' + iocClusters.length + ')</div><div style="display:flex;flex-direction:column;gap:6px">' +
+          iocClusters.slice(0,5).map(c => '<div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between"><span style="font-size:13px;color:#c8c8d4">' + (typeof c==='string'?c:(c.family||c.name||'Cluster')) + '</span><span class="bk bk-dim">' + (c.count||c.ioc_count||'') + ' IOCs</span></div>').join('') +
+          '</div></div>' : ''}
+
+        ${patterns.length ? '<div style="margin-bottom:20px"><div class="sl">Emerging Threats</div><div style="display:flex;flex-direction:column;gap:8px">' +
+          patterns.slice(0,6).map(p => '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,69,0,0.05);border:1px solid rgba(255,69,0,0.15);border-radius:7px"><span style="color:#ff4500;flex-shrink:0">⬢</span><span style="font-size:13px;color:#c8c8d4">' + (typeof p==='string'?p:(p.description||p.threat||JSON.stringify(p).substring(0,100))) + '</span></div>').join('') +
+          '</div></div>' : ''}
+
+        <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+          <a href="/predictions" class="ab ab-g" style="font-size:12px;padding:6px 14px">⬡ Generate Predictions</a>
+          <a href="/cluster-view" class="ab ab-g" style="font-size:12px;padding:6px 14px">🔵 Campaign Clusters</a>
+          <a href="/graph" class="ab ab-g" style="font-size:12px;padding:6px 14px">🕸 Actor Graph</a>
+        </div>
+      </div>
+    </div>`;
+  } catch(e) { res.innerHTML = `<div class="panel"><div class="pb"><div class="err">❌ ${e.message}</div></div></div>`; }
+  ['corrBtn','corrBtn2'].forEach(id => { const b=document.getElementById(id); if(b){b.textContent='⬢ Run Analysis';b.disabled=false;} });
+}
+</script>
+{% endblock %}

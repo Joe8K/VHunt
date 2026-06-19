@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>V Hunt — Login</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root { --bg:#0e0e10; --card:#141416; --border:#2a2a30; --accent:#ff4500; --accent2:#ff6b35; --text:#e8e8ec; --muted:#8e8e9e; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      font-family: "Inter", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Animated background grid */
+    body::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,69,0,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,69,0,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      animation: grid-move 20s linear infinite;
+    }
+    @keyframes grid-move { from{transform:translateY(0)} to{transform:translateY(40px)} }
+    /* Glow orb */
+    body::after {
+      content: "";
+      position: absolute;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(255,69,0,0.06) 0%, transparent 70%);
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      pointer-events: none;
+    }
+    .login-wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 420px;
+      padding: 1.5rem;
+    }
+    /* Logo */
+    .login-logo {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    .login-shield {
+      width: 56px; height: 56px;
+      background: linear-gradient(145deg, #ff4500, #ff8c00);
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      margin-bottom: 0.75rem;
+      box-shadow: 0 0 40px rgba(255,69,0,0.3);
+    }
+    .login-brand {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.03em;
+    }
+    .login-brand span { color: var(--accent); }
+    .login-tagline {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+      font-family: "JetBrains Mono", monospace;
+      letter-spacing: 0.05em;
+    }
+    /* Card */
+    .login-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 2rem;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+    }
+    .login-card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .login-card h2 i { color: var(--accent); font-size: 0.9rem; }
+    .field { margin-bottom: 1rem; }
+    .field label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.4rem;
+    }
+    .field-wrap {
+      position: relative;
+    }
+    .field-wrap i {
+      position: absolute;
+      left: 0.85rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 0.82rem;
+      pointer-events: none;
+    }
+    .field input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.65rem 0.85rem 0.65rem 2.4rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: "Inter", sans-serif;
+      transition: border-color 0.18s, box-shadow 0.18s;
+      outline: none;
+    }
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255,69,0,0.12);
+    }
+    .field input::placeholder { color: #4a4a5a; }
+    .error-msg {
+      background: rgba(255,68,68,0.08);
+      border: 1px solid rgba(255,68,68,0.25);
+      border-radius: 7px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.82rem;
+      color: #ff5555;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .btn-login {
+      width: 100%;
+      padding: 0.75rem;
+      background: linear-gradient(135deg, #ff4500, #ff6b35);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: opacity 0.2s, transform 0.1s;
+      margin-top: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .btn-login:hover { opacity: 0.9; }
+    .btn-login:active { transform: scale(0.99); }
+    .btn-login:disabled { opacity: 0.5; cursor: not-allowed; }
+    .login-footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: "JetBrains Mono", monospace;
+    }
+    .tlp-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: rgba(255,165,0,0.08);
+      border: 1px solid rgba(255,165,0,0.2);
+      color: #ffa500;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-logo">
+    <div class="login-shield">🛡</div>
+    <div class="login-brand">V<span>Hunt</span></div>
+    <div class="login-tagline">CYBER THREAT INTELLIGENCE PLATFORM</div>
+  </div>
+
+  <div class="login-card">
+    <h2><i class="fas fa-lock"></i> Secure Access</h2>
+
+    {% if error %}
+    <div class="error-msg">
+      <i class="fas fa-exclamation-triangle"></i> {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/login" id="login-form">
+      <div class="field">
+        <label>Username</label>
+        <div class="field-wrap">
+          <i class="fas fa-user"></i>
+          <input type="text" name="username" placeholder="Enter username"
+                 value="{{ username or '' }}" autocomplete="username" required autofocus />
+        </div>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <div class="field-wrap">
+          <i class="fas fa-key"></i>
+          <input type="password" name="password" placeholder="Enter password"
+                 autocomplete="current-password" required />
+        </div>
+      </div>
+      <button type="submit" class="btn-login" id="btn-login">
+        <i class="fas fa-sign-in-alt"></i> Sign In
+      </button>
+    </form>
+  </div>
+
+  <div class="login-footer">
+    <div class="tlp-badge">TLP:AMBER</div>
+    <div>Authorized personnel only &middot; V Hunt v1.6.0</div>
+    <div style="margin-top:0.3rem;opacity:0.5">Default: admin / vhunt2024!</div>
+  </div>
+</div>
+<script>
+document.getElementById("login-form").addEventListener("submit", function() {
+  var btn = document.getElementById("btn-login");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Signing in...';
+});
+</script>
+</body>
+</html>

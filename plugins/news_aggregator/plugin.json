@@ -1,0 +1,9 @@
+{
+  "name": "news_aggregator",
+  "version": "1.3",
+  "description": "Aggregates security news from 70+ RSS feeds",
+  "author": "V Hunt",
+  "type": "collector",
+  "entry_point": "main.py",
+  "config": {}
+}

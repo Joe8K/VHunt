@@ -1,0 +1,1381 @@
+{% extends "base.html" %}
+{% block title %}Deception & Attribution — V Hunt{% endblock %}
+{% block content %}
+
+<style>
+/* ── Deception Dashboard Styles ─────────────────────────────── */
+.dec-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
+}
+.dec-header h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0;
+}
+.dec-header .badge-layer {
+    background: linear-gradient(135deg, #ff4500, #ff6b35);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+/* Stat Cards */
+.dec-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+}
+.dec-stat {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 16px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+}
+.dec-stat:hover { border-color: var(--border2); }
+.dec-stat .stat-icon {
+    font-size: 1.4rem;
+    margin-bottom: 8px;
+    display: block;
+}
+.dec-stat .stat-val {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1;
+}
+.dec-stat .stat-label {
+    font-size: 0.72rem;
+    color: var(--text2);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.dec-stat .stat-accent {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent);
+    border-radius: 0 0 10px 10px;
+}
+.dec-stat.green .stat-accent { background: var(--green); }
+.dec-stat.yellow .stat-accent { background: var(--yellow); }
+.dec-stat.red .stat-accent { background: var(--red); }
+.dec-stat.blue .stat-accent { background: var(--blue); }
+
+/* Tabs */
+.dec-tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+    overflow-x: auto;
+    padding-bottom: 0;
+}
+.dec-tab {
+    padding: 10px 18px;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+    font-family: inherit;
+}
+.dec-tab:hover { color: var(--text); }
+.dec-tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 600;
+}
+.dec-tab .tab-count {
+    background: var(--bg4);
+    font-size: 0.68rem;
+    padding: 1px 7px;
+    border-radius: 10px;
+    margin-left: 6px;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* Panels */
+.dec-panel { display: none; }
+.dec-panel.active { display: block; }
+
+/* Cards */
+.dec-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 16px;
+}
+.dec-card h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text);
+    margin: 0 0 16px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.dec-card h3 i { color: var(--accent); font-size: 0.85rem; }
+
+/* Form Controls */
+.dec-form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.dec-form-group label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text2);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+.dec-form-group select,
+.dec-form-group input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+}
+.dec-form-group select:focus,
+.dec-form-group input:focus { border-color: var(--accent); }
+
+/* Buttons */
+.btn-dec {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: background 0.2s, transform 0.1s;
+    font-family: inherit;
+}
+.btn-dec:hover { background: var(--accent2); transform: translateY(-1px); }
+.btn-dec:active { transform: translateY(0); }
+.btn-dec:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.btn-dec.secondary {
+    background: var(--bg3);
+    color: var(--text);
+    border: 1px solid var(--border);
+}
+.btn-dec.secondary:hover { border-color: var(--accent); color: var(--accent); }
+.btn-dec.green { background: var(--green); }
+.btn-dec.red { background: var(--red); }
+
+/* Tables */
+.dec-table-wrap { overflow-x: auto; }
+.dec-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+}
+.dec-table th {
+    text-align: left;
+    padding: 10px 12px;
+    color: var(--text2);
+    font-weight: 600;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+.dec-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+}
+.dec-table tr:last-child td { border-bottom: none; }
+.dec-table tr:hover td { background: var(--bg3); }
+.dec-table .mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+}
+
+/* Status Badges */
+.badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+.badge-active { background: rgba(34,197,94,0.15); color: var(--green); }
+.badge-triggered { background: rgba(255,69,0,0.15); color: var(--accent); }
+.badge-ready { background: rgba(59,130,246,0.15); color: var(--blue); }
+.badge-matched { background: rgba(255,165,0,0.2); color: var(--yellow); }
+.badge-invalid { background: rgba(139,139,139,0.15); color: var(--text2); }
+.badge-locked { background: rgba(255,51,51,0.15); color: var(--red); }
+.badge-success { background: rgba(34,197,94,0.15); color: var(--green); }
+
+/* Result box */
+.dec-result {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--green);
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 400px;
+    overflow-y: auto;
+    display: none;
+}
+.dec-result.show { display: block; }
+
+/* Layer badge */
+.layer-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+}
+
+/* Alert banner */
+.dec-alert {
+    background: rgba(255,69,0,0.1);
+    border: 1px solid rgba(255,69,0,0.3);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 0.83rem;
+    color: var(--accent2);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Live pulse dot */
+.pulse-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    animation: pulse-anim 1.5s infinite;
+}
+@keyframes pulse-anim {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+/* Event chain */
+.event-chain {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+}
+.event-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.8rem;
+    padding: 7px 12px;
+    background: var(--bg3);
+    border-radius: 6px;
+    border-left: 3px solid var(--accent);
+}
+.event-item.honeypot { border-left-color: var(--red); }
+.event-item.callback { border-left-color: var(--yellow); }
+.event-item .event-type {
+    font-weight: 600;
+    color: var(--text);
+    min-width: 140px;
+}
+.event-item .event-ip {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent2);
+}
+.event-item .event-time {
+    color: var(--text2);
+    margin-left: auto;
+    font-size: 0.73rem;
+}
+
+/* Spinner */
+.dec-spinner {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    color: var(--text2);
+    font-size: 0.83rem;
+    margin-top: 12px;
+}
+.dec-spinner.show { display: flex; }
+.spinner-ring {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Textarea */
+.dec-textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 0.82rem;
+    font-family: 'JetBrains Mono', monospace;
+    outline: none;
+    resize: vertical;
+    min-height: 100px;
+    transition: border-color 0.2s;
+    box-sizing: border-box;
+}
+.dec-textarea:focus { border-color: var(--accent); }
+
+/* Empty state */
+.dec-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text2);
+    font-size: 0.85rem;
+}
+.dec-empty i { font-size: 2.5rem; margin-bottom: 12px; display: block; opacity: 0.4; }
+
+/* Grid 2-col */
+.dec-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+@media (max-width: 768px) { .dec-grid-2 { grid-template-columns: 1fr; } }
+</style>
+
+<!-- Header -->
+<div class="dec-header">
+    <i class="fas fa-spider" style="font-size:1.8rem;color:var(--accent)"></i>
+    <div>
+        <h1>Deception & Attribution Engine</h1>
+        <div style="font-size:0.78rem;color:var(--text2);margin-top:2px">
+            <span class="pulse-dot"></span>
+            &nbsp;All 3 layers active — Passive defensive deception on your infrastructure
+        </div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px">
+        <span class="badge-layer">Layer 1</span>
+        <span class="badge-layer">Layer 2</span>
+        <span class="badge-layer">Layer 3</span>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="dec-stats" id="decStats">
+    <div class="dec-stat blue">
+        <span class="stat-icon">📦</span>
+        <div class="stat-val" id="statArchives">—</div>
+        <div class="stat-label">Archives Generated</div>
+        <div class="stat-accent"></div>
+    </div>
+    <div class="dec-stat">
+        <span class="stat-icon">🪤</span>
+        <div class="stat-val" id="statTokensActive">—</div>
+        <div class="stat-label">Canaries Active</div>
+        <div class="stat-accent"></div>
+    </div>
+    <div class="dec-stat yellow">
+        <span class="stat-icon">📡</span>
+        <div class="stat-val" id="statCallbacksToday">—</div>
+        <div class="stat-label">Callbacks Today</div>
+        <div class="stat-accent"></div>
+    </div>
+    <div class="dec-stat red">
+        <span class="stat-icon">🚨</span>
+        <div class="stat-val" id="statHoneypotToday">—</div>
+        <div class="stat-label">Honeypot Hits Today</div>
+        <div class="stat-accent"></div>
+    </div>
+    <div class="dec-stat green">
+        <span class="stat-icon">🎯</span>
+        <div class="stat-val" id="statMatched">—</div>
+        <div class="stat-label">Canaries Matched</div>
+        <div class="stat-accent"></div>
+    </div>
+    <div class="dec-stat">
+        <span class="stat-icon">🔗</span>
+        <div class="stat-val" id="statSessions">—</div>
+        <div class="stat-label">Attribution Sessions</div>
+        <div class="stat-accent"></div>
+    </div>
+</div>
+
+<!-- Tabs -->
+<div class="dec-tabs">
+    <button class="dec-tab active" onclick="switchTab('overview')">
+        <i class="fas fa-chart-line"></i> Overview
+    </button>
+    <button class="dec-tab" onclick="switchTab('archives')">
+        <i class="fas fa-archive"></i> Layer 1 — Archives
+        <span class="tab-count" id="tabCountArchives">0</span>
+    </button>
+    <button class="dec-tab" onclick="switchTab('canaries')">
+        <i class="fas fa-satellite-dish"></i> Layer 2 — Canary Tokens
+        <span class="tab-count" id="tabCountCanaries">0</span>
+    </button>
+    <button class="dec-tab" onclick="switchTab('honeypot')">
+        <i class="fas fa-shield-virus"></i> Layer 3 — Honeypot
+        <span class="tab-count" id="tabCountHoneypot">0</span>
+    </button>
+    <button class="dec-tab" onclick="switchTab('homoglyph')">
+        <i class="fas fa-font"></i> Homoglyph Tracer
+    </button>
+    <button class="dec-tab" onclick="switchTab('attribution')">
+        <i class="fas fa-sitemap"></i> Attribution Matrix
+        <span class="tab-count" id="tabCountSessions">0</span>
+    </button>
+</div>
+
+<!-- ═══ PANEL: OVERVIEW ═══════════════════════════════════════════════ -->
+<div class="dec-panel active" id="panel-overview">
+    <div class="dec-grid-2">
+        <div class="dec-card">
+            <h3><i class="fas fa-layer-group"></i> System Architecture</h3>
+            <div style="font-size:0.82rem;color:var(--text2);line-height:1.8">
+                <div style="margin-bottom:12px">
+                    <span style="color:var(--blue);font-weight:700">LAYER 1 — Decoy Archives</span><br>
+                    Deeply nested ZIP structures with hundreds of realistic fake credential files.
+                    Forces attacker extraction tools to make 8+ sequential passes.
+                    Each archive embeds a unique canary ID via homoglyph encoding.
+                </div>
+                <div style="margin-bottom:12px">
+                    <span style="color:var(--yellow);font-weight:700">LAYER 2 — Canary Tokens</span><br>
+                    Fake AWS/OpenAI/GitHub/DB credentials with embedded fingerprints.
+                    Sinkhole URL inside each credential fires when attacker tests it.
+                    Callback logs real IP + User-Agent, fires Telegram alert instantly.
+                    Artificial 8–14s delay keeps attacker tools engaged.
+                </div>
+                <div>
+                    <span style="color:var(--red);font-weight:700">LAYER 3 — Honeypot Trap</span><br>
+                    Fake <code style="font-size:0.78rem;color:var(--accent)">/auth/login</code>,
+                    <code style="font-size:0.78rem;color:var(--accent)">/api/v1/authenticate</code>,
+                    <code style="font-size:0.78rem;color:var(--accent)">/api/token</code> endpoints.
+                    Accept any credentials, match against issued canary tokens, log everything.
+                    Progressive delays: 8s → 15s → 25s per attempt.
+                </div>
+            </div>
+        </div>
+
+        <div class="dec-card">
+            <h3><i class="fas fa-stream"></i> Recent Events</h3>
+            <div id="recentEvents">
+                <div class="dec-empty">
+                    <i class="fas fa-satellite-dish"></i>
+                    Waiting for attacker activity...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dec-card">
+        <h3><i class="fas fa-shield-alt"></i> Legal Compliance Notice</h3>
+        <div style="font-size:0.81rem;color:var(--text2);line-height:1.7">
+            <i class="fas fa-check-circle" style="color:var(--green)"></i>
+            All deception operates entirely on <strong style="color:var(--text)">your own infrastructure</strong>.
+            No code executes on attacker machines. Decoy files are passive — they do nothing until voluntarily copied.
+            Canary callback URLs are hosted on your VHunt server. Honeypot endpoints are legitimate routes on your server.
+            Attacker IPs are logged via standard web server logging — identical to any access log.
+            This architecture mirrors commercial products: Thinkst Canary, canarytokens.org, and enterprise honeytoken platforms.
+        </div>
+    </div>
+</div>
+
+<!-- ═══ PANEL: LAYER 1 — ARCHIVES ════════════════════════════════════ -->
+<div class="dec-panel" id="panel-archives">
+    <div class="dec-card">
+        <h3><i class="fas fa-plus-circle"></i> Generate Decoy Archive</h3>
+        <div class="layer-badge"><i class="fas fa-archive"></i> Layer 1 — Time-Wasting Decoy Archives</div>
+
+        <div class="dec-form-row">
+            <div class="dec-form-group">
+                <label>Organization / Target Profile</label>
+                <input type="text" id="archiveOrg" placeholder="e.g. acme-corp" value="monitored_org">
+            </div>
+            <div class="dec-form-group">
+                <label>Archive Type</label>
+                <select id="archiveType">
+                    <option value="credential_backup">Credential Backup</option>
+                    <option value="source_code">Source Code Dump</option>
+                    <option value="db_export">Database Export</option>
+                    <option value="config_dump">Config Files Dump</option>
+                    <option value="ssh_keys">SSH Keys Archive</option>
+                </select>
+            </div>
+            <div class="dec-form-group">
+                <label>Nesting Depth (4–12)</label>
+                <input type="number" id="archiveDepth" value="8" min="4" max="12">
+            </div>
+            <div class="dec-form-group">
+                <label>Decoy File Count (50–500)</label>
+                <input type="number" id="archiveDecoyCount" value="150" min="50" max="500">
+            </div>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <button class="btn-dec" onclick="generateArchive()" id="btnGenArchive">
+                <i class="fas fa-cog"></i> Generate Archive
+            </button>
+            <div class="dec-spinner" id="archiveSpinner">
+                <div class="spinner-ring"></div>
+                Building nested ZIP structure... this takes 15–30s
+            </div>
+        </div>
+
+        <div class="dec-result" id="archiveResult"></div>
+    </div>
+
+    <div class="dec-card">
+        <h3><i class="fas fa-list"></i> Generated Archives</h3>
+        <div class="dec-table-wrap">
+            <table class="dec-table">
+                <thead>
+                    <tr>
+                        <th>Archive Type</th>
+                        <th>Org</th>
+                        <th>Depth</th>
+                        <th>Decoy Files</th>
+                        <th>Size</th>
+                        <th>Canary ID</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="archivesTable">
+                    <tr><td colspan="8"><div class="dec-empty"><i class="fas fa-archive"></i>No archives yet</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ PANEL: LAYER 2 — CANARY TOKENS ══════════════════════════════ -->
+<div class="dec-panel" id="panel-canaries">
+    <div class="dec-card">
+        <h3><i class="fas fa-plus-circle"></i> Generate Canary Token</h3>
+        <div class="layer-badge"><i class="fas fa-satellite-dish"></i> Layer 2 — Canary Tokens with Delayed Callback</div>
+
+        <div class="dec-form-row">
+            <div class="dec-form-group">
+                <label>Organization</label>
+                <input type="text" id="canaryOrg" placeholder="e.g. target-corp" value="monitored_org">
+            </div>
+            <div class="dec-form-group">
+                <label>Credential Type</label>
+                <select id="canaryType">
+                    <option value="aws">AWS Credentials</option>
+                    <option value="openai">OpenAI API Key</option>
+                    <option value="anthropic">Anthropic API Key</option>
+                    <option value="github">GitHub Token</option>
+                    <option value="database">Database Credentials</option>
+                    <option value="gcp">GCP Service Account</option>
+                    <option value="ssh">SSH Private Key</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center">
+            <button class="btn-dec" onclick="generateCanary()" id="btnGenCanary">
+                <i class="fas fa-satellite-dish"></i> Generate Token
+            </button>
+            <div class="dec-spinner" id="canarySpinner">
+                <div class="spinner-ring"></div> Generating...
+            </div>
+        </div>
+
+        <div class="dec-result" id="canaryResult"></div>
+    </div>
+
+    <div class="dec-card">
+        <h3><i class="fas fa-list"></i> Deployed Canary Tokens</h3>
+        <div class="dec-table-wrap">
+            <table class="dec-table">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Org</th>
+                        <th>Canary ID</th>
+                        <th>Preview</th>
+                        <th>Status</th>
+                        <th>Callbacks</th>
+                        <th>Last Triggered</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody id="canariesTable">
+                    <tr><td colspan="8"><div class="dec-empty"><i class="fas fa-satellite-dish"></i>No tokens yet</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="dec-card">
+        <h3><i class="fas fa-broadcast-tower"></i> Callback Log — Sinkhole Events</h3>
+        <div class="dec-table-wrap">
+            <table class="dec-table">
+                <thead>
+                    <tr>
+                        <th>Canary ID</th>
+                        <th>Attacker IP</th>
+                        <th>User-Agent</th>
+                        <th>Org</th>
+                        <th>Token Type</th>
+                        <th>Triggered At</th>
+                    </tr>
+                </thead>
+                <tbody id="callbacksTable">
+                    <tr><td colspan="6"><div class="dec-empty"><i class="fas fa-broadcast-tower"></i>No callbacks yet</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ PANEL: LAYER 3 — HONEYPOT ════════════════════════════════════ -->
+<div class="dec-panel" id="panel-honeypot">
+    <div class="dec-card">
+        <h3><i class="fas fa-info-circle"></i> Honeypot Endpoints</h3>
+        <div class="layer-badge"><i class="fas fa-shield-virus"></i> Layer 3 — Honeypot Credential Stuffing Trap</div>
+        <div style="font-size:0.82rem;color:var(--text2);line-height:1.8">
+            The following endpoints on your VHunt server are active honeypots.
+            Embed these URLs in decoy files alongside canary credentials.
+            Any POST attempt is logged, matched against issued canaries, and responded to with artificial delays.
+        </div>
+        <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+            <div style="background:var(--bg3);border-radius:6px;padding:10px 14px;display:flex;align-items:center;gap:12px">
+                <span style="background:var(--green);color:#000;font-size:0.68rem;font-weight:700;padding:2px 7px;border-radius:4px">POST</span>
+                <code style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--accent)">/auth/login</code>
+                <span style="color:var(--text2);font-size:0.78rem;margin-left:auto">Standard login — accepts: username, password</span>
+            </div>
+            <div style="background:var(--bg3);border-radius:6px;padding:10px 14px;display:flex;align-items:center;gap:12px">
+                <span style="background:var(--green);color:#000;font-size:0.68rem;font-weight:700;padding:2px 7px;border-radius:4px">POST</span>
+                <code style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--accent)">/api/v1/authenticate</code>
+                <span style="color:var(--text2);font-size:0.78rem;margin-left:auto">API auth — accepts: client_id, client_secret</span>
+            </div>
+            <div style="background:var(--bg3);border-radius:6px;padding:10px 14px;display:flex;align-items:center;gap:12px">
+                <span style="background:var(--green);color:#000;font-size:0.68rem;font-weight:700;padding:2px 7px;border-radius:4px">POST</span>
+                <code style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--accent)">/api/token</code>
+                <span style="color:var(--text2);font-size:0.78rem;margin-left:auto">OAuth token — accepts: client_id, client_secret</span>
+            </div>
+        </div>
+        <div style="margin-top:14px;padding:12px;background:rgba(255,165,0,0.08);border:1px solid rgba(255,165,0,0.2);border-radius:8px;font-size:0.8rem;color:var(--yellow)">
+            <i class="fas fa-exclamation-triangle"></i>
+            <strong> Response Strategy:</strong>
+            Attempts 1–2: 8–13s delay → "Invalid credentials" (401).
+            Attempts 3–5: 15–24s delay → "Account locked" (429).
+            Attempts 6+: 25–44s delay → "Service unavailable" (503).
+            1-in-8 chance: fake JWT success to keep attacker engaged.
+        </div>
+    </div>
+
+    <div class="dec-card">
+        <h3><i class="fas fa-list"></i> Credential Stuffing Attempts</h3>
+        <button class="btn-dec secondary" onclick="loadHoneypot()" style="margin-bottom:14px">
+            <i class="fas fa-sync"></i> Refresh
+        </button>
+        <div class="dec-table-wrap">
+            <table class="dec-table">
+                <thead>
+                    <tr>
+                        <th>Endpoint</th>
+                        <th>Attacker IP</th>
+                        <th>Submitted User</th>
+                        <th>Canary Match</th>
+                        <th>Response</th>
+                        <th>Delay</th>
+                        <th>User-Agent</th>
+                        <th>Attempted At</th>
+                    </tr>
+                </thead>
+                <tbody id="honeypotTable">
+                    <tr><td colspan="8"><div class="dec-empty"><i class="fas fa-shield-virus"></i>No attempts yet</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ PANEL: HOMOGLYPH TRACER ══════════════════════════════════════ -->
+<div class="dec-panel" id="panel-homoglyph">
+    <div class="dec-grid-2">
+        <div class="dec-card">
+            <h3><i class="fas fa-font"></i> Encode — Embed Session ID into Text</h3>
+            <div style="font-size:0.8rem;color:var(--text2);margin-bottom:14px;line-height:1.6">
+                Replaces Latin characters with visually identical Unicode lookalikes (Cyrillic/Greek)
+                at positions encoding the binary fingerprint of your session ID.
+                The output looks identical to human readers but carries a hidden signature
+                that survives copy-paste to pastebin, GitHub, Telegram, forums.
+            </div>
+            <div class="dec-form-group" style="margin-bottom:10px">
+                <label>Text to Encode</label>
+                <textarea class="dec-textarea" id="encodeText" placeholder="Paste the credential text you want to fingerprint..."></textarea>
+            </div>
+            <div class="dec-form-group" style="margin-bottom:14px">
+                <label>Session / Canary ID</label>
+                <input type="text" id="encodeSession" placeholder="e.g. a3f2b9c1d4e5f6a7...">
+            </div>
+            <button class="btn-dec" onclick="encodeHomoglyph()">
+                <i class="fas fa-lock"></i> Encode
+            </button>
+            <div class="dec-result" id="encodeResult"></div>
+        </div>
+
+        <div class="dec-card">
+            <h3><i class="fas fa-search"></i> Decode — Extract Fingerprint from Text</h3>
+            <div style="font-size:0.8rem;color:var(--text2);margin-bottom:14px;line-height:1.6">
+                Paste text found on a paste site, dark web forum, or repository.
+                The decoder scans for homoglyph substitutions and extracts the hidden
+                bit pattern. Compare the hex fingerprint against known canary IDs
+                to identify exactly which session was compromised.
+            </div>
+            <div class="dec-form-group" style="margin-bottom:14px">
+                <label>Text to Decode (paste from paste site / forum)</label>
+                <textarea class="dec-textarea" id="decodeText" placeholder="Paste text found in the wild..."></textarea>
+            </div>
+            <button class="btn-dec" onclick="decodeHomoglyph()">
+                <i class="fas fa-unlock"></i> Decode & Extract Fingerprint
+            </button>
+            <div class="dec-result" id="decodeResult"></div>
+        </div>
+    </div>
+
+    <div class="dec-card">
+        <h3><i class="fas fa-table"></i> Homoglyph Reference Map</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;font-size:0.8rem">
+            <div style="background:var(--bg3);border-radius:6px;padding:8px 12px;font-family:'JetBrains Mono',monospace">
+                <span style="color:var(--text2)">Latin</span> → <span style="color:var(--accent2)">Unicode</span><br>
+                a → а (Cyrillic)<br>c → с (Cyrillic)<br>e → е (Cyrillic)
+            </div>
+            <div style="background:var(--bg3);border-radius:6px;padding:8px 12px;font-family:'JetBrains Mono',monospace">
+                o → о (Cyrillic)<br>p → р (Cyrillic)<br>x → х (Cyrillic)<br>y → у (Cyrillic)
+            </div>
+            <div style="background:var(--bg3);border-radius:6px;padding:8px 12px;font-family:'JetBrains Mono',monospace">
+                A → А (Cyrillic)<br>B → В (Cyrillic)<br>C → С (Cyrillic)<br>E → Е (Cyrillic)
+            </div>
+            <div style="background:var(--bg3);border-radius:6px;padding:8px 12px;font-family:'JetBrains Mono',monospace">
+                H → Н (Cyrillic)<br>K → К (Cyrillic)<br>M → М (Cyrillic)<br>O → О (Cyrillic)
+            </div>
+            <div style="background:var(--bg3);border-radius:6px;padding:8px 12px;font-family:'JetBrains Mono',monospace">
+                P → Р (Cyrillic)<br>T → Т (Cyrillic)<br>X → Х (Cyrillic)
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ PANEL: ATTRIBUTION MATRIX ════════════════════════════════════ -->
+<div class="dec-panel" id="panel-attribution">
+    <div class="dec-card">
+        <h3><i class="fas fa-sitemap"></i> Attribution Sessions — Kill Chain Reconstruction</h3>
+        <div style="font-size:0.81rem;color:var(--text2);margin-bottom:16px">
+            Each row is a complete attacker session: from which decoy they stole,
+            to the callback they triggered, to the honeypot they tested credentials against.
+        </div>
+        <div class="dec-table-wrap">
+            <table class="dec-table">
+                <thead>
+                    <tr>
+                        <th>Session ID</th>
+                        <th>Canary ID</th>
+                        <th>Org</th>
+                        <th>Token Type</th>
+                        <th>Attacker IPs</th>
+                        <th>Callbacks</th>
+                        <th>Honeypot Hits</th>
+                        <th>First Seen</th>
+                        <th>Last Seen</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="attributionTable">
+                    <tr><td colspan="10"><div class="dec-empty"><i class="fas fa-sitemap"></i>No attribution sessions yet</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Session detail modal area -->
+    <div id="sessionDetail" style="display:none">
+        <div class="dec-card">
+            <h3><i class="fas fa-project-diagram"></i> Session Kill Chain — <span id="detailSessionId" style="font-family:'JetBrains Mono',monospace;font-size:0.85rem;color:var(--accent)"></span></h3>
+            <div class="event-chain" id="detailEventChain"></div>
+            <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+                <button class="btn-dec green" onclick="exportIOCs()" id="btnExportIOC">
+                    <i class="fas fa-upload"></i> Export Attacker IPs to IOC Table
+                </button>
+                <button class="btn-dec secondary" onclick="closeDetail()">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+            <div class="dec-result" id="exportResult"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────
+let currentSessionId = null;
+
+// ── Tab switching ─────────────────────────────────────────────────────
+function switchTab(tab) {
+    document.querySelectorAll('.dec-tab').forEach((t, i) => {
+        const tabs = ['overview','archives','canaries','honeypot','homoglyph','attribution'];
+        t.classList.toggle('active', tabs[i] === tab);
+    });
+    document.querySelectorAll('.dec-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-' + tab).classList.add('active');
+
+    if (tab === 'archives') loadArchives();
+    else if (tab === 'canaries') { loadCanaries(); loadCallbacks(); }
+    else if (tab === 'honeypot') loadHoneypot();
+    else if (tab === 'attribution') loadAttribution();
+    else if (tab === 'overview') loadRecent();
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────
+function loadStats() {
+    fetch('/api/deception/stats')
+        .then(r => r.json())
+        .then(d => {
+            if (d.error) return;
+            document.getElementById('statArchives').textContent = d.archives_generated || 0;
+            document.getElementById('statTokensActive').textContent = d.tokens_active || 0;
+            document.getElementById('statCallbacksToday').textContent = d.callbacks_today || 0;
+            document.getElementById('statHoneypotToday').textContent = d.honeypot_today || 0;
+            document.getElementById('statMatched').textContent = d.matched_canaries || 0;
+            document.getElementById('statSessions').textContent = d.attribution_sessions || 0;
+            document.getElementById('tabCountArchives').textContent = d.archives_generated || 0;
+            document.getElementById('tabCountCanaries').textContent = d.tokens_total || 0;
+            document.getElementById('tabCountHoneypot').textContent = d.honeypot_total || 0;
+            document.getElementById('tabCountSessions').textContent = d.attribution_sessions || 0;
+        }).catch(() => {});
+}
+
+// ── Recent events (overview) ──────────────────────────────────────────
+function loadRecent() {
+    Promise.all([
+        fetch('/api/deception/callbacks').then(r => r.json()),
+        fetch('/api/deception/honeypot/attempts').then(r => r.json())
+    ]).then(([cb, hp]) => {
+        const events = [];
+        (cb.callbacks || []).slice(0, 5).forEach(c => events.push({
+            type: 'canary_callback', icon: '📡', color: 'var(--yellow)',
+            text: `Canary <code>${(c.canary_id||'').slice(0,12)}...</code> triggered from <strong>${c.attacker_ip || 'unknown'}</strong>`,
+            time: c.triggered_at
+        }));
+        (hp.attempts || []).slice(0, 5).forEach(h => events.push({
+            type: 'honeypot', icon: '🚨', color: 'var(--red)',
+            text: `Honeypot <code>${h.endpoint}</code> hit from <strong>${h.attacker_ip || 'unknown'}</strong>${h.matched_canary_id ? ' — <span style="color:var(--accent)">CANARY MATCHED</span>' : ''}`,
+            time: h.attempted_at
+        }));
+        events.sort((a, b) => new Date(b.time) - new Date(a.time));
+
+        const el = document.getElementById('recentEvents');
+        if (!events.length) {
+            el.innerHTML = '<div class="dec-empty"><i class="fas fa-satellite-dish"></i>Waiting for attacker activity...</div>';
+            return;
+        }
+        el.innerHTML = '<div class="event-chain">' + events.map(e => `
+            <div class="event-item ${e.type === 'honeypot' ? 'honeypot' : 'callback'}">
+                <span style="font-size:1.1rem">${e.icon}</span>
+                <span style="font-size:0.8rem;color:var(--text)">${e.text}</span>
+                <span class="event-time">${fmtTime(e.time)}</span>
+            </div>
+        `).join('') + '</div>';
+    }).catch(() => {});
+}
+
+// ── LAYER 1: Archive Generate ─────────────────────────────────────────
+function generateArchive() {
+    const btn = document.getElementById('btnGenArchive');
+    const spinner = document.getElementById('archiveSpinner');
+    const result = document.getElementById('archiveResult');
+
+    btn.disabled = true;
+    spinner.classList.add('show');
+    result.classList.remove('show');
+
+    const payload = {
+        org_name: document.getElementById('archiveOrg').value || 'monitored_org',
+        archive_type: document.getElementById('archiveType').value,
+        nesting_depth: parseInt(document.getElementById('archiveDepth').value),
+        decoy_count: parseInt(document.getElementById('archiveDecoyCount').value)
+    };
+
+    fetch('/api/deception/archive/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(d => {
+        spinner.classList.remove('show');
+        btn.disabled = false;
+        if (d.error) {
+            result.style.color = 'var(--red)';
+            result.textContent = 'Error: ' + d.error;
+        } else {
+            result.style.color = 'var(--green)';
+            const a = d.archive;
+            result.textContent = [
+                '✅ DECOY ARCHIVE GENERATED',
+                '',
+                'Archive ID  : ' + a.archive_id,
+                'Canary ID   : ' + a.canary_id,
+                'Type        : ' + a.archive_type,
+                'Nesting     : ' + a.nesting_depth + ' levels deep',
+                'Decoy Files : ' + a.decoy_count,
+                'File Size   : ' + a.file_size_human,
+                'Est. Extract: ' + a.estimated_extract_time,
+                '',
+                'DEPLOYMENT: Download and place this archive in a high-value',
+                'directory on the monitored server (e.g., /var/backups/, /opt/configs/).',
+                'When attacker exfiltrates and tries to extract, they process',
+                a.nesting_depth + ' nested ZIP levels × ' + a.decoy_count + ' fake files.',
+                '',
+                'Canary callback embedded in all credential files:',
+                '  /api/deception/canary/callback/' + a.canary_id,
+                '',
+                'Download: /api/deception/archives/' + a.archive_id + '/download'
+            ].join('\n');
+        }
+        result.classList.add('show');
+        loadStats();
+        loadArchives();
+    })
+    .catch(e => {
+        spinner.classList.remove('show');
+        btn.disabled = false;
+        result.style.color = 'var(--red)';
+        result.textContent = 'Request failed: ' + e.message;
+        result.classList.add('show');
+    });
+}
+
+function loadArchives() {
+    fetch('/api/deception/archives')
+        .then(r => r.json())
+        .then(d => {
+            const tbody = document.getElementById('archivesTable');
+            const archives = d.archives || [];
+            if (!archives.length) {
+                tbody.innerHTML = '<tr><td colspan="8"><div class="dec-empty"><i class="fas fa-archive"></i>No archives yet</div></td></tr>';
+                return;
+            }
+            tbody.innerHTML = archives.map(a => `
+                <tr>
+                    <td><span class="badge badge-ready">${a.archive_type}</span></td>
+                    <td>${a.org_name}</td>
+                    <td style="text-align:center">${a.nesting_depth}</td>
+                    <td style="text-align:center">${a.decoy_count}</td>
+                    <td>${humanSize(a.file_size)}</td>
+                    <td class="mono">${(a.canary_id||'').slice(0,16)}...</td>
+                    <td>${fmtTime(a.created_at)}</td>
+                    <td>
+                        <a href="/api/deception/archives/${a.id}/download"
+                           style="color:var(--accent);font-size:0.8rem;text-decoration:none">
+                            <i class="fas fa-download"></i> Download
+                        </a>
+                    </td>
+                </tr>
+            `).join('');
+        }).catch(() => {});
+}
+
+// ── LAYER 2: Canary Token Generate ────────────────────────────────────
+function generateCanary() {
+    const btn = document.getElementById('btnGenCanary');
+    const spinner = document.getElementById('canarySpinner');
+    const result = document.getElementById('canaryResult');
+
+    btn.disabled = true;
+    spinner.classList.add('show');
+    result.classList.remove('show');
+
+    fetch('/api/deception/canary/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            org_name: document.getElementById('canaryOrg').value || 'monitored_org',
+            token_type: document.getElementById('canaryType').value
+        })
+    })
+    .then(r => r.json())
+    .then(d => {
+        spinner.classList.remove('show');
+        btn.disabled = false;
+        if (d.error) {
+            result.style.color = 'var(--red)';
+            result.textContent = 'Error: ' + d.error;
+        } else {
+            result.style.color = 'var(--green)';
+            const t = d.token;
+            const credStr = JSON.stringify(t.credential_data, null, 2);
+            result.textContent = [
+                '✅ CANARY TOKEN GENERATED',
+                '',
+                'Token ID    : ' + t.token_id,
+                'Canary ID   : ' + t.canary_id,
+                'Type        : ' + t.token_label,
+                'Org         : ' + t.org_name,
+                'Positions   : ' + t.homoglyph_positions_encoded + ' chars homoglyph-encoded',
+                '',
+                '── CREDENTIAL DATA (deploy this) ──',
+                credStr,
+                '',
+                '── ENCODED TEXT (with hidden fingerprint) ──',
+                t.encoded_text.slice(0, 300) + (t.encoded_text.length > 300 ? '...' : ''),
+                '',
+                '⚠️  ' + t.deployment_note,
+                '',
+                'Callback URL (fires when attacker tests creds):',
+                window.location.origin + t.callback_url
+            ].join('\n');
+        }
+        result.classList.add('show');
+        loadStats();
+        loadCanaries();
+    })
+    .catch(e => {
+        spinner.classList.remove('show');
+        btn.disabled = false;
+        result.style.color = 'var(--red)';
+        result.textContent = 'Request failed: ' + e.message;
+        result.classList.add('show');
+    });
+}
+
+function loadCanaries() {
+    fetch('/api/deception/canaries')
+        .then(r => r.json())
+        .then(d => {
+            const tbody = document.getElementById('canariesTable');
+            const tokens = d.tokens || [];
+            if (!tokens.length) {
+                tbody.innerHTML = '<tr><td colspan="8"><div class="dec-empty"><i class="fas fa-satellite-dish"></i>No tokens yet</div></td></tr>';
+                return;
+            }
+            tbody.innerHTML = tokens.map(t => `
+                <tr>
+                    <td>${t.token_type}</td>
+                    <td>${t.org_name}</td>
+                    <td class="mono">${(t.canary_id||'').slice(0,16)}...</td>
+                    <td class="mono" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.credential_preview}">${t.credential_preview}</td>
+                    <td><span class="badge ${t.status === 'active' ? 'badge-active' : 'badge-triggered'}">${t.status}</span></td>
+                    <td style="text-align:center">${t.callback_count || t.trigger_count || 0}</td>
+                    <td>${t.last_triggered ? fmtTime(t.last_triggered) : '<span style="color:var(--text2)">Never</span>'}</td>
+                    <td>${fmtTime(t.created_at)}</td>
+                </tr>
+            `).join('');
+        }).catch(() => {});
+}
+
+function loadCallbacks() {
+    fetch('/api/deception/callbacks')
+        .then(r => r.json())
+        .then(d => {
+            const tbody = document.getElementById('callbacksTable');
+            const cbs = d.callbacks || [];
+            if (!cbs.length) {
+                tbody.innerHTML = '<tr><td colspan="6"><div class="dec-empty"><i class="fas fa-broadcast-tower"></i>No callbacks yet</div></td></tr>';
+                return;
+            }
+            tbody.innerHTML = cbs.map(c => `
+                <tr>
+                    <td class="mono">${(c.canary_id||'').slice(0,16)}...</td>
+                    <td style="color:var(--accent2);font-weight:600">${c.attacker_ip || 'unknown'}</td>
+                    <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.75rem" title="${c.user_agent}">${c.user_agent || '—'}</td>
+                    <td>${c.org_name || '—'}</td>
+                    <td>${c.token_type || '—'}</td>
+                    <td>${fmtTime(c.triggered_at)}</td>
+                </tr>
+            `).join('');
+        }).catch(() => {});
+}
+
+// ── LAYER 3: Honeypot ─────────────────────────────────────────────────
+function loadHoneypot() {
+    fetch('/api/deception/honeypot/attempts')
+        .then(r => r.json())
+        .then(d => {
+            const tbody = document.getElementById('honeypotTable');
+            const attempts = d.attempts || [];
+            if (!attempts.length) {
+                tbody.innerHTML = '<tr><td colspan="8"><div class="dec-empty"><i class="fas fa-shield-virus"></i>No attempts yet</div></td></tr>';
+                return;
+            }
+            tbody.innerHTML = attempts.map(a => `
+                <tr>
+                    <td class="mono" style="color:var(--accent)">${a.endpoint}</td>
+                    <td style="color:var(--accent2);font-weight:600">${a.attacker_ip}</td>
+                    <td class="mono">${(a.submitted_user||'—').slice(0,30)}</td>
+                    <td>${a.matched_canary_id
+                        ? '<span class="badge badge-matched">✓ MATCHED ' + a.matched_canary_id.slice(0,8) + '...</span>'
+                        : '<span class="badge badge-invalid">No match</span>'}</td>
+                    <td><span class="badge ${
+                        a.response_type === 'fake_success' ? 'badge-success' :
+                        a.response_type === 'locked' ? 'badge-locked' : 'badge-invalid'
+                    }">${a.response_type}</span></td>
+                    <td style="color:var(--yellow)">${(a.delay_ms/1000).toFixed(1)}s</td>
+                    <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.73rem" title="${a.user_agent}">${(a.user_agent||'—').slice(0,40)}</td>
+                    <td>${fmtTime(a.attempted_at)}</td>
+                </tr>
+            `).join('');
+        }).catch(() => {});
+}
+
+// ── Homoglyph ─────────────────────────────────────────────────────────
+function encodeHomoglyph() {
+    const text = document.getElementById('encodeText').value;
+    const session = document.getElementById('encodeSession').value;
+    const result = document.getElementById('encodeResult');
+    if (!text || !session) { alert('Text and Session ID are required'); return; }
+
+    fetch('/api/deception/homoglyph/encode', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({text, session_id: session})
+    })
+    .then(r => r.json())
+    .then(d => {
+        result.style.color = d.error ? 'var(--red)' : 'var(--green)';
+        result.textContent = d.error ? 'Error: ' + d.error :
+            '✅ ENCODED — ' + d.positions_encoded + ' homoglyph substitutions\n\n' + d.encoded_text;
+        result.classList.add('show');
+    }).catch(e => {
+        result.style.color = 'var(--red)';
+        result.textContent = 'Failed: ' + e.message;
+        result.classList.add('show');
+    });
+}
+
+function decodeHomoglyph() {
+    const text = document.getElementById('decodeText').value;
+    const result = document.getElementById('decodeResult');
+    if (!text) { alert('Paste text to decode'); return; }
+
+    fetch('/api/deception/homoglyph/decode', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({text})
+    })
+    .then(r => r.json())
+    .then(d => {
+        result.style.color = d.error ? 'var(--red)' : 'var(--green)';
+        result.textContent = d.error ? 'Error: ' + d.error : [
+            '✅ DECODE COMPLETE',
+            '',
+            'Substitutions found : ' + d.substitutions_found,
+            'Total bits extracted: ' + d.extracted_bits,
+            'Hex Fingerprint     : ' + d.hex_fingerprint,
+            '',
+            d.note,
+            '',
+            '── Cleaned Text ──',
+            d.cleaned_text.slice(0, 500)
+        ].join('\n');
+        result.classList.add('show');
+    }).catch(e => {
+        result.style.color = 'var(--red)';
+        result.textContent = 'Failed: ' + e.message;
+        result.classList.add('show');
+    });
+}
+
+// ── Attribution ───────────────────────────────────────────────────────
+function loadAttribution() {
+    fetch('/api/deception/attribution')
+        .then(r => r.json())
+        .then(d => {
+            const tbody = document.getElementById('attributionTable');
+            const sessions = d.sessions || [];
+            if (!sessions.length) {
+                tbody.innerHTML = '<tr><td colspan="10"><div class="dec-empty"><i class="fas fa-sitemap"></i>No attribution sessions yet</div></td></tr>';
+                return;
+            }
+            tbody.innerHTML = sessions.map(s => {
+                let ips = [];
+                try { ips = JSON.parse(s.attacker_ips || '[]'); } catch(e) {}
+                return `
+                <tr>
+                    <td class="mono" style="font-size:0.73rem">${s.session_id.slice(0,12)}...</td>
+                    <td class="mono" style="font-size:0.73rem">${(s.canary_id||'').slice(0,12)}...</td>
+                    <td>${s.org_name}</td>
+                    <td>${s.token_type || '—'}</td>
+                    <td>${ips.map(ip => `<span style="color:var(--accent2);font-family:'JetBrains Mono',monospace;font-size:0.78rem">${ip}</span>`).join('<br>')}</td>
+                    <td style="text-align:center">${s.callback_count || 0}</td>
+                    <td style="text-align:center">${s.honeypot_count || 0}</td>
+                    <td style="font-size:0.75rem">${fmtTime(s.first_seen)}</td>
+                    <td style="font-size:0.75rem">${fmtTime(s.last_seen)}</td>
+                    <td>
+                        <button class="btn-dec secondary" style="padding:4px 10px;font-size:0.75rem"
+                                onclick="showSession('${s.session_id}')">
+                            <i class="fas fa-search"></i> Detail
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }).catch(() => {});
+}
+
+function showSession(sessionId) {
+    currentSessionId = sessionId;
+    fetch('/api/deception/attribution/' + sessionId)
+        .then(r => r.json())
+        .then(d => {
+            if (d.error) { alert(d.error); return; }
+            document.getElementById('detailSessionId').textContent = sessionId.slice(0,16) + '...';
+
+            const chain = Array.isArray(d.event_chain) ? d.event_chain : [];
+            const chainEl = document.getElementById('detailEventChain');
+            if (!chain.length) {
+                chainEl.innerHTML = '<div style="color:var(--text2);font-size:0.82rem">No events recorded yet</div>';
+            } else {
+                chainEl.innerHTML = chain.map((ev, i) => `
+                    <div class="event-item ${ev.type === 'honeypot_attempt' ? 'honeypot' : 'callback'}">
+                        <span style="color:var(--text2);font-size:0.72rem;min-width:20px">#${i+1}</span>
+                        <span class="event-type">${ev.type}</span>
+                        <span class="event-ip">${ev.ip || 'unknown'}</span>
+                        <span style="color:var(--text2);font-size:0.75rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(ev.ua||'').slice(0,60)}</span>
+                        <span class="event-time">${fmtTime(ev.time)}</span>
+                    </div>
+                `).join('');
+            }
+
+            document.getElementById('sessionDetail').style.display = 'block';
+            document.getElementById('exportResult').classList.remove('show');
+            document.getElementById('sessionDetail').scrollIntoView({behavior: 'smooth', block: 'start'});
+        }).catch(e => alert('Failed to load session: ' + e.message));
+}
+
+function closeDetail() {
+    document.getElementById('sessionDetail').style.display = 'none';
+    currentSessionId = null;
+}
+
+function exportIOCs() {
+    if (!currentSessionId) return;
+    const btn = document.getElementById('btnExportIOC');
+    const result = document.getElementById('exportResult');
+    btn.disabled = true;
+
+    fetch('/api/deception/export/iocs', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({session_id: currentSessionId})
+    })
+    .then(r => r.json())
+    .then(d => {
+        btn.disabled = false;
+        if (d.error) {
+            result.style.color = 'var(--red)';
+            result.textContent = 'Error: ' + d.error;
+        } else {
+            result.style.color = 'var(--green)';
+            result.textContent = [
+                '✅ EXPORTED TO IOC TABLE',
+                'IPs exported: ' + d.exported,
+                'IPs: ' + (d.ips || []).join(', '),
+                '',
+                'Source tag: deception_honeypot',
+                'Threat type: attacker_infrastructure',
+                'Confidence: 95%',
+                '',
+                'View them at: /iocs (filter by source=deception_honeypot)'
+            ].join('\n');
+        }
+        result.classList.add('show');
+    }).catch(e => {
+        btn.disabled = false;
+        result.style.color = 'var(--red)';
+        result.textContent = 'Failed: ' + e.message;
+        result.classList.add('show');
+    });
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────
+function fmtTime(ts) {
+    if (!ts) return '—';
+    try {
+        const d = new Date(ts);
+        if (isNaN(d)) return ts;
+        const now = new Date();
+        const diff = now - d;
+        if (diff < 60000) return 'just now';
+        if (diff < 3600000) return Math.floor(diff/60000) + 'm ago';
+        if (diff < 86400000) return Math.floor(diff/3600000) + 'h ago';
+        return d.toLocaleDateString('en-GB', {day:'2-digit',month:'short'}) + ' ' +
+               d.toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'});
+    } catch(e) { return ts; }
+}
+
+function humanSize(bytes) {
+    if (!bytes) return '—';
+    const units = ['B','KB','MB','GB'];
+    let i = 0;
+    while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
+    return bytes.toFixed(1) + ' ' + units[i];
+}
+
+// ── Init ──────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    loadStats();
+    loadRecent();
+    setInterval(loadStats, 30000);
+    setInterval(() => {
+        const activePanel = document.querySelector('.dec-panel.active');
+        if (activePanel && activePanel.id === 'panel-honeypot') loadHoneypot();
+        if (activePanel && activePanel.id === 'panel-canaries') loadCallbacks();
+    }, 15000);
+});
+</script>
+{% endblock %}

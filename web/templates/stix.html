@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}STIX Export{% endblock %}
+{% block breadcrumb %}STIX 2.1 Export{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.ph2{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.sr4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sr3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;font-size:12.5px;color:#c8c8d4;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>STIX 2.1 Export</h2><p>Export intelligence bundles for MISP · OpenCTI · Anomali · Splunk ES · TAXII 2.1</p></div>
+</div>
+
+<div class="lr">
+  <!-- Config -->
+  <div style="position:sticky;top:74px">
+    <div class="panel" style="margin-bottom:0">
+      <div class="ph2"><div class="pht"><span class="dot" style="background:#3b82f6"></span>Export Configuration</div></div>
+      <div class="pb">
+        <div style="margin-bottom:16px">
+          <div style="font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px">Include Object Types</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:7px;margin-bottom:6px">
+            <span style="font-size:13px;color:#8e8e9e">IOC Indicators</span>
+            <input type="checkbox" id="incIocs" checked style="width:16px;height:16px;cursor:pointer;accent-color:#ff4500">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:7px;margin-bottom:6px">
+            <span style="font-size:13px;color:#8e8e9e">Threat Actors</span>
+            <input type="checkbox" id="incActors" checked style="width:16px;height:16px;cursor:pointer;accent-color:#ff4500">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:7px;margin-bottom:6px">
+            <span style="font-size:13px;color:#8e8e9e">Campaigns</span>
+            <input type="checkbox" id="incCampaigns" checked style="width:16px;height:16px;cursor:pointer;accent-color:#ff4500">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:7px;margin-bottom:6px">
+            <span style="font-size:13px;color:#8e8e9e">CVE Vulnerabilities</span>
+            <input type="checkbox" id="incCves" style="width:16px;height:16px;cursor:pointer;accent-color:#ff4500">
+          </div>
+        </div>
+        <div class="ff"><label>IOC Type Filter</label>
+          <select id="iocType">
+            <option value="">All Types</option>
+            <option value="ip">IP Addresses</option>
+            <option value="domain">Domains</option>
+            <option value="url">URLs</option>
+            <option value="md5">MD5 Hashes</option>
+            <option value="sha256">SHA-256 Hashes</option>
+            <option value="email">Email Addresses</option>
+          </select>
+        </div>
+        <div class="ff"><label>Threat Actor Filter</label>
+          <input type="text" id="actorFilter" placeholder="e.g. LockBit, APT28">
+        </div>
+        <div class="ff"><label>Max IOCs: <span id="limitVal">500</span></label>
+          <input type="range" id="limitRange" min="50" max="2000" step="50" value="500" oninput="document.getElementById('limitVal').textContent=this.value" style="width:100%;accent-color:#ff4500;margin-top:4px">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <button onclick="previewBundle()" class="ab ab-g" style="width:100%;justify-content:center">🔍 Preview Bundle</button>
+          <button onclick="downloadBundle()" class="ab ab-p" style="width:100%;justify-content:center" id="dlBtn">⬇ Download STIX JSON</button>
+        </div>
+        <div id="stixMsg" style="margin-top:10px"></div>
+
+        <!-- Compatible platforms -->
+        <div style="margin-top:20px;padding:12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px">
+          <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px">Compatible With</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px">
+            <span class="bk bk-dim">MISP</span>
+            <span class="bk bk-dim">OpenCTI</span>
+            <span class="bk bk-dim">Anomali</span>
+            <span class="bk bk-dim">IBM QRadar</span>
+            <span class="bk bk-dim">Splunk ES</span>
+            <span class="bk bk-dim">TAXII 2.1</span>
+            <span class="bk bk-dim">TheHive</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div>
+    <!-- Stats -->
+    <div class="sr4" id="stixStats" style="display:none">
+      <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff4500,#ff6b35)"></div><div class="sb2-lbl">IOC Indicators</div><div class="sb2-val" id="stIocs">—</div></div>
+      <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#a855f7,#c084fc)"></div><div class="sb2-lbl">Threat Actors</div><div class="sb2-val" id="stActors">—</div></div>
+      <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#3b82f6,#60a5fa)"></div><div class="sb2-lbl">Campaigns</div><div class="sb2-val" id="stCampaigns">—</div></div>
+      <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#22c55e,#4ade80)"></div><div class="sb2-lbl">Total Objects</div><div class="sb2-val" id="stTotal">—</div></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:0">
+      <div class="ph2">
+        <div class="pht"><span class="dot" style="background:#3b82f6"></span>Bundle Preview</div>
+        <span id="previewBadge" class="bk bk-dim">Not generated</span>
+      </div>
+      <div style="padding:0">
+        <pre id="previewBox" style="background:#0e0e10;color:#c8c8d4;font-size:11.5px;max-height:580px;overflow:auto;margin:0;padding:18px;font-family:'JetBrains Mono',monospace;line-height:1.65;border-radius:0 0 10px 10px">Click "Preview Bundle" to generate a STIX 2.1 bundle from your intelligence database.</pre>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+function getConfig() {
+  return {
+    include_iocs:      document.getElementById('incIocs').checked,
+    include_actors:    document.getElementById('incActors').checked,
+    include_campaigns: document.getElementById('incCampaigns').checked,
+    include_cves:      document.getElementById('incCves').checked,
+    ioc_type:          document.getElementById('iocType').value,
+    actor_filter:      document.getElementById('actorFilter').value,
+    limit:             parseInt(document.getElementById('limitRange').value),
+  };
+}
+
+async function previewBundle() {
+  const box = document.getElementById('previewBox');
+  const badge = document.getElementById('previewBadge');
+  box.textContent = '⏳ Building STIX 2.1 bundle...';
+  badge.className = 'bk bk-medium'; badge.textContent = 'Generating...';
+  try {
+    const r = await fetch('/api/stix/export', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(getConfig())});
+    const d = await r.json();
+    if (d.status !== 'ok') throw new Error(d.message||'Export failed');
+    const meta = d.meta || {}, stats = meta.stats || {}, objs = d.bundle?.objects || [];
+    document.getElementById('stixStats').style.display = '';
+    document.getElementById('stIocs').textContent = stats.iocs||0;
+    document.getElementById('stActors').textContent = stats.actors||0;
+    document.getElementById('stCampaigns').textContent = stats.campaigns||0;
+    document.getElementById('stTotal').textContent = objs.length;
+    badge.className = 'bk bk-low'; badge.textContent = objs.length + ' objects';
+    const preview = {type:'bundle', id:d.bundle.id, spec_version:'2.1', note:`Full bundle: ${objs.length} objects. Showing first 3.`, objects:objs.slice(0,3)};
+    box.textContent = JSON.stringify(preview, null, 2);
+  } catch(e) { box.textContent = '❌ Error: '+e.message; badge.className='bk bk-critical'; badge.textContent='Error'; }
+}
+
+async function downloadBundle() {
+  const btn = document.getElementById('dlBtn');
+  btn.textContent = '⏳ Building...'; btn.disabled = true;
+  try {
+    const r = await fetch('/api/stix/download', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(getConfig())});
+    if (!r.ok) throw new Error('Export failed');
+    const blob = await r.blob();
+    const cd = r.headers.get('Content-Disposition')||'';
+    const fn = (cd.match(/filename=([^;]+)/)||[])[1]||'vhunt_stix.json';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download=fn; a.click();
+    URL.revokeObjectURL(url);
+    document.getElementById('stixMsg').innerHTML = '<div class="ok">✅ Downloaded: ' + fn + '</div>';
+  } catch(e) { document.getElementById('stixMsg').innerHTML = '<div class="err">❌ '+e.message+'</div>'; }
+  btn.textContent = '⬇ Download STIX JSON'; btn.disabled = false;
+}
+</script>
+{% endblock %}

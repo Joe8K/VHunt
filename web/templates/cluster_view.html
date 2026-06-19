@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Clusters{% endblock %}
+{% block breadcrumb %}Campaign Clustering{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.bk-orange{background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ab-s{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);color:#22c55e}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px 16px;font-size:13px;color:#8e8e9e;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.msg-ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.msg-err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.conf-bar{height:5px;background:#0e0e10;border-radius:3px;overflow:hidden;margin-top:6px}
+.conf-fill{height:100%;border-radius:3px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>Campaign Auto-Clustering</h2><p>AI-powered IOC grouping into threat campaigns</p></div>
+  <div class="ph-right">
+    <button onclick="runClustering()" class="ab ab-p" id="clusterBtn">🔵 Run Clustering</button>
+  </div>
+</div>
+<div id="clusterMsg" style="margin-bottom:16px"></div>
+
+<div class="sr" style="grid-template-columns:repeat(3,1fr)">
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#3b82f6,#60a5fa)"></div>
+    <div class="sb2-lbl">Total Campaigns</div>
+    <div class="sb2-val">{{ stats.total_clusters or stats.total_campaigns or stats.total or 0 }}</div>
+  </div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff4500,#ff6b35)"></div>
+    <div class="sb2-lbl">IOCs Clustered</div>
+    <div class="sb2-val">{{ stats.total_iocs or stats.clustered_iocs or 0 }}</div>
+  </div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#a855f7,#c084fc)"></div>
+    <div class="sb2-lbl">Avg Cluster Size</div>
+    <div class="sb2-val">{{ stats.avg_size or stats.avg_cluster_size or '—' }}</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><div class="pht"><span class="dot" style="background:#3b82f6"></span>Detected Campaigns</div>
+    <button onclick="loadClusters()" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">↻ Refresh</button>
+  </div>
+  <div id="clusterList"><div class="es"><div class="spinner-border" style="color:#3b82f6"></div></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+async function loadClusters() {
+  try {
+    const r = await fetch('/api/cluster/stats');
+    const d = await r.json();
+    const clusters = d.clusters || d.campaigns || [];
+    if (!clusters.length) {
+      document.getElementById('clusterList').innerHTML = '<div class="es">No campaigns yet — click Run Clustering</div>';
+      return;
+    }
+    document.getElementById('clusterList').innerHTML = clusters.map(c => `
+      <div style="padding:16px 20px;border-bottom:1px solid #2a2a30;transition:background 0.1s" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px">
+          <div style="font-size:14px;font-weight:600;color:#e8e8ec">${c.name||c.campaign_name||'Campaign '+c.id}</div>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            <span class="bk bk-info">${c.ioc_count||c.size||0} IOCs</span>
+            ${c.threat_level ? `<span class="bk bk-${c.threat_level.toLowerCase()}">${c.threat_level}</span>` : ''}
+            <span class="bk bk-dim">${(c.created_at||c.detected_at||'').substring(0,10)}</span>
+          </div>
+        </div>
+        ${c.description||c.summary ? `<div style="font-size:12.5px;color:#8e8e9e;line-height:1.5;margin-bottom:8px">${(c.description||c.summary||'').substring(0,200)}</div>` : ''}
+        <div style="display:flex;gap:12px;font-size:11.5px;color:#4a4a5a;flex-wrap:wrap">
+          ${c.actor ? `<span>Actor: <span style="color:#ff6b35;font-weight:500">${c.actor}</span></span>` : ''}
+          ${c.malware ? `<span>Malware: <span style="color:#c084fc">${c.malware}</span></span>` : ''}
+          ${c.sectors ? `<span>Sectors: <span style="color:#8e8e9e">${c.sectors}</span></span>` : ''}
+          ${c.top_ioc_types ? `<span>IOC Types: <span style="color:#8e8e9e">${c.top_ioc_types}</span></span>` : ''}
+        </div>
+      </div>`).join('');
+  } catch(e) { document.getElementById('clusterList').innerHTML = '<div class="es">Could not load clusters</div>'; }
+}
+async function runClustering() {
+  const btn = document.getElementById('clusterBtn');
+  btn.textContent = '⏳ Clustering...'; btn.disabled = true;
+  try {
+    const r = await fetch('/api/cluster/run', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({})});
+    const d = await r.json();
+    const clusterCount = typeof d.clusters === 'number' ? d.clusters : (typeof d.total === 'number' ? d.total : (Array.isArray(d.clusters) ? d.clusters.length : 0));
+    document.getElementById('clusterMsg').innerHTML = '<div class="msg-ok">&#x2705; Clustering complete — ' + clusterCount + ' campaigns detected</div>';
+    loadClusters();
+  } catch(e) { document.getElementById('clusterMsg').innerHTML = '<div class="msg-err">❌ Clustering failed</div>'; }
+  btn.textContent = '🔵 Run Clustering'; btn.disabled = false;
+}
+loadClusters();
+</script>
+{% endblock %}

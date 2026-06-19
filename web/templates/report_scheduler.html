@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block title %}Report Scheduler{% endblock %}
+{% block breadcrumb %}Report Scheduler{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-green{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-amber{background:rgba(245,158,11,0.1);color:#f59e0b;border:1px solid rgba(245,158,11,0.2)}
+.bk-red{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-blue{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus{border-color:#ff4500}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.two{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
+.ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left">
+    <h2>Intelligence Report Scheduler</h2>
+    <p>Automate CTI report generation and delivery — weekly briefings, daily digests, executive summaries</p>
+  </div>
+  <div class="ph-right">
+    <a href="/reports" class="ab ab-g">← All Reports</a>
+    <button onclick="generateNow()" class="ab ab-p">⚡ Generate Now</button>
+  </div>
+</div>
+
+<div class="sr" id="statsRow">
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff4500,#ff6b35)"></div>
+    <div class="sb2-lbl">Total Reports</div><div class="sb2-val" id="statTotal">—</div>
+    <div class="sb2-sub">Generated to date</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#3b82f6,#60a5fa)"></div>
+    <div class="sb2-lbl">Active Schedules</div><div class="sb2-val" id="statSchedules">—</div>
+    <div class="sb2-sub">Automated reports</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#22c55e,#4ade80)"></div>
+    <div class="sb2-lbl">Last Generated</div><div class="sb2-val" id="statLast" style="font-size:14px">—</div>
+    <div class="sb2-sub">Most recent report</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#a855f7,#c084fc)"></div>
+    <div class="sb2-lbl">Report Types</div><div class="sb2-val" id="statTypes">—</div>
+    <div class="sb2-sub">Distinct types</div></div>
+</div>
+
+<div class="two">
+  <!-- Add Schedule -->
+  <div>
+    <div class="panel">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#ff4500"></span>Add Schedule</div></div>
+      <div class="pb">
+        <div id="schedMsg"></div>
+        <div class="ff"><label>Schedule Name</label>
+          <input type="text" id="schedName" placeholder="e.g. Weekly Threat Briefing" value="Weekly Threat Intelligence Report"></div>
+        <div class="ff"><label>Frequency</label>
+          <select id="schedType">
+            <option value="daily">Daily</option>
+            <option value="weekly" selected>Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="realtime">Real-time (on critical alert)</option>
+          </select></div>
+        <div class="ff"><label>Day of Week</label>
+          <select id="schedDay">
+            <option value="0">Sunday</option>
+            <option value="1" selected>Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+          </select></div>
+        <div class="ff"><label>Hour (24h)</label>
+          <input type="number" id="schedHour" value="8" min="0" max="23"></div>
+        <div class="ff"><label>TLP Level</label>
+          <select id="schedTlp">
+            <option value="GREEN">TLP:GREEN — Unrestricted</option>
+            <option value="AMBER" selected>TLP:AMBER — Limited</option>
+            <option value="RED">TLP:RED — Restricted</option>
+          </select></div>
+        <button onclick="addSchedule()" class="ab ab-p" style="width:100%;justify-content:center">+ Add Schedule</button>
+      </div>
+    </div>
+
+    <!-- Generate Report Now -->
+    <div class="panel">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#22c55e"></span>Generate Report Now</div></div>
+      <div class="pb">
+        <div id="genMsg"></div>
+        <div class="ff"><label>Report Type</label>
+          <select id="genType">
+            <option value="threat_intelligence">Threat Intelligence Summary</option>
+            <option value="executive_briefing">Executive Briefing</option>
+            <option value="ioc_digest">IOC Digest</option>
+            <option value="vulnerability_report">Vulnerability Report</option>
+            <option value="ransomware_report">Ransomware Activity Report</option>
+            <option value="prediction_report">AI Prediction Report</option>
+          </select></div>
+        <div class="ff"><label>TLP Level</label>
+          <select id="genTlp">
+            <option value="AMBER" selected>TLP:AMBER</option>
+            <option value="GREEN">TLP:GREEN</option>
+            <option value="RED">TLP:RED</option>
+          </select></div>
+        <button onclick="generateNow()" class="ab ab-p" style="width:100%;justify-content:center" id="genBtn">⚡ Generate Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schedules + Recent Reports -->
+  <div>
+    <div class="panel" style="margin-bottom:20px">
+      <div class="panel-head">
+        <div class="pht"><span class="dot" style="background:#3b82f6"></span>Active Schedules</div>
+        <button onclick="loadSchedules()" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">↻ Refresh</button>
+      </div>
+      <div id="scheduleList"><div class="es">Loading...</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pht"><span class="dot" style="background:#a855f7"></span>Recent Reports</div>
+        <a href="/reports" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">View All →</a>
+      </div>
+      <div id="recentReports"><div class="es">Loading...</div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const TLP_COLORS = {GREEN:'#22c55e', AMBER:'#f59e0b', RED:'#ff5555', WHITE:'#8e8e9e'};
+const TYPE_LABELS = {
+  threat_intelligence:'Threat Intel', executive_briefing:'Executive',
+  ioc_digest:'IOC Digest', vulnerability_report:'Vulnerability',
+  ransomware_report:'Ransomware', prediction_report:'AI Prediction'
+};
+
+async function loadStats() {
+  try {
+    const r = await fetch('/api/reports');
+    const d = await r.json();
+    const reports = d.reports || [];
+    document.getElementById('statTotal').textContent = reports.length;
+    const types = new Set(reports.map(r => r.report_type)).size;
+    document.getElementById('statTypes').textContent = types;
+    if (reports.length) {
+      const last = (reports[0].created_at || '').substring(0,10);
+      document.getElementById('statLast').textContent = last || '—';
+    }
+  } catch(e) {}
+  try {
+    const r2 = await fetch('/api/reports/scheduler');
+    const d2 = await r2.json();
+    document.getElementById('statSchedules').textContent = d2.total || (d2.schedules||[]).length || 0;
+  } catch(e) {}
+}
+
+async function loadSchedules() {
+  try {
+    const r = await fetch('/api/reports/scheduler');
+    const d = await r.json();
+    const schedules = d.schedules || [];
+    if (!schedules.length) {
+      document.getElementById('scheduleList').innerHTML = '<div class="es">No schedules configured</div>';
+      return;
+    }
+    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    document.getElementById('scheduleList').innerHTML = schedules.map(s => {
+      const tlpColor = TLP_COLORS[s.tlp_level] || '#8e8e9e';
+      const freqLabel = s.schedule_type === 'daily' ? 'Daily' :
+                        s.schedule_type === 'weekly' ? days[s.day_of_week||1] + ' weekly' :
+                        s.schedule_type === 'monthly' ? 'Monthly' : 'Real-time';
+      return '<div style="padding:14px 20px;border-bottom:1px solid #2a2a30;display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+        '<div>' +
+          '<div style="font-size:13px;font-weight:600;color:#e8e8ec;margin-bottom:4px">' + (s.name||'Unnamed') + '</div>' +
+          '<div style="font-size:11.5px;color:#4a4a5a">' + freqLabel + ' at ' + String(s.hour||8).padStart(2,'0') + ':00</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;align-items:center">' +
+          '<span class="bk" style="background:rgba(0,0,0,0.3);color:' + tlpColor + ';border:1px solid ' + tlpColor + '33">TLP:' + (s.tlp_level||'AMBER') + '</span>' +
+          '<span class="bk ' + (s.enabled ? 'bk-green' : 'bk-dim') + '">' + (s.enabled ? 'Active' : 'Paused') + '</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  } catch(e) {
+    document.getElementById('scheduleList').innerHTML = '<div class="es">Could not load schedules</div>';
+  }
+}
+
+async function loadRecentReports() {
+  try {
+    const r = await fetch('/api/reports');
+    const d = await r.json();
+    const reports = (d.reports || []).slice(0, 8);
+    if (!reports.length) {
+      document.getElementById('recentReports').innerHTML = '<div class="es">No reports yet — click Generate Now</div>';
+      return;
+    }
+    document.getElementById('recentReports').innerHTML = reports.map(rp => {
+      const tlpColor = TLP_COLORS[rp.tlp_level] || TLP_COLORS['AMBER'];
+      const typeLabel = TYPE_LABELS[rp.report_type] || rp.report_type || 'Report';
+      const sev = (rp.severity||'').toLowerCase();
+      const sevClass = sev === 'critical' ? 'bk-red' : sev === 'high' ? 'bk-amber' : 'bk-blue';
+      return '<div style="padding:14px 20px;border-bottom:1px solid #2a2a30;cursor:pointer;transition:background 0.1s" ' +
+        'onmouseover="this.style.background=\'rgba(255,255,255,0.02)\'" onmouseout="this.style.background=\'\'" ' +
+        'onclick="window.location.href=\'/reports\'">' +
+        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:4px">' +
+          '<div style="font-size:13px;font-weight:600;color:#e8e8ec;line-height:1.4">' + (rp.title||'Untitled Report') + '</div>' +
+          '<div style="display:flex;gap:5px;flex-shrink:0">' +
+            '<span class="bk ' + sevClass + '">' + (rp.severity||'HIGH') + '</span>' +
+            '<span class="bk bk-dim">' + typeLabel + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div style="font-size:11.5px;color:#4a4a5a">' + (rp.created_at||'').substring(0,10) + '</div>' +
+      '</div>';
+    }).join('');
+  } catch(e) {
+    document.getElementById('recentReports').innerHTML = '<div class="es">Could not load reports</div>';
+  }
+}
+
+async function addSchedule() {
+  const msg = document.getElementById('schedMsg');
+  const data = {
+    name: document.getElementById('schedName').value.trim(),
+    schedule_type: document.getElementById('schedType').value,
+    day_of_week: parseInt(document.getElementById('schedDay').value),
+    hour: parseInt(document.getElementById('schedHour').value),
+    tlp_level: document.getElementById('schedTlp').value,
+    recipients: []
+  };
+  if (!data.name) { msg.innerHTML = '<div class="err">Schedule name required</div>'; return; }
+  try {
+    const r = await fetch('/api/reports/scheduler', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)});
+    const d = await r.json();
+    msg.innerHTML = '<div class="ok">Schedule added successfully</div>';
+    loadSchedules();
+    loadStats();
+    setTimeout(() => msg.innerHTML = '', 3000);
+  } catch(e) { msg.innerHTML = '<div class="err">Failed to add schedule</div>'; }
+}
+
+async function generateNow() {
+  const btn = document.getElementById('genBtn');
+  const msg = document.getElementById('genMsg');
+  btn.textContent = 'Generating...'; btn.disabled = true;
+  msg.innerHTML = '';
+  try {
+    const r = await fetch('/api/report/generate', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        report_type: document.getElementById('genType').value,
+        tlp_level: document.getElementById('genTlp').value
+      })});
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    msg.innerHTML = '<div class="ok">Report generated: ' + (d.title||d.report_type||'New report') + '</div>';
+    loadRecentReports();
+    loadStats();
+  } catch(e) { msg.innerHTML = '<div class="err">Generation failed: ' + e.message + '</div>'; }
+  btn.textContent = 'Generate Now'; btn.disabled = false;
+}
+
+loadStats();
+loadSchedules();
+loadRecentReports();
+</script>
+{% endblock %}

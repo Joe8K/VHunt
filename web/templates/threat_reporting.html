@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% block title %}CTI Reports{% endblock %}
+{% block breadcrumb %}Cyber Threat Reporting{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.ph2{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.sr4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sr3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;font-size:12.5px;color:#c8c8d4;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>Cyber Threat Reporting</h2><p>2026 Standard · Diamond Model · TLP-rated · Basic + Intermediate + Advanced tiers · PDF export</p></div>
+</div>
+
+<div class="lr">
+  <!-- Config -->
+  <div style="position:sticky;top:74px">
+    <div class="panel" style="margin-bottom:0">
+      <div class="ph2"><div class="pht"><span class="dot" style="background:#ff4500"></span>Report Configuration</div></div>
+      <div class="pb">
+        <div class="ff"><label>Report Title (optional)</label>
+          <input type="text" id="rTitle" placeholder="e.g. Q2 2026 Threat Intelligence Brief">
+        </div>
+        <div class="ff"><label>Sector Focus</label>
+          <select id="rSector">
+            <option value="">Cross-Sector</option>
+            <option>Finance</option><option>Healthcare</option><option>Government</option>
+            <option>Technology</option><option>Energy</option><option>Defense</option>
+            <option>Retail</option><option>Education</option><option>Manufacturing</option>
+          </select>
+        </div>
+        <div class="ff"><label>TLP Classification</label>
+          <select id="rTlp">
+            <option value="TLP:CLEAR">TLP:CLEAR — Public distribution</option>
+            <option value="TLP:GREEN">TLP:GREEN — Community only</option>
+            <option value="TLP:AMBER" selected>TLP:AMBER — Organization only</option>
+            <option value="TLP:AMBER+STRICT">TLP:AMBER+STRICT — Recipients only</option>
+            <option value="TLP:RED">TLP:RED — Named recipients only</option>
+          </select>
+        </div>
+        <div class="ff"><label>Intelligence Period: <span id="daysVal">7</span> days</label>
+          <input type="range" id="rDays" min="1" max="30" value="7" oninput="document.getElementById('daysVal').textContent=this.value" style="width:100%;accent-color:#ff4500;margin-top:4px">
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:7px;margin-bottom:16px">
+          <div>
+            <div style="font-size:13px;color:#8e8e9e">AI-Generated Sections</div>
+            <div style="font-size:11.5px;color:#4a4a5a;margin-top:2px">BLUF · Business Impact · Forecast · Geo Context</div>
+          </div>
+          <input type="checkbox" id="rAI" checked style="width:16px;height:16px;cursor:pointer;accent-color:#ff4500">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <button onclick="generateReport()" class="ab ab-p" style="width:100%;justify-content:center" id="genBtn">📊 Generate Report</button>
+          <button onclick="downloadPDF()" class="ab ab-g" style="width:100%;justify-content:center" id="pdfBtn">📄 Download PDF</button>
+        </div>
+        <div id="reportMsg" style="margin-top:10px"></div>
+
+        <!-- TLP reference -->
+        <div style="margin-top:20px;padding:12px;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px">
+          <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px">TLP Reference</div>
+          ${[['CLEAR','#fff','Unlimited'],['GREEN','#22c55e','Community'],['AMBER','#f59e0b','Organization'],['AMBER+STRICT','#ff9900','Recipients'],['RED','#ff5555','Named only']].map(([t,c,d])=>`
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #2a2a30">
+              <span style="font-size:10px;font-weight:700;color:${c};min-width:90px">TLP:${t}</span>
+              <span style="font-size:11.5px;color:#4a4a5a">${d}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report display -->
+  <div id="reportArea">
+    <div class="panel"><div class="pb es">
+      <div style="font-size:40px;margin-bottom:12px;opacity:0.2">📊</div>
+      Configure and generate your CTI report<br>
+      <span style="font-size:12px;color:#2a2a30;margin-top:8px;display:block">Basic · Intermediate · Advanced · Diamond Model</span>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+const tlpColors = {'TLP:CLEAR':'#ffffff','TLP:GREEN':'#22c55e','TLP:AMBER':'#f59e0b','TLP:AMBER+STRICT':'#ff9900','TLP:RED':'#ff5555'};
+
+function getConfig() {
+  return {title:document.getElementById('rTitle').value, sector:document.getElementById('rSector').value,
+    tlp:document.getElementById('rTlp').value, days:parseInt(document.getElementById('rDays').value),
+    include_ai:document.getElementById('rAI').checked};
+}
+
+async function generateReport() {
+  const btn = document.getElementById('genBtn');
+  const area = document.getElementById('reportArea');
+  btn.textContent='⏳ Generating...'; btn.disabled=true;
+  area.innerHTML='<div class="panel"><div class="pb" style="text-align:center;padding:50px"><div class="spinner-border" style="color:#ff4500;width:32px;height:32px;border-width:3px"></div><p style="color:#8e8e9e;margin-top:20px;font-size:13px">Building CTI report...<br><span style="color:#4a4a5a;font-size:12px">AI sections may take 30 seconds</span></p></div></div>';
+  try {
+    const r = await fetch('/api/threat-report/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(getConfig())});
+    const d = await r.json();
+    if (d.status!=='ok') throw new Error(d.message||'Generation failed');
+    renderReport(d.report);
+    document.getElementById('reportMsg').innerHTML='<div class="ok">✅ Report generated and saved to database</div>';
+  } catch(e) { area.innerHTML=`<div class="panel"><div class="pb"><div class="err">❌ ${e.message}</div></div></div>`; }
+  btn.textContent='📊 Generate Report'; btn.disabled=false;
+}
+
+function renderReport(r) {
+  const meta = r.meta||{};
+  const tc = tlpColors[meta.tlp]||'#f59e0b';
+  const kn = r.executive_summary?.key_numbers||{};
+  const dm = r.diamond_model||{};
+
+  document.getElementById('reportArea').innerHTML = `
+    <!-- Header -->
+    <div class="panel" style="margin-bottom:16px">
+      <div class="pb">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px">
+          <div>
+            <div style="font-size:16px;font-weight:700;color:#e8e8ec;margin-bottom:4px">${meta.title||'CTI Report'}</div>
+            <div style="font-size:12px;color:#4a4a5a">Generated: ${(meta.generated||'').substring(0,19)} · Period: Last ${meta.period_days||7} days · Sector: ${meta.sector||'Cross-Sector'}</div>
+          </div>
+          <div style="background:${tc};color:#000;font-weight:800;padding:6px 16px;border-radius:5px;font-size:11.5px;white-space:nowrap;flex-shrink:0">${meta.tlp||'TLP:AMBER'}</div>
+        </div>
+        <!-- Key numbers -->
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px">
+          ${[['New IOCs',kn.new_iocs||0,'#ff4500'],['Total IOCs',kn.total_iocs||0,'#8e8e9e'],['Critical CVEs',kn.critical_cves||0,'#ff5555'],['Exploited',kn.exploited_cves||0,'#f59e0b'],['Actors',kn.threat_actors||0,'#a855f7'],['Predictions',kn.predictions||0,'#22c55e']].map(([l,v,c])=>`
+            <div style="text-align:center;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:10px">
+              <div style="font-size:20px;font-weight:700;color:${c};font-family:'JetBrains Mono',monospace">${v}</div>
+              <div style="font-size:10px;color:#4a4a5a;margin-top:2px;text-transform:uppercase;letter-spacing:0.5px">${l}</div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div style="display:flex;gap:0;margin-bottom:16px;background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden">
+      ${[['tab-basic','🔴 Basic'],['tab-intermediate','🟡 Intermediate'],['tab-advanced','🟢 Advanced'],['tab-diamond','💎 Diamond']].map(([id,label],i)=>`
+        <button onclick="showTab('${id}')" id="tbtn-${id}" style="flex:1;padding:11px 8px;background:${i===0?'#202025':'transparent'};border:none;color:${i===0?'#e8e8ec':'#4a4a5a'};font-size:12.5px;font-weight:${i===0?'600':'400'};cursor:pointer;font-family:'Inter',sans-serif;transition:all 0.15s;border-right:1px solid #2a2a30">${label}</button>`).join('')}
+    </div>
+
+    <!-- Basic tier -->
+    <div id="tab-basic">
+      ${r.executive_summary?.bluf ? `<div class="panel" style="margin-bottom:16px"><div class="ph2"><div class="pht"><span class="dot" style="background:#ff4500"></span>Executive Summary (BLUF)</div></div><div class="pb"><p style="font-size:13.5px;color:#c8c8d4;line-height:1.8">${r.executive_summary.bluf}</p></div></div>` : ''}
+      ${r.ioc_section?.top_iocs?.length ? `<div class="panel" style="margin-bottom:16px"><div class="ph2"><div class="pht"><span class="dot" style="background:#ff6b35"></span>Top High-Confidence IOCs</div></div><div class="pbf" style="overflow-x:auto"><table class="dt"><thead><tr><th>IOC Value</th><th>Type</th><th>Threat Actor</th><th>Confidence</th><th>Source</th></tr></thead><tbody>${r.ioc_section.top_iocs.slice(0,15).map(i=>`<tr><td class="mv" style="color:#ff6b35;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i.value||''}</td><td><span class="bk bk-info">${i.type||''}</span></td><td style="font-size:12.5px;color:#8e8e9e">${i.threat_actor||'—'}</td><td><span class="mv" style="color:${(i.confidence||0)>=75?'#22c55e':i.confidence>=50?'#f59e0b':'#ff5555'};font-weight:600">${i.confidence||0}%</span></td><td style="font-size:12px;color:#4a4a5a">${i.source||''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      ${r.vulnerability_section?.exploited_in_wild?.length ? `<div class="panel" style="margin-bottom:0"><div class="ph2"><div class="pht"><span class="dot" style="background:#ff5555"></span>CVEs Exploited in Wild</div></div><div class="pbf" style="overflow-x:auto"><table class="dt"><thead><tr><th>CVE ID</th><th>CVSS</th><th>Severity</th><th>Description</th></tr></thead><tbody>${r.vulnerability_section.exploited_in_wild.slice(0,10).map(v=>`<tr><td class="mv" style="color:#ff6b35;font-weight:600">${v.cve_id||''}</td><td class="mv" style="color:${(v.cvss_score||0)>=9?'#ff5555':'#f59e0b'};font-weight:700">${v.cvss_score||'?'}</td><td><span class="bk bk-${(v.severity||'unknown').toLowerCase()}">${v.severity||'?'}</span></td><td style="font-size:12.5px;color:#8e8e9e;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(v.title||v.description||'').substring(0,70)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    </div>
+
+    <!-- Intermediate tier -->
+    <div id="tab-intermediate" style="display:none">
+      ${r.ttp_section?.by_tactic?.length ? `<div class="panel" style="margin-bottom:16px"><div class="ph2"><div class="pht"><span class="dot" style="background:#f59e0b"></span>MITRE ATT&CK — By Tactic</div><span class="mv" style="color:#4a4a5a">${r.ttp_section.mitre_total||0} total techniques</span></div><div class="pbf" style="overflow-x:auto"><table class="dt"><thead><tr><th>Tactic</th><th>Technique Count</th><th>Coverage Bar</th></tr></thead><tbody>${r.ttp_section.by_tactic.map(t=>`<tr><td style="font-weight:500;color:#e8e8ec;text-transform:capitalize">${(t.tactic||'').replace(/-/g,' ')}</td><td class="mv" style="color:#f59e0b;font-weight:600">${t.cnt||0}</td><td><div style="width:100px;background:#0e0e10;border-radius:3px;height:5px;overflow:hidden"><div style="height:100%;border-radius:3px;width:${Math.min((t.cnt||0)*5,100)}%;background:#f59e0b"></div></div></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      ${r.threat_actor_section?.top_by_ioc?.length ? `<div class="panel" style="margin-bottom:16px"><div class="ph2"><div class="pht"><span class="dot" style="background:#a855f7"></span>Threat Actors by IOC Volume</div>${r.threat_actor_section.hacktivist_flags?.length?`<span class="bk bk-critical">⚠ ${r.threat_actor_section.hacktivist_flags.length} Hacktivist</span>`:''}</div><div class="pbf" style="overflow-x:auto"><table class="dt"><thead><tr><th>Threat Actor</th><th>IOC Count</th><th>Flag</th></tr></thead><tbody>${r.threat_actor_section.top_by_ioc.map(a=>`<tr><td style="font-weight:600;color:#e8e8ec">${a.threat_actor||''}</td><td class="mv" style="color:#a855f7;font-weight:600">${a.cnt||0}</td><td>${(r.threat_actor_section.hacktivist_flags||[]).includes(a.threat_actor)?'<span class="bk bk-high">Hacktivist</span>':''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      ${r.detection_section ? `<div class="panel" style="margin-bottom:0"><div class="ph2"><div class="pht"><span class="dot" style="background:#22c55e"></span>Detection Logic</div></div><div class="pb"><p style="font-size:13px;color:#8e8e9e;margin-bottom:8px">${r.detection_section.siem_note||''}</p><p style="font-size:13px;color:#8e8e9e;margin-bottom:12px">${r.detection_section.yara_note||''}</p>${r.detection_section.sigma_rules?.length?`<div class="sl">Sigma Rules Available</div><div style="display:flex;flex-wrap:wrap;gap:4px">${r.detection_section.sigma_rules.map(s=>`<span class="bk bk-dim">⚡ ${s.name||''}</span>`).join('')}</div>`:''}</div></div>` : ''}
+    </div>
+
+    <!-- Advanced tier -->
+    <div id="tab-advanced" style="display:none">
+      ${r.business_impact ? `<div class="panel" style="margin-bottom:16px"><div class="ph2"><div class="pht"><span class="dot" style="background:#3b82f6"></span>Business Impact Analysis</div></div><div class="pb">
+        <p style="font-size:13px;color:#c8c8d4;line-height:1.7;margin-bottom:14px">${r.business_impact.analysis||''}</p>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${[['💰 Financial Risk',r.business_impact.financial_risk,'#ff5555'],['⚙️ Operational',r.business_impact.operational_risk,'#f59e0b'],['📋 Regulatory',r.business_impact.regulatory,'#3b82f6']].map(([t,v,c])=>`<div style="padding:11px 14px;background:${c}08;border:1px solid ${c}20;border-radius:8px;font-size:13px"><strong style="color:${c}">${t}:</strong> <span style="color:#8e8e9e">${v||'—'}</span></div>`).join('')}
+        </div>
+      </div></div>` : ''}
+      ${r.geopolitical_context ? `<div class="panel" style="margin-bottom:16px"><div class="ph2"><div class="pht"><span class="dot" style="background:#60a5fa"></span>Geopolitical Context</div></div><div class="pb">
+        <p style="font-size:13px;color:#c8c8d4;line-height:1.7;margin-bottom:12px">${r.geopolitical_context.analysis||''}</p>
+        ${r.geopolitical_context.trigger_events?.length?`<div class="sl">Trigger Events</div><div style="display:flex;flex-direction:column;gap:6px">${r.geopolitical_context.trigger_events.map(e=>`<div style="display:flex;gap:8px;font-size:12.5px;color:#8e8e9e"><span style="color:#3b82f6;flex-shrink:0">◆</span>${e}</div>`).join('')}</div>`:''}
+      </div></div>` : ''}
+      ${r.ai_identity_threats ? `<div class="panel" style="margin-bottom:16px"><div class="ph2"><div class="pht"><span class="dot" style="background:#a855f7"></span>AI &amp; Identity Threats (2026)</div></div><div class="pb">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div><div class="sl">Synthetic Content Flags</div>${(r.ai_identity_threats.synthetic_content_flags||[]).map(f=>`<div style="padding:8px 0;border-bottom:1px solid #2a2a30;font-size:12.5px;color:#8e8e9e;display:flex;gap:8px"><span style="color:#a855f7;flex-shrink:0">🤖</span>${f}</div>`).join('')}</div>
+          <div><div class="sl">Identity Fabric Risks</div>${(r.ai_identity_threats.identity_risks||[]).map(f=>`<div style="padding:8px 0;border-bottom:1px solid #2a2a30;font-size:12.5px;color:#8e8e9e;display:flex;gap:8px"><span style="color:#ff5555;flex-shrink:0">🪪</span>${f}</div>`).join('')}</div>
+        </div>
+      </div></div>` : ''}
+      ${r.predictive_forecast ? `<div class="panel" style="margin-bottom:0"><div class="ph2"><div class="pht"><span class="dot" style="background:#22c55e"></span>30-Day Predictive Forecast &amp; COA</div></div><div class="pb">
+        <p style="font-size:13px;color:#c8c8d4;line-height:1.7;margin-bottom:14px">${r.predictive_forecast.forecast||''}</p>
+        ${r.predictive_forecast.coa?.length?`<div class="sl">Course of Action (COA)</div><ol style="padding-left:20px">${r.predictive_forecast.coa.map(c=>`<li style="font-size:13px;color:#8e8e9e;line-height:1.7;margin-bottom:4px">${c}</li>`).join('')}</ol>`:''}
+      </div></div>` : ''}
+    </div>
+
+    <!-- Diamond model -->
+    <div id="tab-diamond" style="display:none">
+      <div class="panel">
+        <div class="ph2"><div class="pht"><span class="dot" style="background:#f59e0b"></span>Diamond Model Compliance</div></div>
+        <div class="pb">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            ${[['🎭 Adversary','#ff4500',`Actors: ${(dm.adversary?.known_actors||[]).slice(0,3).join(', ')}<br><small style="color:#4a4a5a">${dm.adversary?.motivation||''}</small>`],
+               ['🔧 Infrastructure','#f59e0b',`Types: ${(dm.infrastructure?.top_ioc_types||[]).join(', ')}<br><small style="color:#4a4a5a">${dm.infrastructure?.total_indicators||0} total IOCs</small>`],
+               ['⚔️ Capability','#a855f7',`Malware: ${(dm.capability?.top_malware||[]).slice(0,3).join(', ')}<br><small style="color:#4a4a5a">Tactics: ${(dm.capability?.mitre_tactics||[]).slice(0,3).join(', ')}</small>`],
+               ['🎯 Victim','#22c55e',`Sector: ${dm.victim?.sector||'?'}<br><small style="color:#4a4a5a">${dm.victim?.regions||''}</small>`]
+            ].map(([title,c,content])=>`
+              <div style="background:#0e0e10;border:1px solid ${c}22;border-radius:10px;overflow:hidden">
+                <div style="padding:11px 16px;background:${c}10;border-bottom:1px solid ${c}22;font-size:12px;font-weight:600;color:${c}">${title}</div>
+                <div style="padding:14px 16px;font-size:13px;color:#8e8e9e;line-height:1.6">${content}</div>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function showTab(tab) {
+  ['tab-basic','tab-intermediate','tab-advanced','tab-diamond'].forEach(t => {
+    const el = document.getElementById(t); if(el) el.style.display = t===tab ? '' : 'none';
+    const btn = document.getElementById('tbtn-'+t);
+    if(btn){ btn.style.background=t===tab?'#202025':'transparent'; btn.style.color=t===tab?'#e8e8ec':'#4a4a5a'; btn.style.fontWeight=t===tab?'600':'400'; }
+  });
+}
+
+async function downloadPDF() {
+  const btn = document.getElementById('pdfBtn');
+  btn.textContent='⏳ Generating PDF...'; btn.disabled=true;
+  try {
+    const r = await fetch('/api/threat-report/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(getConfig())});
+    if(!r.ok) throw new Error('PDF generation failed');
+    const blob = await r.blob();
+    const cd = r.headers.get('Content-Disposition')||'';
+    const fn = (cd.match(/filename=([^;]+)/)||[])[1]||'vhunt_cti_report.pdf';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download=fn; a.click();
+    URL.revokeObjectURL(url);
+    document.getElementById('reportMsg').innerHTML='<div class="ok">✅ PDF downloaded: '+fn+'</div>';
+  } catch(e) { document.getElementById('reportMsg').innerHTML='<div class="err">❌ '+e.message+'</div>'; }
+  btn.textContent='📄 Download PDF'; btn.disabled=false;
+}
+</script>
+{% endblock %}

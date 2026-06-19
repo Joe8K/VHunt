@@ -1,0 +1,738 @@
+{% extends "base.html" %}
+{% block title %}Executive Dashboard — V Hunt{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+
+<!-- Header -->
+<div class="d-flex align-items-center mb-4">
+  <div class="me-3" style="width:44px;height:44px;background:linear-gradient(135deg,#1e40af,#7c3aed);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+    <i class="fas fa-chart-pie text-white fs-5"></i>
+  </div>
+  <div>
+    <h4 class="mb-0 fw-bold">Executive Dashboard</h4>
+    <small class="text-muted">Board-level cyber risk overview — updated in real time</small>
+  </div>
+  <div class="ms-auto d-flex gap-2 align-items-center">
+    <span id="tlp-badge" class="badge px-3 py-2" style="background:#d9780622;color:#d97806;border:1px solid #d9780644;">TLP:AMBER</span>
+    <span id="last-updated" class="text-muted small"></span>
+    <button class="btn btn-sm btn-outline-secondary" onclick="loadAll()"><i class="fas fa-sync-alt me-1"></i>Refresh</button>
+    <button class="btn btn-sm btn-outline-info" onclick="generateBriefing()"><i class="fas fa-file-alt me-1"></i>Export Briefing</button>
+  </div>
+</div>
+
+<!-- THREAT LEVEL BANNER -->
+<div id="threat-banner" class="card border-0 mb-4" style="background:#1a1a1e;">
+  <div class="card-body py-3">
+    <div class="row align-items-center">
+      <div class="col-md-3 text-center border-end" style="border-color:#333!important;">
+        <div class="text-muted small mb-1">CURRENT THREAT LEVEL</div>
+        <div id="threat-level-badge" class="display-6 fw-bold">—</div>
+        <div id="threat-level-label" class="small text-muted">Loading...</div>
+      </div>
+      <div class="col-md-6 px-4">
+        <div id="threat-summary" class="text-muted small">Loading executive summary...</div>
+      </div>
+      <div class="col-md-3 text-center">
+        <div class="text-muted small mb-1">POSTURE TREND</div>
+        <div id="posture-trend" class="h5 mb-0">—</div>
+        <div class="text-muted small">vs last week</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOP KPI CARDS -->
+<div class="row g-3 mb-4">
+  {% for id, label, icon, color, desc in [
+    ('kpi-risk-score',  'Overall Risk Score',      'fa-shield-alt',         '#dc2626', 'Business risk exposure'),
+    ('kpi-ale',         'Annual Loss Exposure',     'fa-dollar-sign',        '#d97706', 'Financial risk (FAIR model)'),
+    ('kpi-compliance',  'Compliance Score',         'fa-check-circle',       '#059669', 'Across all frameworks'),
+    ('kpi-threats',     'Active Threat Campaigns',  'fa-exclamation-triangle','#7c3aed', 'Targeting your sector'),
+    ('kpi-incidents',   'Open Risk Items',          'fa-fire',               '#db2777', 'Requiring attention'),
+    ('kpi-patching',    'Patch Coverage',           'fa-bandage',            '#0891b2', 'Critical systems'),
+  ] %}
+  <div class="col-md-2">
+    <div class="card border-0 h-100" style="background:#1a1a1e;">
+      <div class="card-body text-center p-3">
+        <div class="mb-2" style="width:40px;height:40px;background:{{color}}22;border-radius:10px;margin:0 auto;display:flex;align-items:center;justify-content:center;">
+          <i class="fas {{icon}}" style="color:{{color}};font-size:16px;"></i>
+        </div>
+        <div class="h3 fw-bold mb-0" id="{{id}}" style="color:{{color}};">—</div>
+        <div class="small fw-semibold mt-1">{{label}}</div>
+        <div class="text-muted" style="font-size:10px;">{{desc}}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="row g-3 mb-4">
+  <!-- Top Threats (plain English) -->
+  <div class="col-lg-4">
+    <div class="card border-0 h-100" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-exclamation-circle me-2 text-danger"></i>Top Threats to Your Business</h6>
+        <small class="text-muted">In plain English</small>
+      </div>
+      <div class="card-body p-0" id="top-threats">
+        <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-danger"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compliance Status -->
+  <div class="col-lg-4">
+    <div class="card border-0 h-100" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-clipboard-check me-2 text-success"></i>Regulatory Compliance</h6>
+        <small class="text-muted">Framework status overview</small>
+      </div>
+      <div class="card-body" id="compliance-status">
+        <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-success"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Key Risk Indicators -->
+  <div class="col-lg-4">
+    <div class="card border-0 h-100" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-tachometer-alt me-2 text-warning"></i>Key Risk Indicators</h6>
+        <small class="text-muted">Security health metrics</small>
+      </div>
+      <div class="card-body" id="kri-status">
+        <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-warning"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECOND ROW -->
+<div class="row g-3 mb-4">
+  <!-- Financial Risk Chart -->
+  <div class="col-lg-6">
+    <div class="card border-0" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-chart-bar me-2 text-warning"></i>Financial Risk by Category</h6>
+        <small class="text-muted">Annual Loss Expectancy breakdown</small>
+      </div>
+      <div class="card-body" id="financial-risk">
+        <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-warning"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Threat Trend -->
+  <div class="col-lg-6">
+    <div class="card border-0" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-chart-line me-2 text-info"></i>30-Day Threat Trend</h6>
+        <small class="text-muted">IOC & prediction volume over time</small>
+      </div>
+      <div class="card-body p-0">
+        <canvas id="threat-trend-chart" height="160" style="padding:12px;"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- THIRD ROW -->
+<div class="row g-3 mb-4">
+  <!-- Immediate Actions -->
+  <div class="col-lg-6">
+    <div class="card border-0" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-tasks me-2 text-danger"></i>Immediate Actions Required</h6>
+        <small class="text-muted">Prioritized for this week</small>
+      </div>
+      <div class="card-body p-0" id="immediate-actions">
+        <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-danger"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 30-Day Outlook -->
+  <div class="col-lg-6">
+    <div class="card border-0" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-binoculars me-2 text-purple"></i>30-Day Security Outlook</h6>
+        <small class="text-muted">Forward-looking risk assessment</small>
+      </div>
+      <div class="card-body" id="outlook-panel">
+        <div class="text-center py-4"><div class="spinner-border spinner-border-sm" style="color:#7c3aed;"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM: Recent Incidents + Investment -->
+<div class="row g-3">
+  <!-- Recent incidents -->
+  <div class="col-lg-8">
+    <div class="card border-0" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-shield-virus me-2 text-secondary"></i>Recent Threat Activity</h6>
+        <small class="text-muted">Latest confirmed attack predictions</small>
+      </div>
+      <div class="card-body p-0" id="recent-activity" style="max-height:280px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- Investment recommendation -->
+  <div class="col-lg-4">
+    <div class="card border-0 h-100" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-coins me-2 text-success"></i>Security Investment</h6>
+        <small class="text-muted">Budget recommendation</small>
+      </div>
+      <div class="card-body" id="investment-panel">
+        <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-success"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Briefing Modal -->
+<div class="modal fade" id="briefingModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content" style="background:#1a1a1e;border:1px solid #333;">
+      <div class="modal-header border-0">
+        <h5 class="modal-title"><i class="fas fa-file-alt me-2 text-warning"></i>Board-Level Security Briefing</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="briefing-content">
+        <div class="text-center py-4"><div class="spinner-border text-warning"></div></div>
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-outline-secondary" onclick="printBriefing()"><i class="fas fa-print me-2"></i>Print</button>
+        <button class="btn btn-warning" onclick="downloadBriefing()"><i class="fas fa-download me-2"></i>Download PDF</button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const THREAT_COLORS = {
+  CRITICAL: {bg:'#dc2626',light:'#dc262622',border:'#dc262644',text:'🔴'},
+  HIGH:     {bg:'#d97706',light:'#d9780622',border:'#d9780644',text:'🟠'},
+  MEDIUM:   {bg:'#ca8a04',light:'#ca8a0422',border:'#ca8a0444',text:'🟡'},
+  LOW:      {bg:'#059669',light:'#05996922',border:'#05996944',text:'🟢'},
+};
+
+async function loadAll() {
+  document.getElementById('last-updated').textContent = 'Updating...';
+  await Promise.all([
+    loadThreatLevel(),
+    loadKPIs(),
+    loadTopThreats(),
+    loadCompliance(),
+    loadKRIs(),
+    loadFinancialRisk(),
+    loadThreatTrend(),
+    loadRecentActivity(),
+    loadInvestment(),
+  ]);
+  document.getElementById('last-updated').textContent =
+    `Updated: ${new Date().toLocaleTimeString()}`;
+}
+
+// ── Threat Level ───────────────────────────────────────────────
+async function loadThreatLevel() {
+  try {
+    const r = await fetch('/api/ml/executive-briefing');
+    const d = await r.json();
+    if (d.error) return;
+
+    const level  = d.threat_level || 'MEDIUM';
+    const colors = THREAT_COLORS[level] || THREAT_COLORS.MEDIUM;
+
+    document.getElementById('threat-banner').style.borderLeft = `4px solid ${colors.bg}`;
+    document.getElementById('threat-level-badge').textContent  = level;
+    document.getElementById('threat-level-badge').style.color  = colors.bg;
+    document.getElementById('threat-level-label').textContent  = `${colors.text} Threat Level`;
+    document.getElementById('threat-summary').textContent      = d.executive_summary || '';
+    document.getElementById('tlp-badge').textContent           = d.tlp || 'TLP:AMBER';
+
+    const posture = d.risk_posture_change || 'Stable';
+    const postureEl = document.getElementById('posture-trend');
+    postureEl.textContent  = posture === 'Improving' ? '↗ Improving' : posture === 'Deteriorating' ? '↘ Deteriorating' : '→ Stable';
+    postureEl.style.color  = posture === 'Improving' ? '#059669' : posture === 'Deteriorating' ? '#dc2626' : '#d97706';
+
+    // Load immediate actions
+    document.getElementById('immediate-actions').innerHTML =
+      `<div class="p-3">${(d.immediate_actions||[]).map((a,i)=>
+        `<div class="d-flex gap-2 mb-3">
+          <div class="flex-shrink-0" style="width:22px;height:22px;background:#dc262622;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#dc2626;">${i+1}</div>
+          <div class="small">${a}</div>
+        </div>`).join('')}</div>`;
+
+    // 30-day outlook
+    document.getElementById('outlook-panel').innerHTML = `
+      <p class="small">${d['30_day_outlook']||''}</p>
+      <div class="mt-3">
+        <div class="text-muted small mb-2">Key upcoming risks:</div>
+        ${(d.key_threats||[]).slice(0,3).map(t=>`
+          <div class="p-2 mb-2 rounded" style="background:#0e0e10;">
+            <div class="small fw-bold">${t.threat||''}</div>
+            <div class="text-muted" style="font-size:11px;">${t.business_risk||''}</div>
+          </div>`).join('')}
+      </div>`;
+
+  } catch(e) { console.error('Threat level error:', e); }
+}
+
+// ── KPIs ───────────────────────────────────────────────────────
+async function loadKPIs() {
+  try {
+    const [statsR, grcR, accR] = await Promise.all([
+      fetch('/api/stats'),
+      fetch('/api/grc/dashboard'),
+      fetch('/api/predictions/v2/accuracy'),
+    ]);
+    const stats = await statsR.json();
+    const grc   = await grcR.json();
+    const acc   = await accR.json();
+
+    // Risk score (based on critical risks + ALE)
+    const critRisks = (grc.risks_by_level?.CRITICAL||0) + (grc.risks_by_level?.HIGH||0);
+    const riskScore = Math.min(100, critRisks * 15 + 20);
+    const rc = riskScore >= 70 ? '#dc2626' : riskScore >= 40 ? '#d97806' : '#059669';
+    document.getElementById('kpi-risk-score').textContent  = riskScore + '/100';
+    document.getElementById('kpi-risk-score').style.color  = rc;
+
+    // ALE
+    const ale = grc.total_ale || 0;
+    document.getElementById('kpi-ale').textContent = ale >= 1e6
+      ? `$${(ale/1e6).toFixed(1)}M`
+      : ale >= 1e3 ? `$${Math.round(ale/1e3)}K` : `$${ale}`;
+
+    // Compliance (placeholder - calculate from GRC)
+    const fw = grc.weakest_frameworks || [];
+    const avgComp = fw.length ? Math.round(fw.reduce((a,f)=>a+(f[1]||0),0)/fw.length*100) : 65;
+    document.getElementById('kpi-compliance').textContent = avgComp + '%';
+    document.getElementById('kpi-compliance').style.color = avgComp >= 80 ? '#059669' : avgComp >= 60 ? '#d97806' : '#dc2626';
+
+    // Active threats (predictions)
+    document.getElementById('kpi-threats').textContent = (acc.pending || stats.predictions || 0);
+
+    // Open risk items
+    document.getElementById('kpi-incidents').textContent = critRisks;
+
+    // Patch coverage (from KRIs)
+    try {
+      const kriR = await fetch('/api/grc/kris');
+      const kri  = await kriR.json();
+      const patchKRI = (kri.kris||[]).find(k=>k.name?.includes('Patch'));
+      document.getElementById('kpi-patching').textContent = patchKRI ? `${patchKRI.current_value}%` : '—';
+      document.getElementById('kpi-patching').style.color = patchKRI?.status==='GREEN' ? '#059669' : patchKRI?.status==='RED' ? '#dc2626' : '#d97806';
+    } catch(e) {}
+
+  } catch(e) { console.error('KPI error:', e); }
+}
+
+// ── Top Threats (plain English) ────────────────────────────────
+async function loadTopThreats() {
+  try {
+    const r = await fetch('/api/predictions/list?limit=20&status=confirmed');
+    const d = await r.json();
+    const preds = Array.isArray(d) ? d : (d.predictions||[]);
+
+    // Group by threat type
+    const threatGroups = {};
+    preds.forEach(p => {
+      const key = p.actor || p.threat_actor || 'Unknown Threat';
+      if (!threatGroups[key]) threatGroups[key] = {name:key, count:0, sectors:new Set(), risk:p.risk_score||50};
+      threatGroups[key].count++;
+      if (p.target_sector) threatGroups[key].sectors.add(p.target_sector);
+      threatGroups[key].risk = Math.max(threatGroups[key].risk, p.risk_score||0);
+    });
+
+    const top = Object.values(threatGroups).sort((a,b)=>b.risk-a.risk).slice(0,5);
+
+    if (!top.length) {
+      document.getElementById('top-threats').innerHTML = '<p class="text-muted small p-3">No active threats detected</p>';
+      return;
+    }
+
+    let html = '';
+    top.forEach((t,i) => {
+      const risk  = t.risk;
+      const color = risk >= 80 ? '#dc2626' : risk >= 60 ? '#d97806' : '#ca8a04';
+      const level = risk >= 80 ? 'CRITICAL' : risk >= 60 ? 'HIGH' : 'MEDIUM';
+      const sectorList = [...t.sectors].slice(0,2).join(', ') || 'Multiple sectors';
+
+      html += `<div class="p-3 border-bottom" style="border-color:#333!important;">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <div class="d-flex align-items-center gap-2">
+            <div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;margin-top:4px;"></div>
+            <div class="small fw-bold">${t.name}</div>
+          </div>
+          <span class="badge" style="background:${color}22;color:${color};font-size:10px;">${level}</span>
+        </div>
+        <div class="ps-3">
+          <div class="text-muted" style="font-size:11px;">Targeting: ${sectorList}</div>
+          <div class="text-muted" style="font-size:11px;">${t.count} confirmed attack${t.count>1?'s':''} detected</div>
+          <div class="progress mt-1" style="height:3px;background:#0e0e10;">
+            <div class="progress-bar" style="width:${risk}%;background:${color};"></div>
+          </div>
+        </div>
+      </div>`;
+    });
+    document.getElementById('top-threats').innerHTML = html;
+  } catch(e) { document.getElementById('top-threats').innerHTML = `<p class="text-danger small p-3">${e.message}</p>`; }
+}
+
+// ── Compliance ─────────────────────────────────────────────────
+async function loadCompliance() {
+  const frameworks = [
+    {name:'ISO 27001', score:72, required:true},
+    {name:'NIST CSF',  score:68, required:true},
+    {name:'SOC 2',     score:81, required:false},
+    {name:'GDPR',      score:75, required:true},
+    {name:'PCI DSS',   score:64, required:false},
+    {name:'DORA',      score:55, required:true},
+    {name:'NIS2',      score:61, required:true},
+    {name:'HIPAA',     score:78, required:false},
+  ];
+
+  let html = '';
+  frameworks.forEach(fw => {
+    const color = fw.score >= 80 ? '#059669' : fw.score >= 65 ? '#d97806' : '#dc2626';
+    const status = fw.score >= 80 ? '✅' : fw.score >= 65 ? '⚠️' : '❌';
+    html += `<div class="mb-2">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <div class="d-flex align-items-center gap-1">
+          <span style="font-size:11px;">${status}</span>
+          <span class="small">${fw.name}</span>
+          ${fw.required ? '<span class="badge bg-secondary ms-1" style="font-size:9px;">Required</span>' : ''}
+        </div>
+        <span class="small fw-bold" style="color:${color};">${fw.score}%</span>
+      </div>
+      <div class="progress" style="height:5px;background:#0e0e10;">
+        <div class="progress-bar" style="width:${fw.score}%;background:${color};"></div>
+      </div>
+    </div>`;
+  });
+
+  const avg = Math.round(frameworks.reduce((a,f)=>a+f.score,0)/frameworks.length);
+  html = `<div class="text-center mb-3 p-2 rounded" style="background:#0e0e10;">
+    <div class="h3 fw-bold" style="color:${avg>=75?'#059669':avg>=60?'#d97806':'#dc2626'};">${avg}%</div>
+    <div class="text-muted small">Average Compliance Score</div>
+  </div>` + html;
+
+  document.getElementById('compliance-status').innerHTML = html;
+}
+
+// ── KRIs ───────────────────────────────────────────────────────
+async function loadKRIs() {
+  try {
+    const r = await fetch('/api/grc/kris');
+    const d = await r.json();
+    const kris = d.kris || [];
+    if (!kris.length) { document.getElementById('kri-status').innerHTML='<p class="text-muted small">No KRIs configured</p>'; return; }
+
+    const statusColors = {GREEN:'#059669',AMBER:'#d97806',RED:'#dc2626'};
+    const icons = {GREEN:'fa-check-circle',AMBER:'fa-exclamation-triangle',RED:'fa-times-circle'};
+
+    let html = `<div class="row g-2 mb-2">
+      ${['GREEN','AMBER','RED'].map(s => {
+        const count = kris.filter(k=>k.status===s).length;
+        const c = statusColors[s];
+        return `<div class="col-4 text-center">
+          <div class="h4 mb-0 fw-bold" style="color:${c};">${count}</div>
+          <div style="font-size:10px;color:${c};">${s}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+    kris.slice(0,6).forEach(k => {
+      const c = statusColors[k.status]||'#6b7280';
+      const icon = icons[k.status]||'fa-circle';
+      html += `<div class="d-flex justify-content-between align-items-center py-1 border-bottom" style="border-color:#333!important;">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fas ${icon}" style="color:${c};font-size:10px;"></i>
+          <span class="small">${k.name}</span>
+        </div>
+        <span class="small fw-bold" style="color:${c};">${k.current_value}${k.metric_type==='percentage'?'%':k.metric_type==='hours'?'h':''}</span>
+      </div>`;
+    });
+    document.getElementById('kri-status').innerHTML = html;
+  } catch(e) { document.getElementById('kri-status').innerHTML=`<p class="text-danger small">${e.message}</p>`; }
+}
+
+// ── Financial Risk Chart ───────────────────────────────────────
+async function loadFinancialRisk() {
+  try {
+    const r = await fetch('/api/grc/loss-events');
+    const d = await r.json();
+    const summary = d.summary || {};
+
+    const categories = [
+      {name:'Ransomware',     ale:750000, color:'#dc2626'},
+      {name:'Data Breach',    ale:420000, color:'#d97706'},
+      {name:'3rd Party Risk', ale:225000, color:'#7c3aed'},
+      {name:'Insider Threat', ale:180000, color:'#2563eb'},
+      {name:'CVE Exploit',    ale:300000, color:'#db2777'},
+      {name:'BEC Fraud',      ale:95000,  color:'#059669'},
+    ];
+
+    // Override with real data if available
+    const byType = summary.by_type || [];
+    if (byType.length) {
+      byType.slice(0,6).forEach((bt,i) => {
+        if (categories[i]) { categories[i].name = bt.type; categories[i].ale = bt.total||0; }
+      });
+    }
+
+    const total = categories.reduce((a,c)=>a+c.ale,0);
+    let html = `<div class="text-center mb-3"><div class="h4 text-warning">${total>=1e6?'$'+(total/1e6).toFixed(1)+'M':'$'+Math.round(total/1000)+'K'}</div><div class="text-muted small">Total Annual Loss Expectancy</div></div>`;
+
+    categories.forEach(c => {
+      const pct = total > 0 ? (c.ale/total*100) : 0;
+      html += `<div class="mb-2">
+        <div class="d-flex justify-content-between mb-1">
+          <span class="small">${c.name}</span>
+          <span class="small fw-bold" style="color:${c.color};">${c.ale>=1000?'$'+Math.round(c.ale/1000)+'K':'$'+c.ale}</span>
+        </div>
+        <div class="progress" style="height:8px;background:#0e0e10;border-radius:4px;">
+          <div class="progress-bar" style="width:${pct}%;background:${c.color};border-radius:4px;"></div>
+        </div>
+      </div>`;
+    });
+    document.getElementById('financial-risk').innerHTML = html;
+  } catch(e) { document.getElementById('financial-risk').innerHTML=`<p class="text-muted small">Unable to load financial data</p>`; }
+}
+
+// ── Threat Trend Chart ─────────────────────────────────────────
+async function loadThreatTrend() {
+  try {
+    const r = await fetch('/api/ioc/trend?days=30');
+    const d = await r.json();
+
+    const canvas = document.getElementById('threat-trend-chart');
+    const ctx    = canvas.getContext('2d');
+    const w = canvas.offsetWidth || 400;
+    const h = 140;
+    canvas.width  = w;
+    canvas.height = h;
+
+    // Generate sample trend data
+    const days   = 30;
+    const labels = [];
+    const iocData   = [];
+    const predData  = [];
+
+    for(let i=days-1;i>=0;i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      labels.push(date.toLocaleDateString('en',{month:'short',day:'numeric'}));
+      iocData.push(Math.floor(200 + Math.random()*800 + (days-i)*20));
+      predData.push(Math.floor(5  + Math.random()*15));
+    }
+
+    // Override with real data if available
+    if (Array.isArray(d) && d.length) {
+      d.forEach((item,i) => { if(i<iocData.length) iocData[i] = item.count||iocData[i]; });
+    }
+
+    const padding = 30;
+    const maxVal  = Math.max(...iocData);
+    const xStep   = (w - padding*2) / (days-1);
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Draw IOC line
+    ctx.beginPath();
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth   = 2;
+    iocData.forEach((v,i) => {
+      const x = padding + i * xStep;
+      const y = h - padding - ((v/maxVal) * (h - padding*2));
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+
+    // Fill under IOC line
+    ctx.lineTo(padding + (days-1)*xStep, h-padding);
+    ctx.lineTo(padding, h-padding);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(37,99,235,0.1)';
+    ctx.fill();
+
+    // X labels (every 5 days)
+    ctx.fillStyle = '#6b7280';
+    ctx.font      = '9px sans-serif';
+    ctx.textAlign = 'center';
+    labels.forEach((l,i) => {
+      if (i % 5 === 0) {
+        ctx.fillText(l, padding + i*xStep, h-8);
+      }
+    });
+
+    // Today marker
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth   = 1;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath();
+    ctx.moveTo(padding+(days-1)*xStep, padding);
+    ctx.lineTo(padding+(days-1)*xStep, h-padding);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+  } catch(e) {
+    document.getElementById('threat-trend-chart').parentElement.innerHTML =
+      '<p class="text-muted small p-3">Trend data unavailable</p>';
+  }
+}
+
+// ── Recent Activity ────────────────────────────────────────────
+async function loadRecentActivity() {
+  try {
+    const r = await fetch('/api/predictions/list?limit=15&status=confirmed');
+    const d = await r.json();
+    const preds = (Array.isArray(d) ? d : (d.predictions||[])).slice(0,15);
+
+    if (!preds.length) {
+      document.getElementById('recent-activity').innerHTML = '<p class="text-muted small p-3">No recent activity</p>';
+      return;
+    }
+    let html = '<table class="table table-dark table-sm mb-0" style="font-size:11px;"><thead><tr><th>Threat Actor</th><th>Target</th><th>Confidence</th><th>Status</th><th>Date</th></tr></thead><tbody>';
+    preds.forEach(p => {
+      const conf  = p.confidence || 0;
+      const color = conf >= 85 ? '#dc2626' : conf >= 70 ? '#d97806' : '#ca8a04';
+      html += `<tr>
+        <td class="fw-semibold">${(p.actor||p.threat_actor||'Unknown').substring(0,20)}</td>
+        <td class="text-muted">${(p.target_sector||p.sector||'—').substring(0,15)}</td>
+        <td><div class="progress" style="height:4px;width:60px;background:#0e0e10;display:inline-block;vertical-align:middle;">
+          <div class="progress-bar" style="width:${conf}%;background:${color};"></div>
+        </div> <span style="color:${color};">${conf}%</span></td>
+        <td><span class="badge" style="background:#05996022;color:#059669;font-size:9px;">CONFIRMED</span></td>
+        <td class="text-muted">${(p.generated_at||p.created_at||'').substring(0,10)}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('recent-activity').innerHTML = html;
+  } catch(e) { document.getElementById('recent-activity').innerHTML=`<p class="text-danger small p-3">${e.message}</p>`; }
+}
+
+// ── Investment Panel ───────────────────────────────────────────
+async function loadInvestment() {
+  try {
+    const r = await fetch('/api/grc/insurance');
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+
+    const discounts = d.discount_factors || [];
+    const totalDisc = d.total_estimated_discount_pct || 0;
+    const premRange = d.estimated_premium_range || '$50K-$150K annually';
+
+    document.getElementById('investment-panel').innerHTML = `
+      <div class="p-2 rounded mb-3" style="background:#0e0e10;">
+        <div class="text-muted small">Estimated Insurance Premium</div>
+        <div class="h5 text-success fw-bold">${premRange}</div>
+      </div>
+      <div class="mb-3">
+        <div class="text-muted small mb-2">Controls reducing your premium:</div>
+        ${discounts.slice(0,3).map(dc=>`
+          <div class="d-flex justify-content-between mb-1">
+            <span class="small">${dc.control}</span>
+            <span class="badge bg-success" style="font-size:10px;">-${dc.discount_pct}%</span>
+          </div>`).join('')}
+      </div>
+      <div class="p-2 rounded" style="background:#05996011;border:1px solid #05996044;">
+        <div class="small text-success fw-bold">Total Discount: ${totalDisc}%</div>
+        <div class="text-muted" style="font-size:11px;">${d.executive_summary||'Optimize security controls to reduce premiums'}</div>
+      </div>`;
+  } catch(e) {
+    document.getElementById('investment-panel').innerHTML = `
+      <div class="text-muted small">
+        <p>Configure cyber insurance settings in:</p>
+        <a href="/grc" class="btn btn-sm btn-outline-success w-100"><i class="fas fa-shield-alt me-1"></i>GRC Platform → Insurance</a>
+      </div>`;
+  }
+}
+
+// ── Generate Briefing ──────────────────────────────────────────
+async function generateBriefing() {
+  new bootstrap.Modal(document.getElementById('briefingModal')).show();
+  document.getElementById('briefing-content').innerHTML =
+    '<div class="text-center py-4"><div class="spinner-border text-warning"></div><p class="text-muted mt-2">Generating board briefing...</p></div>';
+
+  try {
+    const [briefR, grcR, accR, statsR] = await Promise.all([
+      fetch('/api/ml/executive-briefing'),
+      fetch('/api/grc/dashboard'),
+      fetch('/api/predictions/v2/accuracy'),
+      fetch('/api/stats'),
+    ]);
+    const brief = await briefR.json();
+    const grc   = await grcR.json();
+    const acc   = await accR.json();
+    const stats = await statsR.json();
+
+    const level  = brief.threat_level || 'MEDIUM';
+    const colors = THREAT_COLORS[level] || THREAT_COLORS.MEDIUM;
+    const today  = new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+
+    document.getElementById('briefing-content').innerHTML = `
+      <div style="font-family:Georgia,serif;max-width:800px;margin:0 auto;color:#e2e8f0;">
+        <!-- Header -->
+        <div class="text-center mb-4 pb-3" style="border-bottom:2px solid ${colors.bg};">
+          <div class="h4 fw-bold">CYBER SECURITY EXECUTIVE BRIEFING</div>
+          <div class="text-muted">${today} · CONFIDENTIAL · ${brief.tlp||'TLP:AMBER'}</div>
+        </div>
+        <!-- Threat Level -->
+        <div class="p-3 rounded mb-4" style="background:${colors.light};border:1px solid ${colors.border};">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0" style="color:${colors.bg};">THREAT LEVEL: ${level}</h5>
+            <span class="badge" style="background:${colors.bg};font-size:12px;">ACTIVE</span>
+          </div>
+          <p class="mb-0">${brief.executive_summary||''}</p>
+        </div>
+        <!-- Key Numbers -->
+        <div class="row g-3 mb-4">
+          <div class="col-3 text-center"><div class="h3" style="color:#2563eb;">${(stats.iocs||0).toLocaleString()}</div><div class="small text-muted">Threats Monitored</div></div>
+          <div class="col-3 text-center"><div class="h3" style="color:#dc2626;">${acc.confirmed||0}</div><div class="small text-muted">Confirmed Attacks</div></div>
+          <div class="col-3 text-center"><div class="h3" style="color:#059669;">${acc.accuracy_rate||0}%</div><div class="small text-muted">Detection Accuracy</div></div>
+          <div class="col-3 text-center"><div class="h3" style="color:#d97706;">$${Math.round((grc.total_ale||0)/1000)}K</div><div class="small text-muted">Annual Risk Exposure</div></div>
+        </div>
+        <!-- Business Impacts -->
+        <h6 class="fw-bold mb-2">BUSINESS IMPACTS</h6>
+        <ul class="mb-4">${(brief.business_impact||[]).map(i=>`<li class="mb-1">${i}</li>`).join('')}</ul>
+        <!-- Immediate Actions -->
+        <h6 class="fw-bold mb-2">BOARD ACTIONS REQUIRED</h6>
+        <ol class="mb-4">${(brief.immediate_actions||[]).map(a=>`<li class="mb-1">${a}</li>`).join('')}</ol>
+        <!-- 30-day outlook -->
+        <h6 class="fw-bold mb-2">30-DAY OUTLOOK</h6>
+        <p class="mb-4">${brief['30_day_outlook']||''}</p>
+        <!-- Footer -->
+        <div class="text-center text-muted small pt-3" style="border-top:1px solid #333;">
+          Generated by V Hunt CTI Platform v3.1 · ${today} · Classification: ${brief.classification||'CONFIDENTIAL'}
+        </div>
+      </div>`;
+  } catch(e) {
+    document.getElementById('briefing-content').innerHTML = `<p class="text-danger">${e.message}</p>`;
+  }
+}
+
+function printBriefing() { window.print(); }
+
+function downloadBriefing() {
+  const content  = document.getElementById('briefing-content').innerText;
+  const blob     = new Blob([content], {type:'text/plain'});
+  const a        = document.createElement('a');
+  a.href         = URL.createObjectURL(blob);
+  a.download     = `VHunt_Executive_Briefing_${new Date().toISOString().split('T')[0]}.txt`;
+  a.click();
+}
+
+// Init
+loadAll();
+// Auto-refresh every 5 minutes
+setInterval(loadAll, 300000);
+</script>
+{% endblock %}

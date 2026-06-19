@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}AbuseIPDB{% endblock %}
+{% block breadcrumb %}AbuseIPDB Enrichment{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.ph2{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.sr4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sr3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;font-size:12.5px;color:#c8c8d4;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>AbuseIPDB Enrichment</h2><p>Community abuse scores · ISP · Country · Tor detection · Bulk enrichment</p></div>
+  <div class="ph-right">
+    <button onclick="runBulk()" class="ab ab-g" id="bulkBtn">⚡ Bulk Enrich</button>
+  </div>
+</div>
+
+<div class="lr">
+  <!-- Left: Single check + Bulk -->
+  <div>
+    <div class="panel" style="margin-bottom:16px">
+      <div class="ph2"><div class="pht"><span class="dot" style="background:#ff4500"></span>Single IP Check</div></div>
+      <div class="pb">
+        <div class="ff"><label>IP Address</label>
+          <input type="text" id="ipInput" placeholder="e.g. 185.220.101.1" onkeydown="if(event.key==='Enter')checkIP()">
+        </div>
+        <button onclick="checkIP()" class="ab ab-p" id="ipBtn" style="width:100%;justify-content:center">🛡 Check IP</button>
+        <div id="ipResult" style="margin-top:14px"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:0">
+      <div class="ph2"><div class="pht"><span class="dot" style="background:#f59e0b"></span>Bulk Enrichment</div></div>
+      <div class="pb">
+        <div class="ff"><label>Max IPs to Check</label>
+          <select id="bulkLimit">
+            <option value="50">50 IPs</option>
+            <option value="100" selected>100 IPs</option>
+            <option value="200">200 IPs</option>
+            <option value="500">500 IPs (slow)</option>
+          </select>
+        </div>
+        <p style="font-size:12.5px;color:#8e8e9e;line-height:1.6;margin-bottom:14px">
+          Enriches all IP IOCs in your database that haven't been checked yet. Uses your AbuseIPDB API key (1000 checks/day free).
+        </p>
+        <button onclick="runBulk()" class="ab ab-p" id="bulkBtn2" style="width:100%;justify-content:center">⚡ Run Bulk Enrichment</button>
+        <div id="bulkResult" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Enriched IOCs table -->
+  <div>
+    <div class="panel" style="margin-bottom:0">
+      <div class="ph2">
+        <div class="pht"><span class="dot" style="background:#3b82f6"></span>Enriched IP IOCs</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <select id="minScore" onchange="loadEnriched()" style="background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:5px 10px;border-radius:6px;font-size:12px;font-family:'Inter',sans-serif;outline:none">
+            <option value="0">All Scores</option>
+            <option value="25">25+ Score</option>
+            <option value="50">50+ Score</option>
+            <option value="75">75+ Score (High Risk)</option>
+          </select>
+          <button onclick="loadEnriched()" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">↻ Refresh</button>
+        </div>
+      </div>
+      <div id="enrichedTable" class="pbf" style="overflow-x:auto">
+        <div class="es"><div class="spinner-border" style="color:#3b82f6;width:24px;height:24px;border-width:2px"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+async function checkIP() {
+  const ip = document.getElementById('ipInput').value.trim();
+  if (!ip) return;
+  const btn = document.getElementById('ipBtn');
+  const res = document.getElementById('ipResult');
+  btn.textContent = '⏳ Checking...'; btn.disabled = true;
+  res.innerHTML = '<div style="text-align:center;padding:20px"><div class="spinner-border" style="color:#ff4500;width:20px;height:20px;border-width:2px"></div></div>';
+  try {
+    const r = await fetch('/api/abuseipdb/check', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ip})});
+    const d = await r.json();
+    if (d.error) { res.innerHTML = `<div class="err">❌ ${d.error}</div>`; return; }
+    const score = d.abuse_score || 0;
+    const sc = score >= 75 ? '#ff5555' : score >= 25 ? '#f59e0b' : '#22c55e';
+    const label = score >= 75 ? 'HIGH RISK' : score >= 25 ? 'SUSPICIOUS' : 'CLEAN';
+    res.innerHTML = `
+      <div style="text-align:center;background:#0e0e10;border:1px solid #2a2a30;border-radius:10px;padding:20px;margin-bottom:12px">
+        <div style="font-size:48px;font-weight:800;color:${sc};font-family:'JetBrains Mono',monospace;line-height:1">${score}%</div>
+        <div style="color:${sc};font-weight:700;letter-spacing:2px;font-size:12px;margin-top:4px">${label}</div>
+        <div style="color:#4a4a5a;font-size:11px;margin-top:2px">Abuse Confidence Score</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        ${[
+          ['Total Reports', d.total_reports||0],
+          ['Country', d.country||'?'],
+          ['ISP', (d.isp||'?').substring(0,25)],
+          ['Usage Type', d.usage_type||'?'],
+          ['Domain', d.domain||'?'],
+          ['Tor Exit', d.is_tor ? '🧅 YES' : 'No'],
+          ['Distinct Users', d.num_distinct_users||0],
+          ['Last Reported', (d.last_reported||'Never').substring(0,10)]
+        ].map(([l,v]) => `<div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:6px;padding:10px">
+          <div style="font-size:9.5px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px">${l}</div>
+          <div style="font-size:12.5px;color:#e8e8ec;font-weight:500">${v}</div>
+        </div>`).join('')}
+      </div>`;
+  } catch(e) { res.innerHTML = `<div class="err">❌ ${e.message}</div>`; }
+  btn.textContent = '🛡 Check IP'; btn.disabled = false;
+}
+
+async function runBulk() {
+  ['bulkBtn','bulkBtn2'].forEach(id => { const b=document.getElementById(id); if(b){b.textContent='⏳ Enriching...';b.disabled=true;} });
+  const limit = parseInt(document.getElementById('bulkLimit').value);
+  document.getElementById('bulkResult').innerHTML = '<div style="color:#8e8e9e;font-size:13px;text-align:center;padding:10px">Checking ' + limit + ' IPs... please wait</div>';
+  try {
+    const r = await fetch('/api/abuseipdb/bulk', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({limit})});
+    const d = await r.json();
+    const s = d.stats || {};
+    document.getElementById('bulkResult').innerHTML = `<div class="ok">✅ Done — Checked: <b>${s.checked||0}</b> · Enriched: <b>${s.enriched||0}</b> · High Risk: <b style="color:#ff5555">${s.high_risk||0}</b> · Errors: ${s.errors||0}</div>`;
+    loadEnriched();
+  } catch(e) { document.getElementById('bulkResult').innerHTML = `<div class="err">❌ ${e.message}</div>`; }
+  ['bulkBtn','bulkBtn2'].forEach(id => { const b=document.getElementById(id); if(b){b.textContent='⚡ Bulk Enrich';b.disabled=false;} });
+}
+
+async function loadEnriched() {
+  const min = document.getElementById('minScore').value;
+  const el = document.getElementById('enrichedTable');
+  try {
+    const iocs = await fetch(`/api/abuseipdb/enriched?min_score=${min}`).then(r=>r.json());
+    if (!iocs.length) { el.innerHTML = '<div class="es">No enriched IOCs yet — run Bulk Enrichment</div>'; return; }
+    el.innerHTML = '<table class="dt"><thead><tr><th>IP Address</th><th>Abuse Score</th><th>Reports</th><th>Country</th><th>ISP</th><th>Tor</th><th>Source</th><th>Last Reported</th></tr></thead><tbody>' +
+      iocs.map(i => {
+        const s = i.abuse_score || 0;
+        const sc = s >= 75 ? '#ff5555' : s >= 25 ? '#f59e0b' : '#22c55e';
+        return `<tr>
+          <td class="mv" style="color:#ff6b35;font-weight:600">${i.ip}</td>
+          <td><div style="display:flex;align-items:center;gap:8px">
+            <div style="width:45px;background:#0e0e10;border-radius:3px;height:5px;overflow:hidden">
+              <div style="height:100%;border-radius:3px;width:${s}%;background:${sc}"></div>
+            </div>
+            <span class="mv" style="color:${sc};font-weight:700">${s}%</span>
+          </div></td>
+          <td class="mv" style="color:#8e8e9e">${i.total_reports||0}</td>
+          <td style="font-size:12.5px;color:#8e8e9e">${i.country||'?'}</td>
+          <td style="font-size:12px;color:#4a4a5a;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i.isp||'?'}</td>
+          <td style="text-align:center">${i.is_tor?'🧅':''}</td>
+          <td style="font-size:12px;color:#4a4a5a">${i.source||'?'}</td>
+          <td class="mv" style="color:#4a4a5a">${(i.last_reported||'—').substring(0,10)}</td>
+        </tr>`;
+      }).join('') + '</tbody></table>';
+  } catch(e) { el.innerHTML = '<div class="es">Could not load enriched IOCs</div>'; }
+}
+loadEnriched();
+</script>
+{% endblock %}

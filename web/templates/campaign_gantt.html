@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% block title %}Campaign Timeline{% endblock %}
+{% block breadcrumb %}Campaign Timeline — Gantt View{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-stream me-2" style="color:var(--accent)"></i>Campaign Timeline</div>
+        <div class="page-desc">Gantt view of threat campaigns — duration, phases, actor attribution and IOC correlation</div>
+      </div>
+      <div class="d-flex gap-2">
+        <select class="form-select" id="camp-filter" style="width:160px;" onchange="filterCampaigns()">
+          <option value="">All Campaigns</option>
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+          <option value="suspected">Suspected</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="loadCampaigns()"><i class="fas fa-sync me-1"></i>Refresh</button>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addCampaignModal"><i class="fas fa-plus me-1"></i>Add Campaign</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Total Campaigns</div><div class="stat-card-icon"><i class="fas fa-flag" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="camp-total">—</div>
+      <div class="stat-card-sub">tracked</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Active Now</div><div class="stat-card-icon"><i class="fas fa-circle" style="color:var(--red)"></i></div></div>
+      <div class="stat-card-value" id="camp-active">—</div>
+      <div class="stat-card-sub">ongoing</div>
+      <div class="stat-card-bar red"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Avg Duration</div><div class="stat-card-icon"><i class="fas fa-clock" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="camp-duration">—</div>
+      <div class="stat-card-sub">days</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Actors Involved</div><div class="stat-card-icon"><i class="fas fa-users" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="camp-actors">—</div>
+      <div class="stat-card-sub">unique</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+  </div>
+
+  <!-- Gantt chart -->
+  <div class="panel mb-4">
+    <div class="panel-header">
+      <div class="panel-title"><span class="accent-dot"></span>Campaign Gantt</div>
+      <div class="d-flex gap-2 align-items-center">
+        <select class="form-select" id="gantt-range" style="width:130px;font-size:12px;padding:4px 8px;" onchange="renderGantt()">
+          <option value="30">Last 30 days</option>
+          <option value="90" selected>Last 90 days</option>
+          <option value="180">Last 6 months</option>
+          <option value="365">Last year</option>
+        </select>
+      </div>
+    </div>
+    <div class="panel-body" style="overflow-x:auto;">
+      <div id="gantt-container" style="min-width:800px;">
+        <div class="text-center py-5 text-muted"><span class="spinner-border me-2"></span>Loading campaigns...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Campaign list -->
+  <div class="panel">
+    <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Campaign Details</div></div>
+    <div class="panel-body-flush table-responsive">
+      <table class="table data-table table-hover mb-0">
+        <thead>
+          <tr><th>CAMPAIGN</th><th>ACTOR</th><th>STATUS</th><th>START</th><th>END</th><th>TARGETS</th><th>IOCS</th><th>SEVERITY</th><th></th></tr>
+        </thead>
+        <tbody id="camp-tbody">
+          <tr><td colspan="9" class="text-center py-4"><span class="spinner-border"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add Campaign Modal -->
+<div class="modal fade" id="addCampaignModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);">Add Campaign</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">Campaign Name</label><input class="form-control" id="new-camp-name" placeholder="e.g. Operation ShadowStrike"></div>
+          <div class="col-md-6"><label class="form-label">Threat Actor</label><input class="form-control" id="new-camp-actor" placeholder="Actor name or ID"></div>
+          <div class="col-md-4"><label class="form-label">Status</label>
+            <select class="form-select" id="new-camp-status">
+              <option value="active">Active</option>
+              <option value="suspected">Suspected</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+          <div class="col-md-4"><label class="form-label">Start Date</label><input class="form-control" id="new-camp-start" type="date"></div>
+          <div class="col-md-4"><label class="form-label">End Date (leave blank if active)</label><input class="form-control" id="new-camp-end" type="date"></div>
+          <div class="col-md-6"><label class="form-label">Target Sectors</label><input class="form-control" id="new-camp-targets" placeholder="Finance, Healthcare, Government..."></div>
+          <div class="col-md-6"><label class="form-label">Severity</label>
+            <select class="form-select" id="new-camp-severity">
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" id="new-camp-desc" rows="3" placeholder="Campaign description, objectives, observed TTPs..."></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-sm" onclick="addCampaign()">Add Campaign</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Campaign detail modal -->
+<div class="modal fade" id="campDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="camp-detail-title" style="font-size:14px;font-weight:600;color:var(--accent2);"></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="camp-detail-body"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allCampaigns = [];
+const sevColor = { critical:'badge-critical', high:'badge-high', medium:'badge-medium', low:'badge-low' };
+const statusColor = { active:'badge-low', completed:'badge-neutral', suspected:'badge-medium' };
+
+async function loadCampaigns() {
+  try {
+    const r = await fetch('/api/campaigns');
+    if (r.ok) {
+      allCampaigns = await r.json();
+    } else {
+      // Try alternate endpoint
+      const r2 = await fetch('/api/campaigns/list');
+      allCampaigns = r2.ok ? await r2.json() : [];
+    }
+    updateStats();
+    renderGantt();
+    renderTable(allCampaigns);
+  } catch(e) {
+    document.getElementById('camp-tbody').innerHTML = `<tr><td colspan="9"><div class="alert alert-error m-3">${e.message}</div></td></tr>`;
+  }
+}
+
+function updateStats() {
+  document.getElementById('camp-total').textContent = allCampaigns.length;
+  const active = allCampaigns.filter(c => c.status === 'active' || !c.end_date).length;
+  document.getElementById('camp-active').textContent = active;
+  const actors = new Set(allCampaigns.map(c => c.actor || c.threat_actor).filter(Boolean));
+  document.getElementById('camp-actors').textContent = actors.size;
+  const durations = allCampaigns.filter(c => c.start_date && c.end_date).map(c => {
+    return Math.round((new Date(c.end_date) - new Date(c.start_date)) / 86400000);
+  });
+  document.getElementById('camp-duration').textContent = durations.length ? Math.round(durations.reduce((a,b)=>a+b,0)/durations.length) : '—';
+}
+
+function filterCampaigns() {
+  const f = document.getElementById('camp-filter').value;
+  const filtered = f ? allCampaigns.filter(c => c.status === f) : allCampaigns;
+  renderGantt(filtered);
+  renderTable(filtered);
+}
+
+function renderGantt(campaigns) {
+  campaigns = campaigns || allCampaigns;
+  const container = document.getElementById('gantt-container');
+  if (!campaigns.length) {
+    container.innerHTML = `
+      <div class="text-center py-5">
+        <div class="text-muted mb-2" style="font-size:13px;">No campaign data. Add campaigns using the button above.</div>
+        <div class="text-dim" style="font-size:12px;">Campaigns are tracked in the <code>campaigns</code> DB table</div>
+      </div>`;
+    return;
+  }
+
+  const days = parseInt(document.getElementById('gantt-range').value) || 90;
+  const now = new Date();
+  const start = new Date(now - days * 86400000);
+
+  // Header dates
+  const intervals = Math.min(days, 12);
+  const step = days / intervals;
+  let headerHtml = '<div style="display:grid;grid-template-columns:200px 1fr;gap:0;margin-bottom:4px;">';
+  headerHtml += '<div style="font-size:10px;color:var(--text3);padding:4px 8px;">CAMPAIGN</div>';
+  headerHtml += '<div style="display:flex;justify-content:space-between;padding:4px 0;">';
+  for (let i = 0; i <= intervals; i++) {
+    const d = new Date(start.getTime() + i * step * 86400000);
+    headerHtml += `<span style="font-size:9px;color:var(--text3);font-family:'JetBrains Mono',monospace;">${d.toLocaleDateString('en',{month:'short',day:'numeric'})}</span>`;
+  }
+  headerHtml += '</div></div>';
+
+  // Rows
+  let rowsHtml = '';
+  campaigns.forEach((c, idx) => {
+    const campStart = c.start_date ? new Date(c.start_date) : new Date(now - Math.random() * days * 86400000);
+    const campEnd = c.end_date ? new Date(c.end_date) : now;
+    const startPct = Math.max(0, Math.min(100, (campStart - start) / (days * 86400000) * 100));
+    const endPct   = Math.max(0, Math.min(100, (campEnd   - start) / (days * 86400000) * 100));
+    const widthPct = Math.max(1, endPct - startPct);
+    const sev = (c.severity || 'medium').toLowerCase();
+    const barColor = { critical:'var(--red)', high:'var(--orange)', medium:'var(--yellow)', low:'var(--green)' }[sev] || 'var(--accent)';
+    const isActive = !c.end_date || new Date(c.end_date) > now;
+
+    rowsHtml += `
+      <div style="display:grid;grid-template-columns:200px 1fr;gap:0;margin-bottom:6px;align-items:center;">
+        <div style="font-size:12px;color:var(--text);padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;" onclick="viewCampaign(${idx})" title="${c.name || c.campaign_name || ''}">
+          ${esc(c.name || c.campaign_name || 'Unnamed')}
+        </div>
+        <div style="position:relative;background:var(--bg4);border-radius:3px;height:20px;border:1px solid var(--border);">
+          <div style="position:absolute;left:${startPct}%;width:${widthPct}%;height:100%;background:${barColor};opacity:${isActive?'1':'0.5'};border-radius:3px;display:flex;align-items:center;padding:0 6px;cursor:pointer;" onclick="viewCampaign(${idx})">
+            <span style="font-size:9px;color:#fff;white-space:nowrap;overflow:hidden;font-family:'JetBrains Mono',monospace;">${esc(c.actor || c.threat_actor || '')}</span>
+            ${isActive ? '<span style="width:6px;height:6px;border-radius:50%;background:#fff;margin-left:auto;animation:blink 1.5s infinite;flex-shrink:0;"></span>' : ''}
+          </div>
+        </div>
+      </div>`;
+  });
+
+  container.innerHTML = headerHtml + rowsHtml;
+}
+
+function renderTable(campaigns) {
+  const tbody = document.getElementById('camp-tbody');
+  if (!campaigns.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No campaigns found</td></tr>';
+    return;
+  }
+  tbody.innerHTML = campaigns.map((c, i) => `
+    <tr>
+      <td style="font-weight:600;color:var(--text);">${esc(c.name || c.campaign_name || '—')}</td>
+      <td style="color:var(--accent2);font-size:12px;">${esc(c.actor || c.threat_actor || '—')}</td>
+      <td><span class="badge ${statusColor[c.status] || 'badge-neutral'}">${c.status || 'unknown'}</span></td>
+      <td class="mono-cell" style="font-size:11px;">${esc((c.start_date || '—').substring(0,10))}</td>
+      <td class="mono-cell" style="font-size:11px;">${esc((c.end_date || 'Ongoing').substring(0,10))}</td>
+      <td style="font-size:12px;color:var(--text2);">${esc(c.targets || c.target_sectors || '—')}</td>
+      <td class="mono-cell text-accent2">${c.ioc_count || '—'}</td>
+      <td><span class="badge ${sevColor[c.severity] || 'badge-neutral'}">${c.severity || '—'}</span></td>
+      <td><button class="btn btn-secondary btn-xs" onclick="viewCampaign(${i})"><i class="fas fa-eye"></i></button></td>
+    </tr>`).join('');
+}
+
+function viewCampaign(idx) {
+  const c = allCampaigns[idx];
+  if (!c) return;
+  document.getElementById('camp-detail-title').textContent = c.name || c.campaign_name || 'Campaign Detail';
+  document.getElementById('camp-detail-body').innerHTML = `
+    <div class="row g-3">
+      <div class="col-md-6">
+        <table class="table data-table mb-0">
+          <tbody>
+            <tr><td class="text-muted" style="width:40%;">Name</td><td style="font-weight:600;">${esc(c.name || '—')}</td></tr>
+            <tr><td class="text-muted">Actor</td><td style="color:var(--accent2);">${esc(c.actor || c.threat_actor || '—')}</td></tr>
+            <tr><td class="text-muted">Status</td><td><span class="badge ${statusColor[c.status] || 'badge-neutral'}">${c.status || '—'}</span></td></tr>
+            <tr><td class="text-muted">Severity</td><td><span class="badge ${sevColor[c.severity] || 'badge-neutral'}">${c.severity || '—'}</span></td></tr>
+            <tr><td class="text-muted">Start</td><td class="mono-cell">${esc((c.start_date||'—').substring(0,10))}</td></tr>
+            <tr><td class="text-muted">End</td><td class="mono-cell">${esc((c.end_date||'Ongoing').substring(0,10))}</td></tr>
+            <tr><td class="text-muted">Targets</td><td>${esc(c.targets || c.target_sectors || '—')}</td></tr>
+            <tr><td class="text-muted">IOCs</td><td class="mono-cell text-accent2">${c.ioc_count || '—'}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col-md-6">
+        ${c.description ? `<div class="section-label">Description</div><div style="font-size:13px;color:var(--text2);">${esc(c.description)}</div>` : ''}
+        ${c.ttps ? `<div class="section-label mt-3">TTPs</div><div class="d-flex flex-wrap gap-1">${(typeof c.ttps === 'string' ? c.ttps.split(',') : c.ttps).map(t => `<span class="badge badge-info">${esc(t.trim())}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>`;
+  new bootstrap.Modal(document.getElementById('campDetailModal')).show();
+}
+
+async function addCampaign() {
+  const name = document.getElementById('new-camp-name').value.trim();
+  if (!name) { alert('Campaign name required'); return; }
+  const payload = {
+    name,
+    actor: document.getElementById('new-camp-actor').value,
+    status: document.getElementById('new-camp-status').value,
+    start_date: document.getElementById('new-camp-start').value,
+    end_date: document.getElementById('new-camp-end').value,
+    targets: document.getElementById('new-camp-targets').value,
+    severity: document.getElementById('new-camp-severity').value,
+    description: document.getElementById('new-camp-desc').value,
+  };
+  try {
+    const r = await fetch('/api/campaigns', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    if (r.ok) {
+      bootstrap.Modal.getInstance(document.getElementById('addCampaignModal')).hide();
+      loadCampaigns();
+    } else {
+      const e = await r.json();
+      alert('Error: ' + (e.error || 'Failed to add campaign'));
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.addEventListener('DOMContentLoaded', loadCampaigns);
+</script>
+{% endblock %}

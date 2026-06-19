@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+{% block title %}Threat Actor Matrix{% endblock %}
+{% block breadcrumb %}Threat Actor Matrix — Comparison & Attribution{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-mask me-2" style="color:var(--accent)"></i>Threat Actor Matrix</div>
+        <div class="page-desc">Compare TTPs, targets, sophistication and attribution across tracked threat actors</div>
+      </div>
+      <div class="d-flex gap-2">
+        <input class="form-control" id="actor-search" placeholder="Search actors..." style="width:200px;" onkeyup="filterActors()">
+        <select class="form-select" id="actor-filter-type" style="width:160px;" onchange="filterActors()">
+          <option value="">All Types</option>
+          <option value="nation_state">Nation State</option>
+          <option value="cybercriminal">Cybercriminal</option>
+          <option value="hacktivist">Hacktivist</option>
+          <option value="ransomware">Ransomware</option>
+          <option value="apt">APT</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="loadActors()"><i class="fas fa-sync me-1"></i>Refresh</button>
+        <button class="btn btn-primary btn-sm" onclick="exportMatrix()"><i class="fas fa-download me-1"></i>Export</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Total Actors</div><div class="stat-card-icon"><i class="fas fa-users" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="mat-total">—</div>
+      <div class="stat-card-sub">tracked</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Nation State</div><div class="stat-card-icon"><i class="fas fa-flag" style="color:var(--red)"></i></div></div>
+      <div class="stat-card-value" id="mat-ns">—</div>
+      <div class="stat-card-sub">state-sponsored</div>
+      <div class="stat-card-bar red"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Ransomware Groups</div><div class="stat-card-icon"><i class="fas fa-lock" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="mat-rw">—</div>
+      <div class="stat-card-sub">active groups</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Unique TTPs</div><div class="stat-card-icon"><i class="fas fa-crosshairs" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="mat-ttps">—</div>
+      <div class="stat-card-sub">across all actors</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+  </div>
+
+  <!-- View toggle -->
+  <div class="d-flex gap-2 mb-3">
+    <button class="btn btn-primary btn-sm" id="view-card" onclick="setView('card')"><i class="fas fa-th me-1"></i>Card View</button>
+    <button class="btn btn-secondary btn-sm" id="view-table" onclick="setView('table')"><i class="fas fa-table me-1"></i>Table View</button>
+    <button class="btn btn-secondary btn-sm" id="view-heatmap" onclick="setView('heatmap')"><i class="fas fa-fire me-1"></i>TTP Heatmap</button>
+  </div>
+
+  <!-- Card view -->
+  <div id="view-card-container">
+    <div id="actors-grid" class="row g-3">
+      <div class="col-12 text-center py-5"><span class="spinner-border"></span></div>
+    </div>
+  </div>
+
+  <!-- Table view -->
+  <div id="view-table-container" style="display:none;">
+    <div class="panel">
+      <div class="panel-body-flush table-responsive">
+        <table class="table data-table table-hover mb-0" id="actors-table">
+          <thead>
+            <tr>
+              <th>ACTOR</th><th>TYPE</th><th>ORIGIN</th><th>MOTIVATION</th>
+              <th>SOPHISTICATION</th><th>PRIMARY TARGETS</th><th>KEY TTPS</th>
+              <th>FIRST SEEN</th><th>ACTIVE</th>
+            </tr>
+          </thead>
+          <tbody id="actors-table-body">
+            <tr><td colspan="9" class="text-center py-4"><span class="spinner-border"></span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TTP Heatmap view -->
+  <div id="view-heatmap-container" style="display:none;">
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>TTP Coverage Heatmap</div></div>
+      <div class="panel-body" id="ttp-heatmap-body">
+        <div class="text-center py-3"><span class="spinner-border"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actor detail modal -->
+  <div class="modal fade" id="actorModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="actor-modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);">Actor Profile</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="actor-modal-body"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allActors = [];
+let currentView = 'card';
+
+const sophColor = { nation_state:'var(--red)', advanced:'var(--red)', high:'var(--orange)', medium:'var(--yellow)', low:'var(--green)', unknown:'var(--text3)' };
+const typeColor  = { nation_state:'badge-critical', apt:'badge-critical', cybercriminal:'badge-high', ransomware:'badge-high', hacktivist:'badge-medium', unknown:'badge-neutral' };
+
+async function loadActors() {
+  try {
+    // Load from DB threat_actors table + socint threat actors
+    const [dbRaw, socintRaw] = await Promise.all([
+      fetch('/api/actors/list').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch('/api/socint/threat-actors').then(r => r.ok ? r.json() : []).catch(() => [])
+    ]);
+    const dbActors = Array.isArray(dbRaw) ? dbRaw : (dbRaw.actors || []);
+    const socintActors = Array.isArray(socintRaw) ? socintRaw : (socintRaw.actors || []);
+
+    // Also load dark web actors
+    const dwActors = await fetch('/api/darkweb/actors').then(r => r.ok ? r.json() : []).catch(() => []);
+
+    // Merge all sources
+    allActors = [...dbActors, ...socintActors, ...dwActors];
+
+    // If all empty, load from DB directly
+    if (!allActors.length) {
+      const r = await fetch('/api/actors/list');
+      if (r.ok) allActors = await r.json();
+    }
+
+    updateStats();
+    renderView();
+  } catch(e) {
+    document.getElementById('actors-grid').innerHTML = `<div class="col-12"><div class="alert alert-error">${e.message}</div></div>`;
+  }
+}
+
+function updateStats() {
+  document.getElementById('mat-total').textContent = allActors.length;
+  document.getElementById('mat-ns').textContent = allActors.filter(a =>
+    (a.actor_type || a.type || '').toLowerCase().includes('nation') ||
+    (a.actor_type || a.type || '').toLowerCase().includes('apt')
+  ).length;
+  document.getElementById('mat-rw').textContent = allActors.filter(a =>
+    (a.actor_type || a.type || a.motivation || '').toLowerCase().includes('ransomware')
+  ).length;
+  const allTTPs = new Set(allActors.flatMap(a => {
+    const ttps = a.ttps || a.ttp_list || [];
+    return Array.isArray(ttps) ? ttps : (typeof ttps === 'string' ? JSON.parse(ttps || '[]') : []);
+  }));
+  document.getElementById('mat-ttps').textContent = allTTPs.size;
+}
+
+function setView(v) {
+  currentView = v;
+  ['card','table','heatmap'].forEach(x => {
+    document.getElementById('view-'+x+'-container').style.display = x === v ? 'block' : 'none';
+    document.getElementById('view-'+x).className = x === v ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm';
+  });
+  renderView();
+}
+
+function renderView() {
+  const filtered = getFiltered();
+  if (currentView === 'card')    renderCards(filtered);
+  if (currentView === 'table')   renderTable(filtered);
+  if (currentView === 'heatmap') renderHeatmap(filtered);
+}
+
+function getFiltered() {
+  const q = document.getElementById('actor-search').value.toLowerCase();
+  const t = document.getElementById('actor-filter-type').value;
+  return allActors.filter(a => {
+    const name = (a.name || a.actor_name || a.actor_id || '').toLowerCase();
+    const type = (a.actor_type || a.type || '').toLowerCase();
+    const matchQ = !q || name.includes(q) || type.includes(q);
+    const matchT = !t || type.includes(t);
+    return matchQ && matchT;
+  });
+}
+
+function filterActors() { renderView(); }
+
+function parseTTPs(a) {
+  let ttps = a.ttps || a.ttp_list || [];
+  if (typeof ttps === 'string') { try { ttps = JSON.parse(ttps); } catch { ttps = []; } }
+  return Array.isArray(ttps) ? ttps : [];
+}
+
+function parseTargets(a) {
+  let t = a.targets || a.target_sectors || [];
+  if (typeof t === 'string') { try { t = JSON.parse(t); } catch { t = []; } }
+  return Array.isArray(t) ? t : [];
+}
+
+function renderCards(actors) {
+  const grid = document.getElementById('actors-grid');
+  if (!actors.length) {
+    grid.innerHTML = '<div class="col-12 text-center text-muted py-5" style="font-size:13px;">No actors found. Data populates from threat_actors DB table, SOCINT profiles, and dark web monitoring.</div>';
+    return;
+  }
+  grid.innerHTML = actors.map(a => {
+    const type = (a.actor_type || a.type || 'unknown').toLowerCase();
+    const soph = (a.sophistication || 'unknown').toLowerCase();
+    const ttps = parseTTPs(a).slice(0, 5);
+    const targets = parseTargets(a).slice(0, 3);
+    const conf = Math.round((a.confidence || a.attribution_confidence || 0) * 100);
+    return `
+    <div class="col-lg-4 col-md-6">
+      <div class="panel h-100" style="cursor:pointer;" onclick="viewActor('${escA(a.actor_id || a.id || a.name)}')">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>${esc(a.name || a.actor_name || a.actor_id || 'Unknown')}</div>
+          <span class="badge ${typeColor[type] || 'badge-neutral'}">${type}</span>
+        </div>
+        <div class="panel-body" style="font-size:12px;">
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="form-label">Motivation</div>
+              <div style="color:var(--text);">${esc(a.motivation || '—')}</div>
+            </div>
+            <div class="col-6">
+              <div class="form-label">Sophistication</div>
+              <div style="color:${sophColor[soph] || 'var(--text2)'};">${esc(a.sophistication || '—')}</div>
+            </div>
+            <div class="col-6">
+              <div class="form-label">Origin</div>
+              <div style="color:var(--text);">${esc(a.origin || a.country || a.likely_region || '—')}</div>
+            </div>
+            <div class="col-6">
+              <div class="form-label">Attribution</div>
+              <div style="font-family:'JetBrains Mono',monospace;color:var(--accent2);">${conf}%</div>
+            </div>
+          </div>
+          ${ttps.length ? `
+          <div class="form-label">Key TTPs</div>
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            ${ttps.map(t => `<span class="badge badge-info">${esc(t)}</span>`).join('')}
+          </div>` : ''}
+          ${targets.length ? `
+          <div class="form-label">Targets</div>
+          <div class="d-flex flex-wrap gap-1">
+            ${targets.map(t => `<span class="badge badge-neutral">${esc(t)}</span>`).join('')}
+          </div>` : ''}
+          <div class="d-flex justify-content-between align-items-center mt-2">
+            <span class="text-dim" style="font-size:11px;font-family:'JetBrains Mono',monospace;">${esc(a.first_seen || a.created_at || '—').substring(0, 10)}</span>
+            <span class="badge ${a.active !== false ? 'badge-low' : 'badge-neutral'}">${a.active !== false ? 'ACTIVE' : 'INACTIVE'}</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderTable(actors) {
+  const tbody = document.getElementById('actors-table-body');
+  if (!actors.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No actors found</td></tr>';
+    return;
+  }
+  tbody.innerHTML = actors.map(a => {
+    const type = (a.actor_type || a.type || 'unknown').toLowerCase();
+    const ttps = parseTTPs(a).slice(0, 3);
+    const targets = parseTargets(a).slice(0, 2);
+    const conf = Math.round((a.confidence || 0) * 100);
+    return `<tr onclick="viewActor('${escA(a.actor_id || a.id || a.name)}')" style="cursor:pointer;">
+      <td style="font-weight:600;color:var(--text);">${esc(a.name || a.actor_id || '—')}</td>
+      <td><span class="badge ${typeColor[type] || 'badge-neutral'}">${type}</span></td>
+      <td style="color:var(--text2);font-size:12px;">${esc(a.origin || a.country || '—')}</td>
+      <td style="color:var(--text2);font-size:12px;">${esc(a.motivation || '—')}</td>
+      <td style="color:${sophColor[(a.sophistication||'').toLowerCase()] || 'var(--text2)'};">${esc(a.sophistication || '—')}</td>
+      <td>${targets.map(t => `<span class="badge badge-neutral me-1">${esc(t)}</span>`).join('')}</td>
+      <td>${ttps.map(t => `<span class="badge badge-info me-1">${esc(t)}</span>`).join('')}</td>
+      <td class="mono-cell" style="font-size:11px;">${esc((a.first_seen || '—').substring(0,10))}</td>
+      <td><span class="badge ${a.active !== false ? 'badge-low' : 'badge-neutral'}">${a.active !== false ? 'YES' : 'NO'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderHeatmap(actors) {
+  const container = document.getElementById('ttp-heatmap-body');
+  if (!actors.length) {
+    container.innerHTML = '<div class="text-center text-muted py-4">No actor data available</div>';
+    return;
+  }
+
+  // Count TTP frequency
+  const ttpCount = {};
+  actors.forEach(a => {
+    parseTTPs(a).forEach(t => { ttpCount[t] = (ttpCount[t] || 0) + 1; });
+  });
+
+  const sorted = Object.entries(ttpCount).sort((a,b) => b[1]-a[1]).slice(0, 50);
+  const maxCount = sorted[0]?.[1] || 1;
+
+  container.innerHTML = `
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">Top ${sorted.length} TTPs across ${actors.length} actors. Color intensity = frequency.</div>
+    <div class="d-flex flex-wrap gap-2">
+      ${sorted.map(([ttp, count]) => {
+        const intensity = count / maxCount;
+        const bg = `rgba(255,69,0,${0.1 + intensity * 0.7})`;
+        const border = `rgba(255,69,0,${0.2 + intensity * 0.6})`;
+        const textColor = intensity > 0.6 ? 'var(--text)' : 'var(--text2)';
+        return `<div style="background:${bg};border:1px solid ${border};border-radius:4px;padding:4px 10px;cursor:pointer;" title="${count} actors use this TTP" onclick="window.open('https://attack.mitre.org/techniques/${ttp.replace('.','/')}/','_blank')">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:${textColor};">${esc(ttp)}</span>
+          <span style="font-size:10px;color:var(--accent2);margin-left:4px;">${count}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+async function viewActor(id) {
+  document.getElementById('actor-modal-title').textContent = 'Loading...';
+  document.getElementById('actor-modal-body').innerHTML = '<div class="text-center py-4"><span class="spinner-border"></span></div>';
+  new bootstrap.Modal(document.getElementById('actorModal')).show();
+
+  const actor = allActors.find(a => (a.actor_id || a.id || a.name) == id);
+  if (!actor) {
+    document.getElementById('actor-modal-body').innerHTML = '<div class="alert alert-error">Actor not found</div>';
+    return;
+  }
+
+  document.getElementById('actor-modal-title').textContent = actor.name || actor.actor_id || id;
+  const ttps = parseTTPs(actor);
+  const targets = parseTargets(actor);
+  const aliases = actor.aliases ? (typeof actor.aliases === 'string' ? JSON.parse(actor.aliases || '[]') : actor.aliases) : [];
+
+  document.getElementById('actor-modal-body').innerHTML = `
+    <div class="row g-4">
+      <div class="col-md-6">
+        <div class="section-label">Identity</div>
+        <table class="table data-table mb-3">
+          <tbody>
+            <tr><td class="text-muted" style="width:40%;">Name</td><td style="font-weight:600;">${esc(actor.name || actor.actor_id || '—')}</td></tr>
+            <tr><td class="text-muted">Type</td><td><span class="badge ${typeColor[(actor.actor_type||'').toLowerCase()] || 'badge-neutral'}">${actor.actor_type || '—'}</span></td></tr>
+            <tr><td class="text-muted">Origin</td><td>${esc(actor.origin || actor.country || actor.likely_region || '—')}</td></tr>
+            <tr><td class="text-muted">Motivation</td><td>${esc(actor.motivation || '—')}</td></tr>
+            <tr><td class="text-muted">Sophistication</td><td style="color:${sophColor[(actor.sophistication||'').toLowerCase()] || 'var(--text2)'};">${esc(actor.sophistication || '—')}</td></tr>
+            <tr><td class="text-muted">Attribution</td><td style="font-family:'JetBrains Mono',monospace;color:var(--accent2);">${Math.round((actor.confidence || 0) * 100)}%</td></tr>
+            <tr><td class="text-muted">First Seen</td><td class="mono-cell">${esc((actor.first_seen || '—').substring(0,10))}</td></tr>
+            <tr><td class="text-muted">Last Seen</td><td class="mono-cell">${esc((actor.last_seen || '—').substring(0,10))}</td></tr>
+          </tbody>
+        </table>
+        ${aliases.length ? `<div class="section-label">Aliases</div><div class="d-flex flex-wrap gap-1 mb-3">${aliases.map(a => `<span class="badge badge-neutral">${esc(a)}</span>`).join('')}</div>` : ''}
+        ${targets.length ? `<div class="section-label">Target Sectors</div><div class="d-flex flex-wrap gap-1 mb-3">${targets.map(t => `<span class="badge badge-medium">${esc(t)}</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="col-md-6">
+        ${ttps.length ? `<div class="section-label">TTPs (${ttps.length})</div>
+        <div class="d-flex flex-wrap gap-1 mb-3">
+          ${ttps.map(t => `<span class="badge badge-info" style="cursor:pointer;" onclick="window.open('https://attack.mitre.org/techniques/${t.replace('.','/').replace('T','T')}/','_blank')">${esc(t)}</span>`).join('')}
+        </div>` : ''}
+        ${actor.ai_profile ? `<div class="section-label">AI Profile</div><div class="code-block" style="font-size:11px;max-height:300px;overflow-y:auto;">${typeof actor.ai_profile === 'string' ? actor.ai_profile : JSON.stringify(JSON.parse(actor.ai_profile || '{}'), null, 2)}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+function exportMatrix() {
+  const filtered = getFiltered();
+  const rows = [['Name','Type','Origin','Motivation','Sophistication','Targets','TTPs','First Seen','Confidence']];
+  filtered.forEach(a => {
+    rows.push([
+      a.name || a.actor_id || '',
+      a.actor_type || a.type || '',
+      a.origin || a.country || '',
+      a.motivation || '',
+      a.sophistication || '',
+      parseTargets(a).join('; '),
+      parseTTPs(a).join('; '),
+      (a.first_seen || '').substring(0, 10),
+      Math.round((a.confidence || 0) * 100) + '%'
+    ]);
+  });
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `threat_actors_${new Date().toISOString().substring(0,10)}.csv`;
+  a.click();
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escA(s) { return String(s||'').replace(/"/g,'&quot;'); }
+
+document.addEventListener('DOMContentLoaded', loadActors);
+</script>
+{% endblock %}

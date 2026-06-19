@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+{% block title %}IOC Feed{% endblock %}
+{% block breadcrumb %}IOC Feed{% endblock %}
+{% block content %}
+
+<!-- Page Header -->
+<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px">
+  <div>
+    <h1 style="font-size:20px;font-weight:700;color:#e8e8ec;margin:0">IOC Feed</h1>
+    <p style="font-size:13px;color:#8e8e9e;margin:5px 0 0">{{ total or 0 }} indicators collected · Live threat intelligence</p>
+  </div>
+  <div style="display:flex;gap:10px">
+    <a href="/ioc-lookup" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:7px;font-size:13px;font-weight:500;text-decoration:none" onmouseover="this.style.borderColor='#ff4500';this.style.color='#e8e8ec'" onmouseout="this.style.borderColor='#2a2a30';this.style.color='#8e8e9e'">
+      ⊕ IOC Lookup
+    </a>
+    <button onclick="collectNow()" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#ff4500;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">
+      ↻ Collect Intel
+    </button>
+  </div>
+</div>
+
+<!-- Filters -->
+<div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+  <form method="GET" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1">
+    <div style="display:flex;align-items:center;gap:8px">
+      <label style="font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;white-space:nowrap">Source</label>
+      <select name="source" onchange="this.form.submit()" style="background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none;cursor:pointer">
+        <option value="">All Sources</option>
+        {% for s in ['otx','abuse.ch','feodo','urlhaus','threatfox','emergingthreats','blocklist'] %}
+        <option value="{{ s }}" {% if request.args.get('source') == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <label style="font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;white-space:nowrap">Type</label>
+      <select name="type" onchange="this.form.submit()" style="background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none;cursor:pointer">
+        <option value="">All Types</option>
+        {% for t in ['ip','ipv4','domain','url','md5','sha1','sha256','email'] %}
+        <option value="{{ t }}" {% if request.args.get('type') == t %}selected{% endif %}>{{ t|upper }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <label style="font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;white-space:nowrap">Days Back</label>
+      <select name="days" onchange="this.form.submit()" style="background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none;cursor:pointer">
+        {% for d in [7,14,30,60,90] %}
+        <option value="{{ d }}" {% if request.args.get('days','30')|int == d %}selected{% endif %}>{{ d }} Days</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="color:#4a4a5a;font-size:12.5px;font-family:'JetBrains Mono',monospace">{{ total or 0 }} IOCs found</div>
+  </form>
+</div>
+
+<!-- IOC Table -->
+<div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden">
+  <div style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead>
+        <tr style="background:#202025">
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;white-space:nowrap">#</th>
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;white-space:nowrap">Type</th>
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30">Value</th>
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30">Source</th>
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30">Malware Family</th>
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30">Campaign</th>
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;white-space:nowrap">Confidence</th>
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;white-space:nowrap">First Seen</th>
+          <th style="padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ioc in iocs %}
+        <tr style="border-bottom:1px solid #2a2a30;transition:background 0.1s" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+          <td style="padding:11px 16px;color:#4a4a5a;font-family:'JetBrains Mono',monospace;font-size:11.5px">{{ loop.index + (page-1)*100 }}</td>
+          <td style="padding:11px 16px">
+            {% set t = (ioc.type or '?')|upper %}
+            <span style="font-size:10px;font-weight:600;padding:3px 8px;border-radius:4px;font-family:'JetBrains Mono',monospace;white-space:nowrap;
+              {% if 'IP' in t or 'IPV' in t %}background:rgba(59,130,246,0.12);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)
+              {% elif 'DOMAIN' in t %}background:rgba(168,85,247,0.12);color:#c084fc;border:1px solid rgba(168,85,247,0.2)
+              {% elif 'URL' in t %}background:rgba(245,158,11,0.12);color:#fbbf24;border:1px solid rgba(245,158,11,0.2)
+              {% elif 'SHA' in t or 'MD5' in t or 'HASH' in t %}background:rgba(34,197,94,0.12);color:#4ade80;border:1px solid rgba(34,197,94,0.2)
+              {% else %}background:rgba(255,255,255,0.06);color:#8e8e9e;border:1px solid #2a2a30{% endif %}">
+              {{ t }}
+            </span>
+          </td>
+          <td style="padding:11px 16px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#c8c8d4;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ ioc.value or '' }}</td>
+          <td style="padding:11px 16px;font-size:12px;color:#4a4a5a">{{ ioc.source or '—' }}</td>
+          <td style="padding:11px 16px;font-size:12px;color:#ff6b35;font-weight:500">{{ ioc.malware_family or '—' }}</td>
+          <td style="padding:11px 16px;font-size:12px;color:#8e8e9e">{{ ioc.campaign or '—' }}</td>
+          <td style="padding:11px 16px">
+            {% set conf = ioc.confidence or 0 %}
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:40px;background:#0e0e10;border-radius:3px;height:4px;overflow:hidden;flex-shrink:0">
+                <div style="height:100%;border-radius:3px;width:{{ conf }}%;background:{% if conf >= 75 %}#22c55e{% elif conf >= 50 %}#f59e0b{% else %}#ff5555{% endif %}"></div>
+              </div>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#8e8e9e">{{ conf }}%</span>
+            </div>
+          </td>
+          <td style="padding:11px 16px;font-size:11.5px;color:#4a4a5a;white-space:nowrap;font-family:'JetBrains Mono',monospace">{{ (ioc.first_seen or ioc.created_at or '')[:10] }}</td>
+          <td style="padding:11px 16px">
+            <button onclick="showLookup('{{ ioc.value|e }}','{{ ioc.type|e }}')" style="display:inline-flex;align-items:center;padding:5px 12px;background:rgba(255,69,0,0.1);border:1px solid rgba(255,69,0,0.2);color:#ff6b35;border-radius:5px;font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap" onmouseover="this.style.background='rgba(255,69,0,0.18)'" onmouseout="this.style.background='rgba(255,69,0,0.1)'">
+              Lookup
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="padding:60px;text-align:center;color:#4a4a5a;font-size:13px">No IOCs found — run Collect Intel</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if total and total > 100 %}
+  <div style="padding:14px 20px;border-top:1px solid #2a2a30;display:flex;align-items:center;justify-content:between;background:#202025">
+    <div style="font-size:12px;color:#4a4a5a;font-family:'JetBrains Mono',monospace">
+      Showing {{ (page-1)*100 + 1 }}–{{ [page*100, total]|min }} of {{ total }} IOCs
+    </div>
+    <div style="display:flex;gap:8px;margin-left:auto">
+      {% if page > 1 %}
+      <a href="?page={{ page-1 }}&source={{ request.args.get('source','') }}&type={{ request.args.get('type','') }}&days={{ request.args.get('days','30') }}" style="padding:6px 14px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:6px;font-size:12.5px;text-decoration:none">← Prev</a>
+      {% endif %}
+      <span style="padding:6px 14px;background:rgba(255,69,0,0.1);border:1px solid rgba(255,69,0,0.2);color:#ff6b35;border-radius:6px;font-size:12.5px">{{ page }}</span>
+      {% if page * 100 < total %}
+      <a href="?page={{ page+1 }}&source={{ request.args.get('source','') }}&type={{ request.args.get('type','') }}&days={{ request.args.get('days','30') }}" style="padding:6px 14px;background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e;border-radius:6px;font-size:12.5px;text-decoration:none">Next →</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+
+<!-- IOC Lookup Modal -->
+<div id="iocLookupModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);" onclick="if(event.target===this)closeLookup()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(780px,95vw);max-height:85vh;overflow-y:auto;background:#13131a;border:1px solid #2a2a30;border-radius:12px;box-shadow:0 24px 80px rgba(0,0,0,0.6);">
+    <!-- Header -->
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid #2a2a30;position:sticky;top:0;background:#13131a;z-index:1;">
+      <div>
+        <div style="font-size:11px;color:#ff6b35;font-weight:600;letter-spacing:1px;margin-bottom:4px;">IOC LOOKUP</div>
+        <div id="lu-value" style="font-family:JetBrains Mono,monospace;font-size:13px;color:#e8e8ec;word-break:break-all;"></div>
+      </div>
+      <button onclick="closeLookup()" style="background:none;border:none;color:#8e8e9e;font-size:20px;cursor:pointer;padding:4px 8px;">&times;</button>
+    </div>
+    <!-- Body -->
+    <div id="lu-body" style="padding:24px;">
+      <div id="lu-loading" style="text-align:center;padding:40px;">
+        <div style="width:32px;height:32px;border:3px solid #2a2a30;border-top-color:#ff6b35;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px;"></div>
+        <div style="color:#8e8e9e;">Enriching IOC...</div>
+      </div>
+      <div id="lu-content" style="display:none;">
+        <!-- Type + Risk Badge -->
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
+          <span id="lu-type-badge" style="padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;background:rgba(255,107,53,0.15);border:1px solid rgba(255,107,53,0.3);color:#ff6b35;"></span>
+          <span id="lu-risk-badge" style="padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;"></span>
+          <span id="lu-verdict" style="padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;background:rgba(40,167,69,0.1);border:1px solid rgba(40,167,69,0.2);color:#28a745;"></span>
+        </div>
+
+        <!-- Grid: enrichment cards -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+          <div id="lu-card-geo" style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px;display:none;">
+            <div style="font-size:10px;color:#ff6b35;font-weight:600;letter-spacing:1px;margin-bottom:10px;">GEO / ASN</div>
+            <div id="lu-geo-content" style="font-size:12px;color:#c8c8d2;line-height:1.8;"></div>
+          </div>
+          <div id="lu-card-whois" style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px;display:none;">
+            <div style="font-size:10px;color:#ff6b35;font-weight:600;letter-spacing:1px;margin-bottom:10px;">WHOIS</div>
+            <div id="lu-whois-content" style="font-size:12px;color:#c8c8d2;line-height:1.8;"></div>
+          </div>
+          <div id="lu-card-dns" style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px;display:none;">
+            <div style="font-size:10px;color:#ff6b35;font-weight:600;letter-spacing:1px;margin-bottom:10px;">DNS RECORDS</div>
+            <div id="lu-dns-content" style="font-size:12px;color:#c8c8d2;line-height:1.8;"></div>
+          </div>
+          <div id="lu-card-vt" style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px;display:none;">
+            <div style="font-size:10px;color:#ff6b35;font-weight:600;letter-spacing:1px;margin-bottom:10px;">THREAT INTEL</div>
+            <div id="lu-vt-content" style="font-size:12px;color:#c8c8d2;line-height:1.8;"></div>
+          </div>
+        </div>
+
+        <!-- DB Context -->
+        <div id="lu-card-db" style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px;margin-bottom:12px;display:none;">
+          <div style="font-size:10px;color:#ff6b35;font-weight:600;letter-spacing:1px;margin-bottom:10px;">V HUNT DATABASE CONTEXT</div>
+          <div id="lu-db-content" style="font-size:12px;color:#c8c8d2;line-height:1.8;"></div>
+        </div>
+
+        <!-- AI Analysis -->
+        <div style="background:linear-gradient(135deg,rgba(255,69,0,0.05),rgba(255,107,53,0.03));border:1px solid rgba(255,107,53,0.2);border-radius:8px;padding:16px;">
+          <div style="font-size:10px;color:#ff6b35;font-weight:600;letter-spacing:1px;margin-bottom:10px;">AI THREAT ANALYSIS</div>
+          <div id="lu-ai-content" style="font-size:13px;color:#c8c8d2;line-height:1.7;white-space:pre-wrap;"></div>
+        </div>
+
+        <!-- Actions -->
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
+          <button onclick="copyIOC()" style="padding:7px 16px;background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:12px;cursor:pointer;">📋 Copy IOC</button>
+          <button onclick="openVT()" style="padding:7px 16px;background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:12px;cursor:pointer;">🔗 VirusTotal</button>
+          <button onclick="openShodan()" style="padding:7px 16px;background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:12px;cursor:pointer;">🔗 Shodan</button>
+          <button onclick="addToWatchlist()" style="padding:7px 16px;background:rgba(255,69,0,0.1);border:1px solid rgba(255,69,0,0.3);color:#ff6b35;border-radius:6px;font-size:12px;cursor:pointer;">👁 Watch</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+<script>
+let _currentIOC = '';
+let _currentType = '';
+
+function showLookup(value, type) {
+  _currentIOC = value;
+  _currentType = type;
+  document.getElementById('iocLookupModal').style.display = 'block';
+  document.getElementById('lu-value').textContent = value;
+  document.getElementById('lu-loading').style.display = 'block';
+  document.getElementById('lu-content').style.display = 'none';
+
+  fetch('/api/ioc/lookup', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({value: value, type: type})
+  })
+  .then(r => r.json())
+  .then(d => renderLookup(d))
+  .catch(e => {
+    document.getElementById('lu-ai-content').textContent = 'Error: ' + e;
+    document.getElementById('lu-loading').style.display = 'none';
+    document.getElementById('lu-content').style.display = 'block';
+  });
+}
+
+function renderLookup(d) {
+  document.getElementById('lu-loading').style.display = 'none';
+  document.getElementById('lu-content').style.display = 'block';
+
+  // Type badge
+  document.getElementById('lu-type-badge').textContent = (d.type || 'unknown').toUpperCase();
+
+  // Risk badge
+  const analysis = d.analysis || {};
+  const risk = analysis.risk_level || analysis.severity || 'UNKNOWN';
+  const riskEl = document.getElementById('lu-risk-badge');
+  const riskColors = {
+    'CRITICAL': ['#dc3545','rgba(220,53,69,0.15)','rgba(220,53,69,0.3)'],
+    'HIGH':     ['#ff6b35','rgba(255,107,53,0.15)','rgba(255,107,53,0.3)'],
+    'MEDIUM':   ['#ffc107','rgba(255,193,7,0.15)','rgba(255,193,7,0.3)'],
+    'LOW':      ['#28a745','rgba(40,167,69,0.15)','rgba(40,167,69,0.3)'],
+  };
+  const [rc, rbg, rborder] = riskColors[risk] || ['#8e8e9e','rgba(142,142,158,0.1)','rgba(142,142,158,0.2)'];
+  riskEl.style.cssText = `padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;color:${rc};background:${rbg};border:1px solid ${rborder};`;
+  riskEl.textContent = '⚠ ' + risk;
+
+  // Verdict
+  const verdictEl = document.getElementById('lu-verdict');
+  verdictEl.textContent = analysis.verdict || analysis.classification || 'Under Analysis';
+
+  // Enrichment
+  const enrich = d.enrichment || {};
+
+  // Geo/ASN
+  if (enrich.geo || enrich.asn) {
+    const geo = enrich.geo || {};
+    const asn = enrich.asn || {};
+    let html = '';
+    if (geo.country) html += `<div><span style="color:#8e8e9e;">Country:</span> ${geo.country} ${geo.country_code||''}</div>`;
+    if (geo.city)    html += `<div><span style="color:#8e8e9e;">City:</span> ${geo.city}</div>`;
+    if (geo.org)     html += `<div><span style="color:#8e8e9e;">Org:</span> ${geo.org}</div>`;
+    if (asn.asn)     html += `<div><span style="color:#8e8e9e;">ASN:</span> ${asn.asn}</div>`;
+    if (asn.name)    html += `<div><span style="color:#8e8e9e;">AS Name:</span> ${asn.name}</div>`;
+    if (html) {
+      document.getElementById('lu-geo-content').innerHTML = html;
+      document.getElementById('lu-card-geo').style.display = 'block';
+    }
+  }
+
+  // WHOIS
+  if (enrich.whois) {
+    const w = enrich.whois;
+    let html = '';
+    if (w.registrar)    html += `<div><span style="color:#8e8e9e;">Registrar:</span> ${w.registrar}</div>`;
+    if (w.creation_date) html += `<div><span style="color:#8e8e9e;">Created:</span> ${w.creation_date}</div>`;
+    if (w.expiration_date) html += `<div><span style="color:#8e8e9e;">Expires:</span> ${w.expiration_date}</div>`;
+    if (w.name_servers)  html += `<div><span style="color:#8e8e9e;">NS:</span> ${Array.isArray(w.name_servers)?w.name_servers.slice(0,2).join(', '):w.name_servers}</div>`;
+    if (html) {
+      document.getElementById('lu-whois-content').innerHTML = html;
+      document.getElementById('lu-card-whois').style.display = 'block';
+    }
+  }
+
+  // DNS
+  if (enrich.dns) {
+    const dns = enrich.dns;
+    let html = '';
+    for (const [k,v] of Object.entries(dns)) {
+      if (Array.isArray(v) && v.length)
+        html += `<div><span style="color:#8e8e9e;">${k.toUpperCase()}:</span> ${v.slice(0,3).join(', ')}</div>`;
+    }
+    if (html) {
+      document.getElementById('lu-dns-content').innerHTML = html;
+      document.getElementById('lu-card-dns').style.display = 'block';
+    }
+  }
+
+  // DB Context — check if this IOC appears in other tables
+  let dbHtml = '';
+  if (d.db_context) {
+    const db = d.db_context;
+    if (db.campaigns?.length)     dbHtml += `<div><span style="color:#8e8e9e;">Campaigns:</span> ${db.campaigns.join(', ')}</div>`;
+    if (db.threat_actors?.length) dbHtml += `<div><span style="color:#8e8e9e;">Actors:</span> ${db.threat_actors.join(', ')}</div>`;
+    if (db.malware_family)        dbHtml += `<div><span style="color:#8e8e9e;">Malware:</span> ${db.malware_family}</div>`;
+  }
+  if (dbHtml) {
+    document.getElementById('lu-db-content').innerHTML = dbHtml;
+    document.getElementById('lu-card-db').style.display = 'block';
+  }
+
+  // AI Analysis
+  let aiText = '';
+  if (typeof analysis === 'string') {
+    aiText = analysis;
+  } else {
+    if (analysis.summary)          aiText += analysis.summary + '\n\n';
+    if (analysis.threat_context)   aiText += '🎯 ' + analysis.threat_context + '\n\n';
+    if (analysis.mitre_techniques) aiText += '⚔ MITRE: ' + (Array.isArray(analysis.mitre_techniques) ? analysis.mitre_techniques.join(', ') : analysis.mitre_techniques) + '\n\n';
+    if (analysis.recommended_actions) aiText += '🛡 Actions: ' + (Array.isArray(analysis.recommended_actions) ? analysis.recommended_actions.join(' | ') : analysis.recommended_actions);
+    if (!aiText) aiText = JSON.stringify(analysis, null, 2);
+  }
+  document.getElementById('lu-ai-content').textContent = aiText || 'No analysis available.';
+}
+
+function closeLookup() {
+  document.getElementById('iocLookupModal').style.display = 'none';
+}
+
+function copyIOC() {
+  navigator.clipboard.writeText(_currentIOC).then(() => {
+    const btn = event.target;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy IOC', 1500);
+  });
+}
+
+function openVT() {
+  window.open('https://www.virustotal.com/gui/search/' + encodeURIComponent(_currentIOC), '_blank');
+}
+
+function openShodan() {
+  window.open('https://www.shodan.io/search?query=' + encodeURIComponent(_currentIOC), '_blank');
+}
+
+function addToWatchlist() {
+  fetch('/api/darkweb-v2/watchlist/add', {
+    method: 'POST', credentials: 'include',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({term: _currentIOC, category: 'ioc'})
+  }).then(r => r.json()).then(() => {
+    event.target.textContent = '✓ Watching';
+    event.target.style.color = '#28a745';
+  });
+}
+
+// Close on Escape key
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeLookup(); });
+</script>
+
+{% endblock %}
+

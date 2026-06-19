@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Threat News{% endblock %}
+{% block breadcrumb %}Threat News{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;background:#ff4500;flex-shrink:0}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ab-active{background:rgba(255,69,0,0.15);border:1px solid #ff4500;color:#ff6b35}
+.src-btn{padding:4px 10px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid #2a2a30;background:#0e0e10;color:#4a4a5a;transition:all 0.15s;white-space:nowrap}
+.src-btn:hover,.src-btn.active{background:rgba(255,69,0,0.1);border-color:#ff4500;color:#ff6b35}
+.news-item{padding:16px 20px;border-bottom:1px solid #2a2a30;cursor:pointer;transition:background 0.1s}
+.news-item:hover{background:rgba(255,255,255,0.02)}
+.news-item:last-child{border-bottom:none}
+.news-src{font-size:10px;font-weight:700;color:#ff6b35;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px}
+.news-title{font-size:13.5px;font-weight:600;color:#e8e8ec;line-height:1.4;margin-bottom:6px}
+.news-summary{font-size:12px;color:#8e8e9e;line-height:1.55;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.news-meta{display:flex;align-items:center;gap:12px;font-size:11px;color:#4a4a5a}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.srch{display:flex;gap:8px;align-items:center}
+.srch input{background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:8px 13px;border-radius:7px;font-size:13px;outline:none;width:260px;transition:border-color 0.15s}
+.srch input:focus{border-color:#ff4500}
+.pg{display:flex;gap:6px;align-items:center;justify-content:center;padding:16px}
+.pg-btn{padding:6px 12px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid #2a2a30;background:#0e0e10;color:#8e8e9e;transition:all 0.15s}
+.pg-btn:hover,.pg-btn.active{background:rgba(255,69,0,0.1);border-color:#ff4500;color:#ff6b35}
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal-box{background:#1a1a1e;border:1px solid #2a2a30;border-radius:12px;width:min(860px,95vw);max-height:88vh;overflow:hidden;display:flex;flex-direction:column}
+.modal-head{padding:16px 20px;border-bottom:1px solid #2a2a30;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:#202025}
+.modal-body{padding:24px;overflow-y:auto;flex:1;line-height:1.75;font-size:13.5px;color:#c8c8d4}
+.modal-close{background:none;border:none;color:#4a4a5a;font-size:20px;cursor:pointer;flex-shrink:0;padding:0 4px}.modal-close:hover{color:#e8e8ec}
+.modal-body p{margin:0 0 14px}
+.modal-body h2,.modal-body h3{color:#e8e8ec;margin:20px 0 10px}
+.modal-footer{padding:14px 20px;border-top:1px solid #2a2a30;display:flex;gap:10px;background:#202025}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left">
+    <h2>Threat News</h2>
+    <p>{{ total }} articles · Live cybersecurity intelligence feed</p>
+  </div>
+  <div class="ph-right">
+    <div class="srch">
+      <input type="text" id="searchInput" placeholder="Search news..." value="{{ search }}"
+        onkeydown="if(event.key==='Enter') applySearch()">
+      <button onclick="applySearch()" class="ab ab-g" style="padding:8px 14px">🔍</button>
+      {% if search %}<a href="/news" class="ab ab-g" style="padding:8px 12px">✕</a>{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Source filters -->
+<div style="margin-bottom:16px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+  <span style="font-size:11px;color:#4a4a5a;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;margin-right:4px">Sources:</span>
+  <a href="/news{% if search %}?q={{ search }}{% endif %}" class="src-btn {% if source_filter=='all' %}active{% endif %}">All</a>
+  {% for src in sources %}
+  <a href="/news?source={{ src }}{% if search %}&q={{ search }}{% endif %}" class="src-btn {% if source_filter==src %}active{% endif %}">{{ src }}</a>
+  {% endfor %}
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div class="pht"><span class="dot"></span>
+      {% if source_filter != 'all' %}{{ source_filter }}{% else %}All Sources{% endif %}
+      {% if search %} · "{{ search }}"{% endif %}
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span style="font-size:11.5px;color:#4a4a5a">Page {{ page }}/{{ total_pages }} · {{ total }} articles</span>
+    </div>
+  </div>
+
+  {% if news %}
+  {% for item in news %}
+  <div class="news-item" onclick="openModal({{ loop.index0 }})">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+      <div style="flex:1;min-width:0">
+        <div class="news-src">{{ item.source or 'Unknown' }}</div>
+        <div class="news-title">{{ item.title or 'Untitled' }}</div>
+        {% if item.summary %}
+        <div class="news-summary">{{ item.summary }}</div>
+        {% endif %}
+        <div class="news-meta">
+          <span>{{ (item.published or item.fetched_at or '')[:16] }}</span>
+          {% if item.url %}<span style="color:#ff4500">↗ Click to read</span>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="es">No articles found{% if search %} for "{{ search }}"{% endif %}</div>
+  {% endif %}
+
+  <!-- Pagination -->
+  {% if total_pages > 1 %}
+  <div class="pg">
+    {% if page > 1 %}
+    <a href="/news?page={{ page-1 }}{% if source_filter!='all' %}&source={{ source_filter }}{% endif %}{% if search %}&q={{ search }}{% endif %}" class="pg-btn">← Prev</a>
+    {% endif %}
+    {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
+    <a href="/news?page={{ p }}{% if source_filter!='all' %}&source={{ source_filter }}{% endif %}{% if search %}&q={{ search }}{% endif %}" class="pg-btn {% if p==page %}active{% endif %}">{{ p }}</a>
+    {% endfor %}
+    {% if page < total_pages %}
+    <a href="/news?page={{ page+1 }}{% if source_filter!='all' %}&source={{ source_filter }}{% endif %}{% if search %}&q={{ search }}{% endif %}" class="pg-btn">Next →</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Inline Modal Reader -->
+<div class="modal-overlay" id="newsModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div style="flex:1;min-width:0">
+        <div id="modalSrc" style="font-size:10px;font-weight:700;color:#ff6b35;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px"></div>
+        <div id="modalTitle" style="font-size:15px;font-weight:700;color:#e8e8ec;line-height:1.4"></div>
+        <div id="modalMeta" style="font-size:11.5px;color:#4a4a5a;margin-top:5px"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <a id="modalLink" href="#" target="_blank" rel="noopener" class="ab ab-p" style="font-size:12px;padding:7px 14px">↗ Open Original</a>
+      <button onclick="closeModal()" class="ab ab-g" style="font-size:12px;padding:7px 14px">Close</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+// Store news data for modal
+const NEWS = [
+  {% for item in news %}
+  {
+    title: {{ (item.title or '')|tojson }},
+    source: {{ (item.source or '')|tojson }},
+    summary: {{ (item.summary or '')|tojson }},
+    url: {{ (item.url or '')|tojson }},
+    published: {{ (item.published or item.fetched_at or '')|tojson }}
+  }{% if not loop.last %},{% endif %}
+  {% endfor %}
+];
+
+function openModal(idx) {
+  const item = NEWS[idx];
+  if (!item) return;
+  document.getElementById('modalSrc').textContent = item.source || 'Unknown';
+  document.getElementById('modalTitle').textContent = item.title || 'Untitled';
+  document.getElementById('modalMeta').textContent = (item.published || '').substring(0,16);
+  const body = document.getElementById('modalBody');
+  if (item.summary && item.summary.length > 20) {
+    body.innerHTML = '<p>' + item.summary.replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>') + '</p>' +
+      (item.url ? '<p style="margin-top:20px;padding:14px;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;font-size:12px;color:#8e8e9e">Full article available at original source. Click "Open Original" to read the complete article.</p>' : '');
+  } else {
+    body.innerHTML = '<p style="color:#4a4a5a">No summary available. Click "Open Original" to read the full article.</p>';
+  }
+  const link = document.getElementById('modalLink');
+  if (item.url) { link.href = item.url; link.style.display = ''; }
+  else { link.style.display = 'none'; }
+  document.getElementById('newsModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('newsModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function applySearch() {
+  const q = document.getElementById('searchInput').value.trim();
+  const src = '{{ source_filter }}';
+  let url = '/news?page=1';
+  if (src && src !== 'all') url += '&source=' + encodeURIComponent(src);
+  if (q) url += '&q=' + encodeURIComponent(q);
+  window.location.href = url;
+}
+
+// Close modal on Escape
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+</script>
+{% endblock %}

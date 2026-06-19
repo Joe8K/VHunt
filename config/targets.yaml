@@ -1,0 +1,44 @@
+# V Hunt — Target Organization Monitor
+# Add your monitored organizations here
+
+organizations:
+  - name: "My Organization"
+    domains:
+      - "myorg.com"
+      - "myorg.net"
+    ip_ranges:
+      - "192.168.1.0/24"
+    emails:
+      - "admin@myorg.com"
+    keywords:
+      - "myorg"
+      - "my organization"
+    sector: "Technology"
+    alert_threshold: "MEDIUM"  # LOW/MEDIUM/HIGH/CRITICAL
+
+  - name: "Example Corp"
+    domains:
+      - "example.com"
+    ip_ranges: []
+    emails: []
+    keywords:
+      - "example corp"
+    sector: "Finance"
+    alert_threshold: "HIGH"
+
+# Telegram alerts (optional)
+alerts:
+  telegram:
+    enabled: false
+    bot_token: ""
+    chat_id: ""
+  slack:
+    enabled: false
+    webhook_url: ""
+  email:
+    enabled: false
+    smtp_host: ""
+    smtp_port: 587
+    username: ""
+    password: ""
+    to: ""

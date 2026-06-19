@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% block title %}Shadow AI Discovery — V Hunt{% endblock %}
+{% block content %}
+<style>
+.sa-hdr{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.sa-hdr h1{font-size:1.55rem;font-weight:700;color:var(--text);margin:0}
+.sa-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:24px}
+.sa-stat{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.sa-stat .sv{font-size:1.9rem;font-weight:800;color:var(--text);font-family:'JetBrains Mono',monospace;line-height:1}
+.sa-stat .sl{font-size:.7rem;color:var(--text2);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+.sa-stat .sb{position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:0 0 10px 10px;background:var(--accent)}
+.sa-stat.red .sb{background:var(--red)}.sa-stat.yellow .sb{background:var(--yellow)}.sa-stat.green .sb{background:var(--green)}
+.sa-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px;overflow-x:auto}
+.sa-tab{padding:9px 16px;border:none;background:transparent;color:var(--text2);font-size:.83rem;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .2s;font-family:inherit}
+.sa-tab:hover{color:var(--text)}.sa-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.sa-panel{display:none}.sa-panel.active{display:block}
+.sa-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+.sa-card h3{font-size:.88rem;font-weight:600;color:var(--text);margin:0 0 14px 0;display:flex;align-items:center;gap:8px}
+.sa-card h3 i{color:var(--accent)}
+.sa-table-wrap{overflow-x:auto}
+.sa-table{width:100%;border-collapse:collapse;font-size:.8rem}
+.sa-table th{text-align:left;padding:9px 10px;color:var(--text2);font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);white-space:nowrap}
+.sa-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+.sa-table tr:last-child td{border-bottom:none}.sa-table tr:hover td{background:var(--bg3)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:.78rem}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.68rem;font-weight:700;text-transform:uppercase}
+.b-critical{background:rgba(255,51,51,.15);color:var(--red)}
+.b-high{background:rgba(255,69,0,.15);color:var(--accent)}
+.b-medium{background:rgba(255,165,0,.15);color:var(--yellow)}
+.b-low{background:rgba(59,130,246,.15);color:var(--blue)}
+.btn-sa{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 18px;font-size:.83rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s;font-family:inherit}
+.btn-sa:hover{background:var(--accent2)}.btn-sa:disabled{opacity:.5;cursor:not-allowed}
+.btn-sa.sec{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.sa-empty{text-align:center;padding:36px;color:var(--text2);font-size:.83rem}
+.sa-empty i{font-size:2.2rem;margin-bottom:10px;display:block;opacity:.4}
+.spin{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.auth-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;font-size:.72rem;font-weight:600}
+.auth-yes{background:rgba(34,197,94,.15);color:var(--green)}
+.auth-no{background:rgba(255,51,51,.15);color:var(--red)}
+.service-icon{display:inline-block;width:28px;height:28px;border-radius:6px;background:var(--bg4);display:inline-flex;align-items:center;justify-content:center;font-size:.85rem}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);animation:pa 1.5s infinite}
+@keyframes pa{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+</style>
+
+<div class="sa-hdr">
+  <i class="fas fa-eye-slash" style="font-size:1.8rem;color:var(--accent)"></i>
+  <div>
+    <h1>Shadow AI Discovery</h1>
+    <div style="font-size:.77rem;color:var(--text2);margin-top:2px">
+      <span class="pulse"></span>&nbsp;
+      FOFA · ZoomEye — 18 AI service fingerprints — Ollama · Weaviate · Qdrant · MCP · LiteLLM · Gradio + more
+    </div>
+  </div>
+  <div style="margin-left:auto">
+    <button class="btn-sa" onclick="triggerScan()"><i class="fas fa-sync"></i> Scan Now</button>
+  </div>
+</div>
+
+<div class="sa-stats">
+  <div class="sa-stat red"><div class="sv" id="saCritical">—</div><div class="sl">Critical (No Auth)</div><div class="sb" style="background:var(--red)"></div></div>
+  <div class="sa-stat yellow"><div class="sv" id="saHigh">—</div><div class="sl">High Risk</div><div class="sb" style="background:var(--yellow)"></div></div>
+  <div class="sa-stat"><div class="sv" id="saOpen">—</div><div class="sl">No Auth Required</div><div class="sb" style="background:var(--accent)"></div></div>
+  <div class="sa-stat blue"><div class="sv" id="saToday">—</div><div class="sl">Found Today</div><div class="sb" style="background:var(--blue)"></div></div>
+  <div class="sa-stat green"><div class="sv" id="saTotal">—</div><div class="sl">Total Assets</div><div class="sb" style="background:var(--green)"></div></div>
+</div>
+
+<div class="sa-tabs">
+  <button class="sa-tab active" onclick="switchTab('exposed')"><i class="fas fa-exclamation-triangle"></i> Exposed Assets</button>
+  <button class="sa-tab" onclick="switchTab('all')"><i class="fas fa-list"></i> All Assets</button>
+  <button class="sa-tab" onclick="switchTab('types')"><i class="fas fa-chart-bar"></i> By Service Type</button>
+</div>
+
+<div class="sa-panel active" id="panel-exposed">
+  <div class="sa-card">
+    <h3><i class="fas fa-radiation"></i> Exposed AI Assets — No Authentication Required</h3>
+    <div class="sa-table-wrap">
+      <table class="sa-table">
+        <thead><tr>
+          <th>Service</th><th>IP:Port</th><th>Country</th>
+          <th>Auth</th><th>Models</th><th>Risk</th>
+          <th>Title</th><th>First Seen</th>
+        </tr></thead>
+        <tbody id="exposedTable">
+          <tr><td colspan="8"><div class="sa-empty"><i class="fas fa-search"></i>Run a scan to discover exposed assets</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="sa-panel" id="panel-all">
+  <div class="sa-card">
+    <h3><i class="fas fa-list"></i> All Discovered AI Assets
+      <span id="allCount" style="margin-left:auto;font-size:.75rem;color:var(--text2);font-weight:400"></span>
+    </h3>
+    <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <select id="fRisk" onchange="loadAll()" style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 10px;font-size:.82rem;font-family:inherit;outline:none">
+        <option value="">All Risk Levels</option>
+        <option value="CRITICAL">Critical</option>
+        <option value="HIGH">High</option>
+        <option value="MEDIUM">Medium</option>
+      </select>
+      <select id="fAuth" onchange="loadAll()" style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 10px;font-size:.82rem;font-family:inherit;outline:none">
+        <option value="">All Auth States</option>
+        <option value="0">No Auth Only</option>
+      </select>
+    </div>
+    <div class="sa-table-wrap">
+      <table class="sa-table">
+        <thead><tr>
+          <th>Service</th><th>IP</th><th>Port</th><th>Country</th>
+          <th>Auth</th><th>Models</th><th>Risk Score</th>
+          <th>Risk Level</th><th>Checked</th>
+        </tr></thead>
+        <tbody id="allTable">
+          <tr><td colspan="9"><div class="sa-empty"><i class="fas fa-database"></i>Loading...</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="sa-panel" id="panel-types">
+  <div class="sa-card">
+    <h3><i class="fas fa-chart-bar"></i> Assets by Service Type</h3>
+    <div id="typeChart" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"></div>
+  </div>
+  <div class="sa-card">
+    <h3><i class="fas fa-search"></i> FOFA Queries Used</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;font-size:.78rem">
+      ${[
+        'title="Ollama"','title="Open WebUI"','title="LiteLLM"',
+        'body="Text Generation Web UI"','title="Gradio"',
+        'body="/v1/chat/completions"','body="weaviate" && port="8080"',
+        'body="qdrant" && port="6333"','title="Chroma"',
+        'title="Milvus"','body="mcp" && body="tools"',
+        'body="LocalAI"','title="AnythingLLM"','body="vllm" && port="8000"'
+      ].map(q=>`
+        <div style="background:var(--bg3);border-radius:6px;padding:8px 12px;font-family:'JetBrains Mono',monospace;color:var(--yellow);border:1px solid var(--border)">${q}</div>
+      `).join('')}
+    </div>
+  </div>
+</div>
+
+<script>
+function switchTab(tab){
+  const tabs=['exposed','all','types'];
+  document.querySelectorAll('.sa-tab').forEach((t,i)=>t.classList.toggle('active',tabs[i]===tab));
+  document.querySelectorAll('.sa-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  if(tab==='exposed')loadExposed();
+  if(tab==='all')loadAll();
+  if(tab==='types')loadTypes();
+}
+
+function loadStats(){
+  fetch('/api/shadow-ai/stats').then(r=>r.json()).then(d=>{
+    if(d.error)return;
+    document.getElementById('saCritical').textContent=d.critical||0;
+    document.getElementById('saHigh').textContent=d.high||0;
+    document.getElementById('saOpen').textContent=d.open||0;
+    document.getElementById('saToday').textContent=d.today||0;
+    document.getElementById('saTotal').textContent=d.total||0;
+  }).catch(()=>{});
+}
+
+function loadExposed(){
+  fetch('/api/shadow-ai/list?auth_only=1&limit=200').then(r=>r.json()).then(d=>{
+    const assets=d.assets||[];
+    const tb=document.getElementById('exposedTable');
+    if(!assets.length){
+      tb.innerHTML='<tr><td colspan="8"><div class="sa-empty"><i class="fas fa-shield-alt"></i>No exposed assets found yet — run a scan</div></td></tr>';
+      return;
+    }
+    tb.innerHTML=assets.map(a=>`
+      <tr>
+        <td><span style="font-weight:600;color:var(--accent)">${escHtml(a.asset_label||a.asset_type||'')}</span></td>
+        <td class="mono"><a href="${escHtml(a.endpoint_url||'#')}" target="_blank" style="color:var(--accent2);text-decoration:none">${escHtml(a.ip||'')}:${escHtml(a.port||'')}</a></td>
+        <td style="font-size:.75rem">${escHtml(a.country||'—')}</td>
+        <td>${a.auth_required?'<span class="auth-badge auth-yes"><i class="fas fa-lock"></i> Auth</span>':'<span class="auth-badge auth-no"><i class="fas fa-lock-open"></i> OPEN</span>'}</td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;color:var(--yellow)" title="${escHtml(a.model_exposed||'')}">${escHtml(a.model_exposed||'—')}</td>
+        <td>${riskBadge(a.risk_level)}</td>
+        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;color:var(--text2)" title="${escHtml(a.http_title||'')}">${escHtml((a.http_title||'—').slice(0,40))}</td>
+        <td style="font-size:.74rem;color:var(--text2)">${fmtTime(a.first_seen)}</td>
+      </tr>
+    `).join('');
+  }).catch(()=>{});
+}
+
+function loadAll(){
+  const risk=document.getElementById('fRisk').value;
+  const auth=document.getElementById('fAuth').value;
+  let url='/api/shadow-ai/list?limit=300';
+  if(risk)url+=`&risk_level=${risk}`;
+  if(auth==='0')url+=`&auth_only=1`;
+  fetch(url).then(r=>r.json()).then(d=>{
+    const assets=d.assets||[];
+    document.getElementById('allCount').textContent=assets.length+' records';
+    const tb=document.getElementById('allTable');
+    if(!assets.length){tb.innerHTML='<tr><td colspan="9"><div class="sa-empty"><i class="fas fa-database"></i>No assets yet</div></td></tr>';return;}
+    tb.innerHTML=assets.map(a=>`
+      <tr>
+        <td><span style="font-weight:600;color:var(--text)">${escHtml(a.asset_label||a.asset_type||'')}</span></td>
+        <td class="mono" style="color:var(--accent2)">${escHtml(a.ip||'')}</td>
+        <td class="mono">${escHtml(a.port||'')}</td>
+        <td style="font-size:.75rem">${escHtml(a.country||'—')}</td>
+        <td>${a.auth_required?'<span class="auth-badge auth-yes"><i class="fas fa-lock"></i></span>':'<span class="auth-badge auth-no"><i class="fas fa-lock-open"></i> OPEN</span>'}</td>
+        <td style="font-size:.75rem;color:var(--yellow)">${escHtml(a.model_exposed||'—')}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:.8rem;color:var(--accent)">${parseFloat(a.risk_score||0).toFixed(1)}</span>
+            <div style="flex:1;background:var(--border);border-radius:3px;height:4px">
+              <div style="background:var(--accent);border-radius:3px;height:4px;width:${(parseFloat(a.risk_score||0)*10).toFixed(0)}%"></div>
+            </div>
+          </div>
+        </td>
+        <td>${riskBadge(a.risk_level)}</td>
+        <td style="font-size:.74rem;color:var(--text2)">${fmtTime(a.last_checked)}</td>
+      </tr>
+    `).join('');
+  }).catch(()=>{});
+}
+
+function loadTypes(){
+  fetch('/api/shadow-ai/stats').then(r=>r.json()).then(d=>{
+    const by_type=d.by_type||[];
+    const max=Math.max(...by_type.map(t=>t.cnt),1);
+    document.getElementById('typeChart').innerHTML=by_type.map(t=>`
+      <div style="background:var(--bg3);border-radius:8px;padding:12px 14px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+          <span style="font-size:.82rem;font-weight:600;color:var(--text)">${escHtml(t.asset_type.replace(/_/g,' '))}</span>
+          <span style="font-family:'JetBrains Mono',monospace;color:var(--accent);font-size:.9rem">${t.cnt}</span>
+        </div>
+        <div style="background:var(--border);border-radius:4px;height:4px">
+          <div style="background:var(--accent);border-radius:4px;height:4px;width:${(t.cnt/max*100).toFixed(0)}%"></div>
+        </div>
+      </div>
+    `).join('');
+  }).catch(()=>{});
+}
+
+function triggerScan(){
+  const btn=event.target.closest('button');
+  btn.disabled=true;btn.innerHTML='<div class="spin" style="width:14px;height:14px;border-width:2px"></div> Scanning...';
+  fetch('/api/shadow-ai/scan',{method:'POST'}).then(r=>r.json()).then(d=>{
+    btn.disabled=false;btn.innerHTML='<i class="fas fa-sync"></i> Scan Now';
+    loadStats();loadExposed();
+  }).catch(()=>{btn.disabled=false;btn.innerHTML='<i class="fas fa-sync"></i> Scan Now';});
+}
+
+function riskBadge(r){
+  const m={CRITICAL:'b-critical',HIGH:'b-high',MEDIUM:'b-medium',LOW:'b-low'};
+  return `<span class="badge ${m[r]||'b-low'}">${r||'?'}</span>`;
+}
+function fmtTime(ts){
+  if(!ts)return'—';
+  try{const d=new Date(ts),now=new Date(),diff=now-d;
+    if(diff<60000)return'just now';
+    if(diff<3600000)return Math.floor(diff/60000)+'m ago';
+    if(diff<86400000)return Math.floor(diff/3600000)+'h ago';
+    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+  }catch{return ts;}
+}
+function escHtml(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+document.addEventListener('DOMContentLoaded',()=>{loadStats();loadExposed();setInterval(loadStats,30000);});
+</script>
+{% endblock %}

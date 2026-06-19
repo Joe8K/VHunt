@@ -1,0 +1,553 @@
+{% extends "base.html" %}
+{% block title %}AI Predictions{% endblock %}
+{% block breadcrumb %}AI Predictions{% endblock %}
+{% block content %}
+<style>
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-CRITICAL,.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-HIGH,.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-MEDIUM,.bk-medium{background:rgba(255,193,7,0.1);color:#ffc107;border:1px solid rgba(255,193,7,0.2)}
+.bk-confirmed{background:rgba(34,197,94,0.12);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-pending{background:rgba(74,74,90,0.2);color:#8e8e9e;border:1px solid #2a2a30}
+.bk-fp{background:rgba(96,165,250,0.1);color:#60a5fa;border:1px solid rgba(96,165,250,0.2)}
+.bk-novel{background:rgba(168,85,247,0.12);color:#a855f7;border:1px solid rgba(168,85,247,0.2)}
+.pred-card{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;margin-bottom:12px;overflow:hidden;transition:border-color 0.2s}
+.pred-card:hover{border-color:#3a3a40}
+.pred-card.critical-card{border-left:3px solid #ff3333}
+.pred-card.high-card{border-left:3px solid #ff6b35}
+.pred-card.medium-card{border-left:3px solid #ffc107}
+.pred-header{padding:14px 18px;cursor:pointer;display:flex;align-items:flex-start;gap:12px}
+.pred-body{display:none;padding:16px 18px;border-top:1px solid #1e1e24}
+.pred-body.open{display:block}
+.section-title{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.section-title::before{content:'';width:3px;height:12px;background:currentColor;border-radius:2px;display:inline-block}
+.kc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:16px}
+.kc-step{background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:12px;position:relative}
+.ioc-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #1a1a1e;font-size:11px}
+.signal-row{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#0e0e14;border-radius:6px;font-size:11px;margin-bottom:5px}
+.hunt-code{background:#0a0a10;border:1px solid #2a2a30;border-radius:6px;padding:8px 12px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#22c55e;word-break:break-all;margin-bottom:6px}
+.impact-box{background:linear-gradient(135deg,rgba(255,69,0,0.05),rgba(255,107,53,0.03));border:1px solid rgba(255,107,53,0.2);border-radius:8px;padding:14px}
+.mark-btn{padding:5px 12px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid;transition:all 0.15s}
+</style>
+
+<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px">
+  <div>
+    <h2 style="font-size:20px;font-weight:700;color:#e8e8ec;margin:0">AI Threat Predictions</h2>
+    <p style="font-size:13px;color:#8e8e9e;margin:5px 0 0">12 novel prediction types · Kill chain · IOC forecasting · Hunt queries · Accuracy tracking</p>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button onclick="runPredictions()" id="gen-btn" style="padding:8px 16px;background:#ff4500;border:none;color:#fff;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">⚡ Generate Now</button>
+    <button onclick="loadPredictions()" style="padding:8px 14px;background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;border-radius:7px;font-size:13px;cursor:pointer">↻ Refresh</button>
+  </div>
+</div>
+
+<!-- Stats -->
+<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px">
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #ff3333;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Total</div>
+    <div id="s-total" style="font-size:22px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace">--</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #ff5555;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Critical</div>
+    <div id="s-critical" style="font-size:22px;font-weight:700;color:#ff5555;font-family:'JetBrains Mono',monospace">--</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #22c55e;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Confirmed</div>
+    <div id="s-confirmed" style="font-size:22px;font-weight:700;color:#22c55e;font-family:'JetBrains Mono',monospace">--</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #ffc107;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Accuracy</div>
+    <div id="s-accuracy" style="font-size:22px;font-weight:700;color:#ffc107;font-family:'JetBrains Mono',monospace">--%</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #a855f7;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Novel Types</div>
+    <div id="s-novel" style="font-size:22px;font-weight:700;color:#a855f7;font-family:'JetBrains Mono',monospace">12</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #3b82f6;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Next Run</div>
+    <div id="s-next" style="font-size:13px;font-weight:700;color:#3b82f6;margin-top:4px">--</div>
+  </div>
+</div>
+
+<!-- Manual generator -->
+<div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:16px 20px;margin-bottom:18px">
+  <div style="font-size:11px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:14px;display:flex;align-items:center;gap:6px">
+    <span style="width:6px;height:6px;border-radius:50%;background:#ff4500;display:inline-block;animation:pulse 2s infinite"></span>
+    MANUAL PREDICTION GENERATOR
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(5,1fr) auto;gap:10px;align-items:end">
+    <div>
+      <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px">Sector</div>
+      <select id="m-sector" style="width:100%;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 10px;border-radius:6px;font-size:12px;outline:none">
+        <option value="">Any Sector</option>
+        <option>Finance & Banking</option><option>Healthcare</option>
+        <option>Government</option><option>Defense & Military</option>
+        <option>Energy & Utilities</option><option>Telecommunications</option>
+        <option>Education</option><option>Manufacturing</option>
+        <option>Retail & E-commerce</option><option>Legal</option>
+        <option>Pharmaceuticals</option><option>Critical Infrastructure</option>
+        <option>Transportation</option><option>Cloud & SaaS</option>
+        <option>Supply Chain</option><option>Media & Entertainment</option>
+        <option>Nuclear & Research</option><option>Space & Aerospace</option>
+      </select>
+    </div>
+    <div>
+      <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px">Region</div>
+      <select id="m-region" style="width:100%;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 10px;border-radius:6px;font-size:12px;outline:none">
+        <option value="">Any Region</option>
+        <option>North America</option><option>Europe</option>
+        <option>Asia Pacific</option><option>Middle East</option>
+        <option>South Asia</option><option>Southeast Asia</option>
+        <option>East Asia</option><option>Latin America</option><option>Africa</option>
+      </select>
+    </div>
+    <div>
+      <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px">Threat Type</div>
+      <select id="m-type" style="width:100%;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 10px;border-radius:6px;font-size:12px;outline:none">
+        <option value="">Any Type</option>
+        <option>Ransomware</option><option>APT / Espionage</option>
+        <option>Supply Chain</option><option>Phishing Campaign</option>
+        <option>Zero-Day Exploit</option><option>Insider Threat</option>
+        <option>DDoS</option><option>Data Exfiltration</option>
+        <option>AI Weaponization</option><option>Deepfake CEO Fraud</option>
+        <option>Machine Identity Attack</option><option>OT/ICS Attack</option>
+        <option>Shadow AI Exploitation</option>
+      </select>
+    </div>
+    <div>
+      <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px">Novel Vector</div>
+      <select id="m-novel" style="width:100%;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 10px;border-radius:6px;font-size:12px;outline:none">
+        <option value="">Auto-select</option>
+        <option>AI_WEAPONIZATION</option>
+        <option>SUPPLY_CHAIN_POISONING</option>
+        <option>MACHINE_IDENTITY_ATTACK</option>
+        <option>PRE_RANSOMWARE_STAGING</option>
+        <option>LIVING_OFF_THE_LAND_EVOLUTION</option>
+        <option>QUANTUM_HARVEST_NOW_DECRYPT_LATER</option>
+        <option>DEEPFAKE_CEO_FRAUD</option>
+        <option>SATELLITE_INFRASTRUCTURE_ATTACK</option>
+        <option>OT_ICS_LATERAL_MOVEMENT</option>
+        <option>CREDENTIAL_STUFFING_EVOLUTION</option>
+        <option>SHADOW_AI_EXPLOITATION</option>
+        <option>ZERO_DAY_PREDICTION</option>
+      </select>
+    </div>
+    <div>
+      <div style="font-size:10px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px">Count</div>
+      <select id="m-count" style="width:100%;background:#0e0e14;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 10px;border-radius:6px;font-size:12px;outline:none">
+        <option value="1">1</option><option value="3" selected>3</option>
+        <option value="5">5</option><option value="10">10</option>
+      </select>
+    </div>
+    <button onclick="runManual()" id="manual-btn" style="padding:8px 20px;background:#ff4500;border:none;color:#fff;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">▶ Run</button>
+  </div>
+  <div id="manual-status" style="margin-top:10px;font-size:12px;color:#4a4a5a;display:none;padding:8px;background:#0e0e14;border-radius:6px;border-left:3px solid #ff4500"></div>
+</div>
+
+<!-- Filters -->
+<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+  <select id="filter-type" onchange="applyFilters()" style="background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;padding:6px 10px;border-radius:6px;font-size:12px">
+    <option value="all">All Severity</option>
+    <option value="CRITICAL">Critical</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option>
+  </select>
+  <select id="filter-status" onchange="applyFilters()" style="background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;padding:6px 10px;border-radius:6px;font-size:12px">
+    <option value="all">All Status</option>
+    <option value="pending">Pending</option>
+    <option value="confirmed">Confirmed</option>
+    <option value="false_positive">False Positive</option>
+  </select>
+  <select id="filter-category" onchange="applyFilters()" style="background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;padding:6px 10px;border-radius:6px;font-size:12px">
+    <option value="all">All Categories</option>
+    <option>AI_WEAPONIZATION</option><option>SUPPLY_CHAIN_POISONING</option>
+    <option>MACHINE_IDENTITY_ATTACK</option><option>PRE_RANSOMWARE_STAGING</option>
+    <option>DEEPFAKE_CEO_FRAUD</option><option>OT_ICS_LATERAL_MOVEMENT</option>
+    <option>ZERO_DAY_PREDICTION</option><option>SHADOW_AI_EXPLOITATION</option>
+  </select>
+  <input id="filter-search" type="text" placeholder="Search predictions..." oninput="applyFilters()"
+    style="background:#1a1a1e;border:1px solid #2a2a30;color:#e8e8ec;padding:6px 12px;border-radius:6px;font-size:12px;width:200px;outline:none">
+  <span id="filter-count" style="font-size:12px;color:#4a4a5a"></span>
+</div>
+
+<div id="pred-list"></div>
+<div id="load-more-wrap" style="text-align:center;padding:16px;display:none">
+  <button onclick="loadMore()" style="padding:8px 24px;background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;border-radius:7px;font-size:13px;cursor:pointer">Load More Predictions</button>
+</div>
+
+<style>
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+</style>
+
+<script>
+let _allPreds=[], _filtered=[], _shown=20;
+
+const PHASE_COLORS={
+  'reconnaissance':'#8b5cf6','initial-access':'#ef4444','execution':'#f97316',
+  'persistence':'#eab308','privilege-escalation':'#a855f7','defense-evasion':'#06b6d4',
+  'credential-access':'#ec4899','discovery':'#22c55e','lateral-movement':'#3b82f6',
+  'collection':'#8b5cf6','command-and-control':'#ff6b35','exfiltration':'#14b8a6',
+  'impact':'#dc2626','pre-attack':'#6366f1'
+};
+
+const CATEGORY_LABELS={
+  'AI_WEAPONIZATION':'🤖 AI Weaponization',
+  'SUPPLY_CHAIN_POISONING':'⛓ Supply Chain Poison',
+  'MACHINE_IDENTITY_ATTACK':'🔑 Machine Identity',
+  'PRE_RANSOMWARE_STAGING':'⚠ Pre-Ransomware',
+  'LIVING_OFF_THE_LAND_EVOLUTION':'🪲 LOLBin Evolution',
+  'QUANTUM_HARVEST_NOW_DECRYPT_LATER':'⚛ Quantum Harvest',
+  'DEEPFAKE_CEO_FRAUD':'🎭 Deepfake Fraud',
+  'SATELLITE_INFRASTRUCTURE_ATTACK':'🛰 Satellite Attack',
+  'OT_ICS_LATERAL_MOVEMENT':'🏭 OT/ICS Pivot',
+  'CREDENTIAL_STUFFING_EVOLUTION':'🔓 Cred Stuffing+',
+  'SHADOW_AI_EXPLOITATION':'👁 Shadow AI',
+  'ZERO_DAY_PREDICTION':'💀 Zero-Day Forecast',
+};
+
+function typeColor(t){
+  if(t==='CRITICAL') return ['#ff3333','rgba(255,51,51,0.12)','critical-card'];
+  if(t==='HIGH')     return ['#ff6b35','rgba(255,107,53,0.12)','high-card'];
+  return ['#ffc107','rgba(255,193,7,0.1)','medium-card'];
+}
+
+function statusBadge(s){
+  if(s==='confirmed')      return '<span class="bk bk-confirmed">✓ Confirmed</span>';
+  if(s==='false_positive') return '<span class="bk bk-fp">✗ False Positive</span>';
+  return '<span class="bk bk-pending">● Pending</span>';
+}
+
+function safeJSON(val, fallback){
+  try{ return typeof val==='string' ? JSON.parse(val||'null')||fallback : val||fallback; }
+  catch{ return fallback; }
+}
+
+function fmtDate(d){
+  if(!d) return '';
+  try{ return new Date(d).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }
+  catch{ return d; }
+}
+
+function renderPred(p){
+  const [col,bg,cardClass] = typeColor(p.prediction_type||'HIGH');
+  const score = p.risk_score||p.confidence||0;
+  const sectors = safeJSON(p.target_sectors,[]);
+  const regions = safeJSON(p.target_regions,[]);
+  const ttps = safeJSON(p.predicted_ttps,[]);
+  const killChain = safeJSON(p.kill_chain_steps,[]);
+  const predIocs = safeJSON(p.predicted_ioc_list||p.predicted_iocs,[]);
+  const sources = safeJSON(p.based_on_sources,[]);
+  const immediateActions = safeJSON(p.immediate_actions,[]);
+  const huntQueries = safeJSON(p.hunt_queries,{});
+  const confFactors = safeJSON(p.confidence_factors,{});
+  const affectedAssets = safeJSON(p.affected_asset_types,[]);
+  const catLabel = CATEGORY_LABELS[p.prediction_category]||p.prediction_category||'';
+  const id = p.id;
+
+  // Severity color for impact box
+  const sevColor = p.severity_if_realized==='CATASTROPHIC'?'#ff3333':
+    p.severity_if_realized==='SEVERE'?'#ff6b35':
+    p.severity_if_realized==='SIGNIFICANT'?'#ffc107':'#22c55e';
+
+  return `<div class="pred-card ${cardClass}" id="pred-${id}">
+    <div class="pred-header" onclick="togglePred(${id})">
+      <div style="width:52px;height:52px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;background:${bg};color:${col};flex-shrink:0;border:1px solid ${col}30">${score}</div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+          <span class="bk bk-${(p.prediction_type||'high').toLowerCase()}">${p.prediction_type||'HIGH'}</span>
+          ${statusBadge(p.accuracy_status||'pending')}
+          ${catLabel?`<span class="bk bk-novel">${catLabel}</span>`:''}
+          ${p.adversarial_score>70?`<span class="bk" style="background:rgba(168,85,247,0.1);color:#a855f7;border-color:rgba(168,85,247,0.2)">⚔ ADV:${p.adversarial_score}</span>`:''}
+          ${p.velocity_signal&&p.velocity_signal.includes('HIGH')?'<span class="bk" style="background:rgba(239,68,68,0.1);color:#ef4444;border-color:rgba(239,68,68,0.2)">⚡ VELOCITY SPIKE</span>':''}
+          ${p.severity_if_realized?`<span class="bk" style="background:${sevColor}20;color:${sevColor};border-color:${sevColor}40">${p.severity_if_realized}</span>`:''}
+        </div>
+        <div style="font-size:13px;font-weight:600;color:#e8e8ec;margin-bottom:6px;line-height:1.4">${p.title||''}</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#8e8e9e">
+          ${sectors.length?`<span>🎯 ${sectors.join(', ')}</span>`:''}
+          ${regions.length?`<span>🌍 ${regions.join(', ')}</span>`:''}
+          ${p.date_range_start?`<span>📅 ${p.date_range_start} → ${p.date_range_end||'?'}</span>`:''}
+          ${p.dwell_time_estimate?`<span>⏱ Dwell: ${p.dwell_time_estimate}</span>`:''}
+          ${p.attack_sophistication?`<span>🎖 ${p.attack_sophistication}</span>`:''}
+          <span style="margin-left:auto;color:#4a4a5a">${fmtDate(p.generated_at)}</span>
+        </div>
+      </div>
+      <div style="font-size:16px;color:#4a4a5a;flex-shrink:0;margin-left:8px" id="arrow-${id}">▶</div>
+    </div>
+
+    <div class="pred-body" id="body-${id}">
+
+      <!-- Row 1: Reasoning + Signals -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+        <div style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px">
+          <div class="section-title" style="color:#8e8e9e">THREAT REASONING</div>
+          <div style="font-size:12px;color:#c8c8d2;line-height:1.7;margin-bottom:10px">${p.reasoning||'No reasoning available'}</div>
+          ${sources.length?`<div style="font-size:10px;color:#4a4a5a;border-top:1px solid #1a1a1e;padding-top:8px">Based on: ${sources.join(' · ')}</div>`:''}
+          ${confFactors&&Object.keys(confFactors).length?`
+            <div style="margin-top:10px;border-top:1px solid #1a1a1e;padding-top:10px">
+              <div style="font-size:10px;color:#4a4a5a;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">CONFIDENCE FACTORS</div>
+              ${Object.entries(confFactors).map(([k,v])=>`<div style="font-size:11px;margin-bottom:4px"><span style="color:#4a4a5a">${k.replace(/_/g,' ')}:</span> <span style="color:#c8c8d2">${v}</span></div>`).join('')}
+            </div>`:''}
+        </div>
+
+        <div style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px">
+          <div class="section-title" style="color:#8e8e9e">INTELLIGENCE SIGNALS</div>
+          ${p.velocity_signal?`<div class="signal-row"><span style="color:#ff6b35">⚡</span><span style="color:#4a4a5a;min-width:70px">Velocity</span><span style="color:#e8e8ec">${p.velocity_signal}</span></div>`:''}
+          ${p.darkweb_signal&&p.darkweb_signal!='none'?`<div class="signal-row"><span style="color:#a855f7">🌑</span><span style="color:#4a4a5a;min-width:70px">Dark Web</span><span style="color:#e8e8ec;font-size:10px">${String(p.darkweb_signal).slice(0,100)}</span></div>`:''}
+          ${p.behavioral_signal?`<div class="signal-row"><span style="color:#3b82f6">🧠</span><span style="color:#4a4a5a;min-width:70px">Behavioral</span><span style="color:#e8e8ec;font-size:10px">${String(p.behavioral_signal).slice(0,100)}</span></div>`:''}
+          ${p.sector_baseline_dev?`<div class="signal-row"><span style="color:#ffc107">📊</span><span style="color:#4a4a5a;min-width:70px">Baseline</span><span style="color:${p.sector_baseline_dev>0?'#ef4444':'#22c55e'}">${(p.sector_baseline_dev*100).toFixed(0)}% vs avg</span></div>`:''}
+          ${affectedAssets.length?`<div style="margin-top:8px"><div style="font-size:10px;color:#4a4a5a;margin-bottom:4px">AFFECTED SYSTEMS</div>${affectedAssets.map(a=>`<span style="display:inline-block;padding:2px 7px;background:#1a1a1e;border:1px solid #2a2a30;border-radius:4px;font-size:10px;color:#c8c8d2;margin:2px">${a}</span>`).join('')}</div>`:''}
+          ${ttps.length?`<div style="margin-top:10px"><div style="font-size:10px;color:#4a4a5a;margin-bottom:4px">MITRE ATT&CK TTPs</div>${ttps.map(t=>`<a href="https://attack.mitre.org/techniques/${t.replace('.','/').replace('.','/')}" target="_blank" style="display:inline-flex;padding:2px 7px;border-radius:3px;font-size:10px;font-family:'JetBrains Mono',monospace;background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2);margin:2px;text-decoration:none">${t}</a>`).join('')}</div>`:''}
+        </div>
+      </div>
+
+      <!-- Business Impact -->
+      ${p.business_impact?`
+      <div class="impact-box" style="margin-bottom:14px">
+        <div class="section-title" style="color:#ff6b35">BUSINESS IMPACT</div>
+        <div style="font-size:13px;color:#e8e8ec;line-height:1.6">${p.business_impact}</div>
+      </div>`:''}
+
+      <!-- Kill Chain -->
+      ${killChain.length?`
+      <div style="margin-bottom:14px">
+        <div class="section-title" style="color:#8e8e9e">KILL CHAIN STEPS (${killChain.length} phases)</div>
+        <div class="kc-grid">
+          ${killChain.map((step,i)=>{
+            const pc=PHASE_COLORS[step.phase]||'#8e8e9e';
+            return `<div class="kc-step">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+                <span style="width:20px;height:20px;border-radius:50%;background:${pc}20;color:${pc};font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid ${pc}40;flex-shrink:0">${i+1}</span>
+                <span style="font-size:9px;font-weight:600;color:${pc};text-transform:uppercase;letter-spacing:0.8px">${step.phase||''}</span>
+              </div>
+              <div style="font-size:11px;font-weight:600;color:#ff6b35;margin-bottom:4px;font-family:'JetBrains Mono',monospace">${step.technique_id||''}</div>
+              <div style="font-size:11px;font-weight:600;color:#e8e8ec;margin-bottom:6px">${step.technique_name||''}</div>
+              <div style="font-size:11px;color:#8e8e9e;line-height:1.5;margin-bottom:6px">${step.what_happens||''}</div>
+              ${step.tools_used&&step.tools_used.length?`<div style="font-size:10px;color:#4a4a5a;margin-bottom:4px">Tools: <span style="color:#c8c8d2">${Array.isArray(step.tools_used)?step.tools_used.join(', '):step.tools_used}</span></div>`:''}
+              ${step.detection_opportunity?`<div style="font-size:10px;color:#22c55e;padding:3px 6px;background:rgba(34,197,94,0.05);border-radius:4px;margin-bottom:3px">🔍 ${step.detection_opportunity}</div>`:''}
+              ${step.time_estimate?`<div style="font-size:10px;color:#4a4a5a">⏱ ${step.time_estimate}</div>`:''}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`:''}
+
+      <!-- Predicted IOCs -->
+      ${predIocs.length?`
+      <div style="margin-bottom:14px">
+        <div class="section-title" style="color:#8e8e9e">PREDICTED IOCs TO WATCH</div>
+        <div style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:12px">
+          ${predIocs.map(ioc=>`
+            <div class="ioc-row">
+              <span class="bk bk-pending" style="flex-shrink:0;min-width:60px;justify-content:center">${ioc.type||'ioc'}</span>
+              <code style="font-size:11px;color:#ff6b35;flex:1;font-family:'JetBrains Mono',monospace">${ioc.value||''}</code>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+                <div style="width:40px;height:4px;background:#1a1a1e;border-radius:2px;overflow:hidden"><div style="height:100%;background:#ff6b35;width:${ioc.confidence||50}%"></div></div>
+                <span style="font-size:10px;color:#4a4a5a;min-width:30px">${ioc.confidence||0}%</span>
+              </div>
+              <span style="font-size:10px;color:#8e8e9e;max-width:200px">${ioc.rationale||''}</span>
+            </div>`).join('')}
+        </div>
+      </div>`:''}
+
+      <!-- Immediate Actions + Hunt Queries -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+        ${immediateActions.length?`
+        <div style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px">
+          <div class="section-title" style="color:#22c55e">IMMEDIATE DEFENSIVE ACTIONS</div>
+          ${immediateActions.map((a,i)=>`<div style="display:flex;gap:8px;margin-bottom:8px;font-size:12px;color:#c8c8d2"><span style="color:#22c55e;font-weight:700;flex-shrink:0">${i+1}.</span>${a}</div>`).join('')}
+        </div>`:'<div></div>'}
+
+        ${huntQueries&&Object.keys(huntQueries).length?`
+        <div style="background:#0e0e14;border:1px solid #2a2a30;border-radius:8px;padding:14px">
+          <div class="section-title" style="color:#3b82f6">HUNT QUERIES</div>
+          ${Object.entries(huntQueries).map(([k,v])=>`
+            <div style="margin-bottom:8px">
+              <div style="font-size:10px;color:#3b82f6;font-weight:600;text-transform:uppercase;margin-bottom:3px">${k}</div>
+              <div class="hunt-code" onclick="copyText(this)" title="Click to copy">${v}</div>
+            </div>`).join('')}
+        </div>`:'<div></div>'}
+      </div>
+
+      <!-- Mark accuracy -->
+      <div style="display:flex;align-items:center;gap:8px;padding-top:10px;border-top:1px solid #1e1e24">
+        <span style="font-size:11px;color:#4a4a5a">Mark this prediction:</span>
+        <button class="mark-btn" onclick="markPred(${id},'confirmed')"
+          style="color:#22c55e;border-color:rgba(34,197,94,0.3);background:rgba(34,197,94,0.05)">✓ Confirmed</button>
+        <button class="mark-btn" onclick="markPred(${id},'false_positive')"
+          style="color:#60a5fa;border-color:rgba(96,165,250,0.3);background:rgba(96,165,250,0.05)">✗ False Positive</button>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <button onclick="copyPredJSON(${id})" class="mark-btn"
+            style="color:#8e8e9e;border-color:#2a2a30;background:#1a1a1e">📋 Export JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function togglePred(id){
+  const body=document.getElementById('body-'+id);
+  const arrow=document.getElementById('arrow-'+id);
+  if(body.classList.contains('open')){body.classList.remove('open');arrow.textContent='▶';}
+  else{body.classList.add('open');arrow.textContent='▼';}
+}
+
+function applyFilters(){
+  const type=document.getElementById('filter-type').value;
+  const status=document.getElementById('filter-status').value;
+  const cat=document.getElementById('filter-category').value;
+  const search=document.getElementById('filter-search').value.toLowerCase();
+  _filtered=_allPreds.filter(p=>{
+    if(type!=='all'&&p.prediction_type!==type) return false;
+    if(status!=='all'&&(p.accuracy_status||'pending')!==status) return false;
+    if(cat!=='all'&&p.prediction_category!==cat) return false;
+    if(search&&!p.title.toLowerCase().includes(search)&&!(p.reasoning||'').toLowerCase().includes(search)) return false;
+    return true;
+  });
+  _shown=20;
+  renderList();
+  document.getElementById('filter-count').textContent=`${_filtered.length} predictions`;
+}
+
+function renderList(){
+  document.getElementById('pred-list').innerHTML=_filtered.slice(0,_shown).map(renderPred).join('');
+  document.getElementById('load-more-wrap').style.display=_filtered.length>_shown?'block':'none';
+}
+
+function loadMore(){_shown+=20;renderList();}
+
+function markPred(id,status){
+  fetch(`/api/predictions/v2/mark/${id}`,{
+    method:'POST',credentials:'include',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({status,reason:''})
+  }).then(r=>r.json()).then(()=>{
+    const p=_allPreds.find(x=>x.id===id);
+    if(p) p.accuracy_status=status;
+    applyFilters();
+  });
+}
+
+function copyPredJSON(id){
+  const p=_allPreds.find(x=>x.id===id);
+  if(p) navigator.clipboard.writeText(JSON.stringify(p,null,2)).then(()=>{
+    alert('Prediction exported to clipboard');
+  });
+}
+
+function copyText(el){
+  navigator.clipboard.writeText(el.textContent).then(()=>{
+    const orig=el.style.color;
+    el.style.color='#ffc107';
+    setTimeout(()=>el.style.color=orig,1000);
+  });
+}
+
+function updateStats(accuracy){
+  document.getElementById('s-total').textContent=accuracy.total||0;
+  document.getElementById('s-critical').textContent=_allPreds.filter(p=>p.prediction_type==='CRITICAL').length;
+  document.getElementById('s-confirmed').textContent=accuracy.confirmed||0;
+  document.getElementById('s-accuracy').textContent=(accuracy.accuracy_rate||0)+'%';
+}
+
+function updateSchedulerStatus(){
+  fetch('/api/predictions/v2/status',{credentials:'include'})
+    .then(r=>r.json()).then(d=>{
+      const next=d.next_run?new Date(d.next_run).toLocaleTimeString():'--';
+      document.getElementById('s-next').textContent=d.running?'⚡ Running...':next;
+    }).catch(()=>{});
+}
+
+function runPredictions(){
+  const btn=document.getElementById('gen-btn');
+  btn.textContent='⚡ Generating...';
+  btn.disabled=true;
+  fetch('/api/predictions/v2/run',{
+    method:'POST',credentials:'include',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({count:3})
+  }).then(()=>{
+    setTimeout(()=>{loadPredictions();btn.textContent='⚡ Generate Now';btn.disabled=false;},12000);
+  });
+}
+
+function runManual(){
+  const sector=document.getElementById('m-sector').value;
+  const region=document.getElementById('m-region').value;
+  const type=document.getElementById('m-type').value;
+  const novel=document.getElementById('m-novel').value;
+  const count=parseInt(document.getElementById('m-count').value);
+  const btn=document.getElementById('manual-btn');
+  const status=document.getElementById('manual-status');
+
+  const params=[];
+  if(sector) params.push('Sector: <b style="color:#e8e8ec">'+sector+'</b>');
+  if(region) params.push('Region: <b style="color:#e8e8ec">'+region+'</b>');
+  if(type)   params.push('Type: <b style="color:#e8e8ec">'+type+'</b>');
+  if(novel)  params.push('Novel Vector: <b style="color:#a855f7">'+novel+'</b>');
+
+  btn.textContent='⏳ Running...';
+  btn.disabled=true;
+  status.style.display='block';
+  status.innerHTML=`<b style="color:#ff6b35">Generating ${count} prediction(s)</b><br>
+    ${params.length?params.join(' | '):'Random parameters'}<br>
+    <span style="color:#4a4a5a">Takes ~10-15 seconds per prediction...</span>`;
+
+  const payload={count};
+  if(sector) payload.sector=sector;
+  if(region) payload.region=region;
+  if(type)   payload.threat_type=type;
+  if(novel)  payload.novel_vector=novel;
+
+  fetch('/api/predictions/v2/run',{
+    method:'POST',credentials:'include',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  }).then(r=>r.json()).then(d=>{
+    let attempts=0;
+    const poll=setInterval(()=>{
+      attempts++;
+      fetch('/api/predictions?limit=3',{credentials:'include'})
+        .then(r=>r.json()).then(data=>{
+          const newest=data.predictions?.[0];
+          if(newest){
+            const newestSector=JSON.parse(newest.target_sectors||'[]')[0]||'';
+            const match=!sector||newestSector.toLowerCase().includes(sector.toLowerCase().split('&')[0].trim());
+            if(match||attempts>=8){
+              clearInterval(poll);
+              loadPredictions();
+              btn.textContent='▶ Run';
+              btn.disabled=false;
+              status.innerHTML=`<span style="color:#22c55e">✓ Done! New predictions generated for: ${params.join(' | ')||'random'}</span>`;
+              // Auto-filter to show the generated prediction
+              const sectorVal = document.getElementById('sectorFilter') ? data.sector || '' : '';
+              const searchBox = document.getElementById('searchInput') || document.querySelector('input[placeholder*="Search"]');
+              if (searchBox && data.sector) {
+                searchBox.value = data.sector;
+                searchBox.dispatchEvent(new Event('input'));
+              }
+              setTimeout(()=>status.style.display='none',5000);
+            }
+          }
+        });
+      if(attempts>=10){clearInterval(poll);loadPredictions();btn.textContent='▶ Run';btn.disabled=false;}
+    },5000);
+  }).catch(e=>{
+    btn.textContent='▶ Run';
+    btn.disabled=false;
+    status.innerHTML=`<span style="color:#ef4444">Error: ${e}</span>`;
+  });
+}
+
+function loadPredictions(){
+  fetch('/api/predictions?limit=2000',{credentials:'include'})
+    .then(r=>r.json()).then(d=>{
+      _allPreds=(d.predictions||[]).sort((a,b)=>new Date(b.generated_at||0)-new Date(a.generated_at||0));
+      applyFilters();
+    });
+  fetch('/api/predictions/v2/accuracy',{credentials:'include'})
+    .then(r=>r.json()).then(updateStats);
+  updateSchedulerStatus();
+}
+
+document.addEventListener('DOMContentLoaded',loadPredictions);
+setInterval(updateSchedulerStatus,15000);
+setInterval(loadPredictions,300000);
+</script>
+{% endblock %}

@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Monitor{% endblock %}
+{% block breadcrumb %}Asset Monitor{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.bk-orange{background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ab-s{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);color:#22c55e}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px 16px;font-size:13px;color:#8e8e9e;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.msg-ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.msg-err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.conf-bar{height:5px;background:#0e0e10;border-radius:3px;overflow:hidden;margin-top:6px}
+.conf-fill{height:100%;border-radius:3px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>Asset Monitor</h2><p>Match IOCs against monitored organization assets · Telegram/Slack alerts</p></div>
+  <div class="ph-right">
+    <a href="/orgs" class="ab ab-g">🏢 Manage Orgs</a>
+    <button onclick="runCheck()" class="ab ab-p" id="monBtn">🎯 Check Now</button>
+  </div>
+</div>
+<div id="monMsg" style="margin-bottom:16px"></div>
+
+<!-- Summary stats -->
+<div class="sr">
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff4500,#ff6b35)"></div>
+    <div class="sb2-lbl">Total Alerts (7d)</div>
+    <div class="sb2-val">{{ summary.total_alerts or 0 }}</div>
+  </div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff5555,#ff8888)"></div>
+    <div class="sb2-lbl">Critical</div>
+    <div class="sb2-val" style="color:#ff5555">{{ summary.critical or 0 }}</div>
+  </div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div>
+    <div class="sb2-lbl">High</div>
+    <div class="sb2-val" style="color:#ff6b35">{{ summary.high or 0 }}</div>
+  </div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#22c55e,#4ade80)"></div>
+    <div class="sb2-lbl">Orgs Monitored</div>
+    <div class="sb2-val">{{ orgs|length }}</div>
+  </div>
+</div>
+
+<div class="two">
+  <!-- Monitored orgs -->
+  <div class="panel" style="margin-bottom:0">
+    <div class="panel-head"><div class="pht"><span class="dot" style="background:#22c55e"></span>Monitored Organizations</div>
+      <a href="/orgs" style="font-size:11.5px;color:#ff6b35;text-decoration:none">Manage →</a>
+    </div>
+    {% if orgs %}
+    <div class="pbf" style="overflow-x:auto">
+      <table class="dt">
+        <thead><tr><th>Organization</th><th>Sector</th><th>Domains</th><th>Threshold</th></tr></thead>
+        <tbody>
+          {% for org in orgs %}
+          <tr>
+            <td style="font-weight:600;color:#e8e8ec">{{ org.name or 'Unknown' }}</td>
+            <td><span class="bk bk-info">{{ org.sector or 'General' }}</span></td>
+            <td class="mv" style="color:#8e8e9e">{{ (org.domains or [])|length }} domains</td>
+            <td><span class="bk bk-{{ 'critical' if org.alert_threshold=='CRITICAL' else 'high' if org.alert_threshold=='HIGH' else 'medium' if org.alert_threshold=='MEDIUM' else 'low' }}">{{ org.alert_threshold or 'MEDIUM' }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="pb">
+      <div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:16px;font-size:13px;color:#8e8e9e;line-height:1.7">
+        Edit <span style="color:#ff6b35;font-family:'JetBrains Mono',monospace">/opt/vhunt/config/targets.yaml</span> to add monitored domains, IPs, and keywords.<br><br>
+        Or use <a href="/orgs" style="color:#ff6b35">Org Profiles</a> to manage via UI.
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Recent alerts -->
+  <div class="panel" style="margin-bottom:0">
+    <div class="panel-head"><div class="pht"><span class="dot" style="background:#ff5555"></span>Recent Alerts</div>
+      <button onclick="loadAlerts()" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">↻ Refresh</button>
+    </div>
+    <div id="alertsList"><div class="es"><div class="spinner-border" style="color:#ff4500"></div></div></div>
+  </div>
+</div>
+
+<!-- Alert config -->
+<div class="panel" style="margin-top:20px">
+  <div class="panel-head"><div class="pht"><span class="dot" style="background:#3b82f6"></span>Alert Configuration</div></div>
+  <div class="pb">
+    <div class="two">
+      <div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:16px">
+        <div class="sl" style="margin-bottom:12px">Telegram Alerts</div>
+        <div style="font-size:13px;color:#8e8e9e;line-height:1.7">Set in <span class="mv" style="color:#ff6b35">/opt/vhunt/config/targets.yaml</span>:<br>
+        <span class="mv" style="color:#4a4a5a">alerts.telegram.enabled: true<br>alerts.telegram.bot_token: YOUR_TOKEN<br>alerts.telegram.chat_id: YOUR_CHAT_ID</span></div>
+      </div>
+      <div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:16px">
+        <div class="sl" style="margin-bottom:12px">Slack Alerts</div>
+        <div style="font-size:13px;color:#8e8e9e;line-height:1.7">Set in <span class="mv" style="color:#ff6b35">/opt/vhunt/config/targets.yaml</span>:<br>
+        <span class="mv" style="color:#4a4a5a">alerts.slack.enabled: true<br>alerts.slack.webhook_url: YOUR_WEBHOOK</span></div>
+      </div>
+    </div>
+    <div style="margin-top:14px;padding:12px 16px;background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.15);border-radius:8px;font-size:12.5px;color:#22c55e">
+      💡 Set up a cron job to auto-check: <span class="mv">0 */6 * * * vhunt monitor --check</span>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+async function loadAlerts() {
+  const el = document.getElementById('alertsList');
+  try {
+    const r = await fetch('/api/monitor/alerts');
+    const d = await r.json();
+    const alerts = d.alerts || d.recent || (Array.isArray(d) ? d : []);
+    if (!alerts.length) { el.innerHTML = '<div class="es">No alerts in the last 7 days — click Check Now</div>'; return; }
+    const sc = {CRITICAL:'#ff5555',HIGH:'#ff6b35',MEDIUM:'#f59e0b',LOW:'#22c55e'};
+    el.innerHTML = alerts.slice(0,30).map(a => `
+      <div style="padding:13px 20px;border-bottom:1px solid #2a2a30;transition:background 0.1s" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+          <span style="font-size:13px;font-weight:600;color:#e8e8ec">${a.org_name||'Unknown Org'}</span>
+          <span class="bk bk-${(a.severity||'medium').toLowerCase()}">${a.severity||'MEDIUM'}</span>
+        </div>
+        <div class="mv" style="color:#ff6b35;margin-bottom:3px">${a.ioc_value||''}</div>
+        <div style="font-size:11.5px;color:#4a4a5a">${a.ioc_type||''} · ${a.match_type||''} · ${(a.created_at||'').substring(0,16)}</div>
+        ${a.malware_family ? `<div style="font-size:11.5px;color:#ff6b35;margin-top:3px">Malware: ${a.malware_family}</div>` : ''}
+      </div>`).join('');
+  } catch(e) { el.innerHTML = '<div class="es">Could not load alerts</div>'; }
+}
+async function runCheck() {
+  const btn = document.getElementById('monBtn');
+  btn.textContent = '⏳ Checking...'; btn.disabled = true;
+  try {
+    const r = await fetch('/api/monitor/check', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({alert: true})});
+    const d = await r.json();
+    document.getElementById('monMsg').innerHTML = '<div class="msg-ok">✅ Check complete — ' + (d.count||0) + ' matches found</div>';
+    loadAlerts();
+  } catch(e) {}
+  btn.textContent = '🎯 Check Now'; btn.disabled = false;
+}
+loadAlerts();
+</script>
+{% endblock %}

@@ -1,0 +1,750 @@
+{% extends "base.html" %}
+{% block title %}Sandbox Analysis — V Hunt{% endblock %}
+{% block content %}
+<style>
+/* ── Page header ── */
+.page-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;
+}
+.page-header h1 {
+  font-size: 1.4rem; font-weight: 700; color: var(--text);
+  display: flex; align-items: center; gap: .6rem;
+}
+.page-header h1 i { color: var(--accent); }
+.page-subtitle { font-size: .82rem; color: var(--text2); margin-top: .2rem; }
+
+/* ── Provider cards ── */
+.provider-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+@media(max-width:900px){ .provider-grid { grid-template-columns: 1fr; } }
+
+.provider-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1.2rem; cursor: pointer;
+  transition: all .2s; position: relative; overflow: hidden;
+}
+.provider-card:hover { border-color: var(--border2); background: var(--bg3); }
+.provider-card.active { border-color: var(--accent); background: var(--bg3); }
+.provider-card.active::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent3));
+}
+.provider-card .prov-icon { font-size: 1.6rem; margin-bottom: .6rem; }
+.provider-card .prov-name { font-size: .95rem; font-weight: 600; color: var(--text); margin-bottom: .3rem; }
+.provider-card .prov-desc { font-size: .78rem; color: var(--text2); line-height: 1.4; }
+.provider-card .prov-status {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .72rem; margin-top: .6rem; padding: 2px 8px;
+  border-radius: 20px; font-weight: 500;
+}
+.prov-status.ok { background: rgba(34,197,94,.1); color: var(--green); border: 1px solid rgba(34,197,94,.2); }
+.prov-status.warn { background: rgba(255,165,0,.1); color: var(--yellow); border: 1px solid rgba(255,165,0,.2); }
+.prov-status.off { background: rgba(142,142,158,.1); color: var(--text2); border: 1px solid var(--border); }
+.prov-features { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .6rem; }
+.prov-feat-tag {
+  font-size: .68rem; padding: 2px 7px; border-radius: 4px;
+  background: var(--bg4); color: var(--text2); border: 1px solid var(--border);
+}
+
+/* ── Submit section ── */
+.section-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem;
+}
+.section-title {
+  font-size: .75rem; font-weight: 600; color: var(--text2);
+  text-transform: uppercase; letter-spacing: .08em;
+  margin-bottom: 1rem; display: flex; align-items: center; gap: .5rem;
+}
+.section-title::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+.mode-tabs { display: flex; gap: .5rem; margin-bottom: 1.2rem; }
+.mode-tab {
+  background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text2); padding: .5rem 1.2rem; border-radius: 6px;
+  cursor: pointer; font-size: .85rem; font-weight: 500; transition: all .2s;
+  display: flex; align-items: center; gap: .5rem;
+}
+.mode-tab:hover { border-color: var(--border2); color: var(--text); }
+.mode-tab.active {
+  background: rgba(255,69,0,.1); border-color: var(--accent);
+  color: var(--accent);
+}
+
+.upload-zone {
+  border: 2px dashed var(--border2); border-radius: 10px;
+  padding: 2.5rem; text-align: center; background: var(--bg3);
+  cursor: pointer; transition: all .2s;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--accent); background: rgba(255,69,0,.05);
+}
+.upload-zone .uz-icon { font-size: 2rem; color: var(--text3); margin-bottom: .75rem; }
+.upload-zone .uz-title { font-size: .95rem; color: var(--text); font-weight: 500; }
+.upload-zone .uz-sub { font-size: .8rem; color: var(--text2); margin-top: .3rem; }
+.upload-zone .uz-selected { color: var(--accent); font-size: .85rem; margin-top: .5rem; font-weight: 500; }
+
+.input-field {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 8px; padding: .75rem 1rem; color: var(--text);
+  font-size: .9rem; font-family: 'JetBrains Mono', monospace;
+  transition: border-color .2s;
+}
+.input-field:focus { outline: none; border-color: var(--accent); }
+.input-field::placeholder { color: var(--text3); }
+
+.opts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+@media(max-width:700px){ .opts-grid { grid-template-columns: 1fr; } }
+
+.opt-group label { font-size: .78rem; color: var(--text2); display: block; margin-bottom: .4rem; }
+.opt-select {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 6px; padding: .5rem .75rem; color: var(--text);
+  font-size: .85rem; cursor: pointer;
+}
+.opt-select:focus { outline: none; border-color: var(--accent); }
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent3));
+  color: #fff; border: none; border-radius: 8px;
+  padding: .75rem 2rem; font-size: .9rem; font-weight: 600;
+  cursor: pointer; transition: all .2s; display: inline-flex;
+  align-items: center; gap: .5rem; margin-top: 1.2rem;
+}
+.btn-primary:hover { opacity: .9; transform: translateY(-1px); }
+.btn-primary:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+/* ── Progress ── */
+.progress-wrap {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; display: none;
+}
+.progress-bar-outer {
+  background: var(--bg4); border-radius: 20px; height: 6px; overflow: hidden; margin: .75rem 0;
+}
+.progress-bar-inner {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent3));
+  border-radius: 20px; transition: width .5s ease; width: 0%;
+}
+.progress-steps { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+.step-badge {
+  font-size: .72rem; padding: 3px 10px; border-radius: 20px;
+  background: var(--bg4); color: var(--text2); border: 1px solid var(--border);
+}
+.step-badge.active { background: rgba(255,69,0,.1); color: var(--accent); border-color: var(--accent); }
+.step-badge.done { background: rgba(34,197,94,.1); color: var(--green); border-color: var(--green); }
+
+/* ── Results ── */
+.results-wrap { display: none; }
+
+.verdict-banner {
+  border-radius: 10px; padding: 1.5rem 2rem;
+  display: flex; align-items: center; gap: 1.5rem;
+  margin-bottom: 1.5rem; flex-wrap: wrap;
+}
+.verdict-banner.MALICIOUS { background: rgba(255,51,51,.08); border: 1px solid var(--red); }
+.verdict-banner.SUSPICIOUS { background: rgba(255,165,0,.08); border: 1px solid var(--yellow); }
+.verdict-banner.CLEAN { background: rgba(34,197,94,.08); border: 1px solid var(--green); }
+.verdict-banner.UNKNOWN { background: var(--bg2); border: 1px solid var(--border); }
+
+.verdict-score { font-size: 3rem; font-weight: 700; line-height: 1; }
+.verdict-banner.MALICIOUS .verdict-score { color: var(--red); }
+.verdict-banner.SUSPICIOUS .verdict-score { color: var(--yellow); }
+.verdict-banner.CLEAN .verdict-score { color: var(--green); }
+.verdict-label { font-size: 1.4rem; font-weight: 700; }
+.verdict-meta { font-size: .82rem; color: var(--text2); margin-top: .3rem; }
+
+/* ── Tabs ── */
+.result-tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; overflow-x: auto; }
+.rtab-btn {
+  background: none; border: none; color: var(--text2);
+  padding: .65rem 1.1rem; cursor: pointer; font-size: .82rem;
+  font-weight: 500; border-bottom: 2px solid transparent;
+  white-space: nowrap; transition: all .15s;
+}
+.rtab-btn:hover { color: var(--text); }
+.rtab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.rtab-pane { display: none; }
+.rtab-pane.active { display: block; }
+
+/* ── Info cards ── */
+.info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.info-card {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 8px; padding: 1rem;
+}
+.info-card .ic-label { font-size: .72rem; color: var(--text2); text-transform: uppercase; letter-spacing: .05em; margin-bottom: .3rem; }
+.info-card .ic-value { font-size: .88rem; color: var(--text); font-family: 'JetBrains Mono', monospace; word-break: break-all; }
+
+/* ── Tables ── */
+.data-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.data-table th {
+  background: var(--bg3); padding: .6rem 1rem; text-align: left;
+  color: var(--text2); font-size: .72rem; text-transform: uppercase;
+  letter-spacing: .05em; border-bottom: 1px solid var(--border);
+}
+.data-table td { padding: .6rem 1rem; border-bottom: 1px solid var(--bg3); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: .8rem; }
+.data-table tr:hover td { background: var(--bg3); }
+
+/* ── Technique badge ── */
+.mitre-badge {
+  display: inline-flex; align-items: center; gap: .4rem;
+  background: rgba(255,69,0,.1); border: 1px solid rgba(255,69,0,.2);
+  color: var(--accent); padding: .3rem .7rem; border-radius: 6px;
+  font-size: .78rem; font-weight: 600; font-family: 'JetBrains Mono', monospace;
+  margin: .2rem;
+}
+
+/* ── History ── */
+.history-row { cursor: pointer; }
+.verdict-pill {
+  display: inline-flex; padding: 2px 10px; border-radius: 20px;
+  font-size: .72rem; font-weight: 600;
+}
+.verdict-pill.MALICIOUS { background: rgba(255,51,51,.1); color: var(--red); border: 1px solid rgba(255,51,51,.2); }
+.verdict-pill.SUSPICIOUS { background: rgba(255,165,0,.1); color: var(--yellow); border: 1px solid rgba(255,165,0,.2); }
+.verdict-pill.CLEAN { background: rgba(34,197,94,.1); color: var(--green); border: 1px solid rgba(34,197,94,.2); }
+.verdict-pill.UNKNOWN { background: var(--bg4); color: var(--text2); border: 1px solid var(--border); }
+
+.empty-state {
+  text-align: center; padding: 3rem; color: var(--text2);
+}
+.empty-state i { font-size: 2.5rem; color: var(--text3); margin-bottom: 1rem; display: block; }
+
+.provider-badge {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .72rem; padding: 2px 8px; border-radius: 20px;
+  font-weight: 500;
+}
+.provider-badge.hybrid { background: rgba(124,58,237,.1); color: #a78bfa; border: 1px solid rgba(124,58,237,.2); }
+.provider-badge.anyrun { background: rgba(59,130,246,.1); color: #93c5fd; border: 1px solid rgba(59,130,246,.2); }
+.provider-badge.cape { background: rgba(34,197,94,.1); color: var(--green); border: 1px solid rgba(34,197,94,.2); }
+</style>
+
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h1><i class="fas fa-flask"></i> Sandbox Analysis</h1>
+    <div class="page-subtitle">Multi-provider malware detonation · Hybrid Analysis · Any.run · CAPE · MITRE ATT&CK mapping</div>
+  </div>
+  <div style="display:flex;gap:.75rem;align-items:center">
+    <span id="providers-loaded" style="font-size:.78rem;color:var(--text2)">Loading providers...</span>
+    <button onclick="loadHistory()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:.5rem 1rem;border-radius:6px;cursor:pointer;font-size:.82rem">
+      <i class="fas fa-history"></i> History
+    </button>
+  </div>
+</div>
+
+<!-- Provider Selection -->
+<div class="section-card">
+  <div class="section-title"><i class="fas fa-server" style="color:var(--accent)"></i> Sandbox Provider</div>
+  <div class="provider-grid" id="provider-grid">
+    <!-- Hybrid Analysis -->
+    <div class="provider-card active" onclick="selectProvider('hybrid_analysis', this)" id="pcard-hybrid_analysis">
+      <div class="prov-icon">🔬</div>
+      <div class="prov-name">Hybrid Analysis</div>
+      <div class="prov-desc">Free unlimited public file analysis. Full behavioral report, YARA, network IOCs, MITRE mapping.</div>
+      <div class="prov-features">
+        <span class="prov-feat-tag">File</span>
+        <span class="prov-feat-tag">URL</span>
+        <span class="prov-feat-tag">Hash</span>
+        <span class="prov-feat-tag">YARA</span>
+        <span class="prov-feat-tag">MITRE</span>
+        <span class="prov-feat-tag">Network IOCs</span>
+      </div>
+      <div class="prov-status ok" id="pstatus-hybrid_analysis"><i class="fas fa-circle" style="font-size:.5rem"></i> Checking...</div>
+    </div>
+    <!-- Any.run -->
+    <div class="provider-card" onclick="selectProvider('anyrun', this)" id="pcard-anyrun">
+      <div class="prov-icon">▶️</div>
+      <div class="prov-name">Any.run</div>
+      <div class="prov-desc">Interactive sandbox. Real-time process tree, API calls, network activity. 14 analyses/month free.</div>
+      <div class="prov-features">
+        <span class="prov-feat-tag">File</span>
+        <span class="prov-feat-tag">URL</span>
+        <span class="prov-feat-tag">Interactive</span>
+        <span class="prov-feat-tag">Process Tree</span>
+        <span class="prov-feat-tag">MITRE</span>
+      </div>
+      <div class="prov-status off" id="pstatus-anyrun"><i class="fas fa-circle" style="font-size:.5rem"></i> Checking...</div>
+    </div>
+    <!-- CAPE -->
+    <div class="provider-card" onclick="selectProvider('cape', this)" id="pcard-cape">
+      <div class="prov-icon">🦅</div>
+      <div class="prov-name">CAPE Sandbox</div>
+      <div class="prov-desc">Self-hosted. Automated unpacking, config extraction, memory forensics, PCAP, programmable debugger.</div>
+      <div class="prov-features">
+        <span class="prov-feat-tag">Unpacking</span>
+        <span class="prov-feat-tag">Config Extract</span>
+        <span class="prov-feat-tag">Memory</span>
+        <span class="prov-feat-tag">PCAP</span>
+        <span class="prov-feat-tag">YARA</span>
+      </div>
+      <div class="prov-status warn" id="pstatus-cape"><i class="fas fa-circle" style="font-size:.5rem"></i> Checking...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Submit Section -->
+<div class="section-card">
+  <div class="section-title"><i class="fas fa-upload" style="color:var(--accent)"></i> Submit Sample</div>
+
+  <!-- Mode tabs -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tab-file" onclick="switchMode('file')">
+      <i class="fas fa-file"></i> File Upload
+    </button>
+    <button class="mode-tab" id="tab-url" onclick="switchMode('url')">
+      <i class="fas fa-globe"></i> URL Detonation
+    </button>
+    <button class="mode-tab" id="tab-hash" onclick="switchMode('hash')">
+      <i class="fas fa-hashtag"></i> Hash Lookup
+    </button>
+  </div>
+
+  <!-- File mode -->
+  <div id="mode-file">
+    <div class="upload-zone" id="dropzone"
+         onclick="document.getElementById('fileInput').click()"
+         ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+      <div class="uz-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+      <div class="uz-title">Drop file here or click to browse</div>
+      <div class="uz-sub">PE · ELF · APK · PDF · Office · ZIP · Scripts — Max 50MB</div>
+      <div class="uz-selected" id="file-selected" style="display:none"></div>
+    </div>
+    <input type="file" id="fileInput" style="display:none" onchange="handleFileSelect(event)">
+  </div>
+
+  <!-- URL mode -->
+  <div id="mode-url" style="display:none">
+    <input type="text" class="input-field" id="url-input"
+           placeholder="https://malicious-site.com/payload.exe">
+  </div>
+
+  <!-- Hash mode -->
+  <div id="mode-hash" style="display:none">
+    <input type="text" class="input-field" id="hash-input"
+           placeholder="MD5, SHA1, or SHA256 hash">
+  </div>
+
+  <!-- Options -->
+  <div class="opts-grid">
+    <div class="opt-group">
+      <label>Analysis Environment</label>
+      <select class="opt-select" id="opt-env">
+        <option value="win10">Windows 10 x64</option>
+        <option value="win7">Windows 7 x86</option>
+        <option value="win11">Windows 11 x64</option>
+        <option value="ubuntu">Ubuntu 22.04 x64</option>
+        <option value="android">Android 11</option>
+      </select>
+    </div>
+    <div class="opt-group">
+      <label>Analysis Timeout</label>
+      <select class="opt-select" id="opt-timeout">
+        <option value="120">2 minutes</option>
+        <option value="300" selected>5 minutes</option>
+        <option value="600">10 minutes</option>
+        <option value="1800">30 minutes</option>
+      </select>
+    </div>
+    <div class="opt-group">
+      <label>Network Simulation</label>
+      <select class="opt-select" id="opt-network">
+        <option value="true">Enabled (default)</option>
+        <option value="false">Disabled (air-gap)</option>
+        <option value="tor">Route via Tor</option>
+        <option value="inetsim">INetSim (fake internet)</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn-primary" id="btn-submit" onclick="submitAnalysis()">
+    <i class="fas fa-play"></i> Detonate Sample
+  </button>
+</div>
+
+<!-- Progress -->
+<div class="progress-wrap" id="progress-wrap">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
+    <span style="font-size:.9rem;font-weight:600;color:var(--text)" id="progress-title">Submitting sample...</span>
+    <span style="font-size:.82rem;color:var(--text2)" id="progress-pct">0%</span>
+  </div>
+  <div class="progress-bar-outer">
+    <div class="progress-bar-inner" id="progress-bar"></div>
+  </div>
+  <div class="progress-steps" id="progress-steps">
+    <span class="step-badge" id="step-upload">Upload</span>
+    <span class="step-badge" id="step-static">Static Analysis</span>
+    <span class="step-badge" id="step-dynamic">Dynamic Detonation</span>
+    <span class="step-badge" id="step-network">Network Capture</span>
+    <span class="step-badge" id="step-mitre">MITRE Mapping</span>
+    <span class="step-badge" id="step-report">Report Generation</span>
+  </div>
+</div>
+
+<!-- Results -->
+<div class="results-wrap" id="results-wrap">
+
+  <!-- Verdict banner -->
+  <div class="verdict-banner UNKNOWN" id="verdict-banner">
+    <div class="verdict-score" id="verdict-score">--</div>
+    <div>
+      <div class="verdict-label" id="verdict-label">Analyzing...</div>
+      <div class="verdict-meta" id="verdict-meta"></div>
+      <div style="margin-top:.5rem" id="verdict-provider"></div>
+    </div>
+    <div style="margin-left:auto;text-align:right">
+      <a id="report-link" href="#" target="_blank" style="display:none;background:var(--bg4);border:1px solid var(--border);color:var(--text2);padding:.4rem .9rem;border-radius:6px;font-size:.8rem;text-decoration:none">
+        <i class="fas fa-external-link-alt"></i> Full Report
+      </a>
+    </div>
+  </div>
+
+  <!-- Result tabs -->
+  <div class="result-tabs">
+    <button class="rtab-btn active" onclick="showRTab('overview')">Overview</button>
+    <button class="rtab-btn" onclick="showRTab('network')">Network IOCs</button>
+    <button class="rtab-btn" onclick="showRTab('mitre')">MITRE ATT&CK</button>
+    <button class="rtab-btn" onclick="showRTab('signatures')">Signatures</button>
+    <button class="rtab-btn" onclick="showRTab('static')">Static Analysis</button>
+    <button class="rtab-btn" onclick="showRTab('history')">History</button>
+  </div>
+
+  <!-- Overview -->
+  <div class="rtab-pane active" id="rtab-overview">
+    <div class="info-grid" id="info-grid"></div>
+  </div>
+
+  <!-- Network IOCs -->
+  <div class="rtab-pane" id="rtab-network">
+    <table class="data-table" id="network-table">
+      <thead><tr><th>Type</th><th>Value</th><th>Confidence</th></tr></thead>
+      <tbody id="network-tbody"><tr><td colspan="3" style="text-align:center;color:var(--text2);padding:2rem">No network IOCs yet</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- MITRE -->
+  <div class="rtab-pane" id="rtab-mitre">
+    <div id="mitre-container" style="padding:.5rem 0"></div>
+  </div>
+
+  <!-- Signatures -->
+  <div class="rtab-pane" id="rtab-signatures">
+    <div id="sigs-container"></div>
+  </div>
+
+  <!-- Static -->
+  <div class="rtab-pane" id="rtab-static">
+    <div id="static-container">
+      <div class="empty-state"><i class="fas fa-file-code"></i>Static analysis results will appear here</div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="rtab-pane" id="rtab-history">
+    <table class="data-table">
+      <thead><tr><th>File</th><th>Hash</th><th>Verdict</th><th>Score</th><th>Provider</th><th>Time</th></tr></thead>
+      <tbody id="history-tbody">
+        <tr><td colspan="6" style="text-align:center;color:var(--text2);padding:2rem">No scan history yet</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+let selectedProvider = 'hybrid_analysis';
+let currentMode = 'file';
+let selectedFile = null;
+let currentResult = null;
+
+// ── Provider selection ──
+function selectProvider(prov, el) {
+  selectedProvider = prov;
+  document.querySelectorAll('.provider-card').forEach(c => c.classList.remove('active'));
+  if (el) el.classList.add('active');
+}
+
+// ── Mode switch ──
+function switchMode(mode) {
+  currentMode = mode;
+  ['file','url','hash'].forEach(m => {
+    document.getElementById('mode-' + m).style.display = m === mode ? 'block' : 'none';
+    document.getElementById('tab-' + m).classList.toggle('active', m === mode);
+  });
+}
+
+// ── File handling ──
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) setFile(f);
+}
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.add('drag-over');
+}
+function handleDragLeave(e) {
+  document.getElementById('dropzone').classList.remove('drag-over');
+}
+function handleFileSelect(e) {
+  const f = e.target.files[0];
+  if (f) setFile(f);
+}
+function setFile(f) {
+  selectedFile = f;
+  const el = document.getElementById('file-selected');
+  el.textContent = f.name + ' (' + (f.size / 1024).toFixed(1) + ' KB)';
+  el.style.display = 'block';
+}
+
+// ── Result tabs ──
+function showRTab(tab) {
+  document.querySelectorAll('.rtab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.rtab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('rtab-' + tab).classList.add('active');
+  event.target.classList.add('active');
+  if (tab === 'history') loadHistory();
+}
+
+// ── Progress ──
+function setProgress(pct, title) {
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+  if (title) document.getElementById('progress-title').textContent = title;
+}
+function setStep(id, state) {
+  const el = document.getElementById('step-' + id);
+  if (el) { el.className = 'step-badge ' + state; }
+}
+
+// ── Submit ──
+async function submitAnalysis() {
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('results-wrap').style.display = 'none';
+  setProgress(10, 'Uploading sample...');
+  setStep('upload', 'active');
+
+  try {
+    let response, body;
+
+    if (currentMode === 'file' && selectedFile) {
+      const fd = new FormData();
+      fd.append('file', selectedFile);
+      fd.append('provider', selectedProvider);
+      fd.append('env', document.getElementById('opt-env').value);
+      fd.append('timeout', document.getElementById('opt-timeout').value);
+      fd.append('network', document.getElementById('opt-network').value);
+
+      setProgress(25, 'Uploading file...');
+      setStep('upload', 'done'); setStep('static', 'active');
+      response = await fetch('/api/sandbox/submit/multi', { method: 'POST', body: fd });
+
+    } else {
+      const data = {};
+      if (currentMode === 'url') data.url = document.getElementById('url-input').value;
+      if (currentMode === 'hash') data.hash = document.getElementById('hash-input').value;
+      data.provider = selectedProvider;
+      data.env = document.getElementById('opt-env').value;
+
+      setProgress(25, 'Submitting...');
+      response = await fetch('/api/sandbox/submit/multi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    }
+
+    setProgress(50, 'Analyzing sample...');
+    setStep('static', 'done'); setStep('dynamic', 'active');
+
+    const result = await response.json();
+    currentResult = result;
+
+    setProgress(75, 'Processing results...');
+    setStep('dynamic', 'done'); setStep('network', 'done');
+    setStep('mitre', 'active');
+
+    await new Promise(r => setTimeout(r, 500));
+    setProgress(90, 'Generating report...');
+    setStep('mitre', 'done'); setStep('report', 'active');
+
+    await new Promise(r => setTimeout(r, 300));
+    setProgress(100, 'Complete');
+    setStep('report', 'done');
+
+    await new Promise(r => setTimeout(r, 400));
+    document.getElementById('progress-wrap').style.display = 'none';
+    renderResults(result);
+
+  } catch(e) {
+    document.getElementById('progress-wrap').style.display = 'none';
+    alert('Submission failed: ' + e.message);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fas fa-play"></i> Detonate Sample';
+}
+
+// ── Render results ──
+function renderResults(r) {
+  document.getElementById('results-wrap').style.display = 'block';
+
+  const verdict = r.verdict || (r.score >= 70 ? 'MALICIOUS' : r.score >= 40 ? 'SUSPICIOUS' : r.score > 0 ? 'CLEAN' : 'UNKNOWN');
+  const score = r.score || 0;
+  const banner = document.getElementById('verdict-banner');
+  banner.className = 'verdict-banner ' + verdict;
+  document.getElementById('verdict-score').textContent = score || '--';
+  document.getElementById('verdict-label').textContent = verdict;
+
+  const prov = r.provider || selectedProvider;
+  const provLabels = { hybrid_analysis: '🔬 Hybrid Analysis', anyrun: '▶️ Any.run', cape: '🦅 CAPE' };
+  document.getElementById('verdict-meta').textContent =
+    (r.filename || r.url || r.hash || '') + ' · ' + (r.file_type || '') + ' · via ' + (provLabels[prov] || prov);
+
+  const provClass = { hybrid_analysis: 'hybrid', anyrun: 'anyrun', cape: 'cape' };
+  document.getElementById('verdict-provider').innerHTML =
+    `<span class="provider-badge ${provClass[prov] || ''}">${provLabels[prov] || prov}</span>`;
+
+  if (r.report_url) {
+    const link = document.getElementById('report-link');
+    link.href = r.report_url; link.style.display = 'inline-flex';
+  }
+
+  // Info grid
+  const ig = document.getElementById('info-grid');
+  ig.innerHTML = [
+    ['SHA256', r.sha256 || '--'],
+    ['MD5', r.md5 || '--'],
+    ['File Type', r.file_type || '--'],
+    ['File Size', r.file_size ? (r.file_size / 1024).toFixed(1) + ' KB' : '--'],
+    ['Environment', r.environment || '--'],
+    ['AV Detect', r.av_detect != null ? r.av_detect + '%' : '--'],
+    ['Family', r.vx_family || '--'],
+    ['Auto-imported IOCs', r.auto_imported_iocs || 0],
+  ].map(([label, value]) => `
+    <div class="info-card">
+      <div class="ic-label">${label}</div>
+      <div class="ic-value">${value}</div>
+    </div>`).join('');
+
+  // Network IOCs
+  const iocs = (r.extracted_iocs || []).concat(
+    Object.values(r.network || {}).flat().filter(v => typeof v === 'string').map(v => ({value:v, type:'network', confidence:75}))
+  );
+  const ntbody = document.getElementById('network-tbody');
+  if (iocs.length) {
+    ntbody.innerHTML = iocs.map(i => `
+      <tr><td><span style="font-size:.72rem;padding:2px 7px;border-radius:4px;background:var(--bg4);border:1px solid var(--border)">${i.type||'?'}</span></td>
+      <td>${i.value||i}</td>
+      <td>${i.confidence ? i.confidence + '%' : '--'}</td></tr>`).join('');
+  }
+
+  // MITRE
+  const mitreCon = document.getElementById('mitre-container');
+  const techs = r.mitre_techniques || [];
+  if (techs.length) {
+    mitreCon.innerHTML = techs.map(t =>
+      `<span class="mitre-badge"><i class="fas fa-crosshairs"></i>${t.technique_id || t} ${t.name ? '· ' + t.name : ''}</span>`
+    ).join('');
+  } else {
+    mitreCon.innerHTML = '<div class="empty-state"><i class="fas fa-shield-alt"></i>No MITRE techniques mapped</div>';
+  }
+
+  // Signatures
+  const sigsCon = document.getElementById('sigs-container');
+  const sigs = r.signatures || [];
+  if (sigs.length) {
+    sigsCon.innerHTML = sigs.map(s => `
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:.75rem 1rem;margin-bottom:.5rem;font-size:.85rem;color:var(--text)">
+        <i class="fas fa-exclamation-triangle" style="color:var(--yellow);margin-right:.5rem"></i>${s}
+      </div>`).join('');
+  } else {
+    sigsCon.innerHTML = '<div class="empty-state"><i class="fas fa-check-circle"></i>No suspicious signatures detected</div>';
+  }
+
+  // Static analysis
+  const staticCon = document.getElementById('static-container');
+  const sa = r.static_analysis || {};
+  if (Object.keys(sa).length > 0) {
+    staticCon.innerHTML = `<pre style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:1rem;font-size:.78rem;color:var(--text2);overflow:auto;max-height:400px">${JSON.stringify(sa, null, 2)}</pre>`;
+  }
+
+  document.getElementById('results-wrap').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+// ── History ──
+async function loadHistory() {
+  try {
+    const r = await fetch('/api/sandbox/history');
+    const data = await r.json();
+    const tbody = document.getElementById('history-tbody');
+    const rows = data.history || data || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text2);padding:2rem">No scan history yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(row => `
+      <tr class="history-row">
+        <td>${row.filename || '--'}</td>
+        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis">${(row.file_hash||'').substring(0,16)}...</td>
+        <td><span class="verdict-pill ${row.verdict||'UNKNOWN'}">${row.verdict||'UNKNOWN'}</span></td>
+        <td>${row.score ?? '--'}</td>
+        <td>${row.provider || '--'}</td>
+        <td style="color:var(--text2)">${row.created_at ? row.created_at.substring(0,16) : '--'}</td>
+      </tr>`).join('');
+  } catch(e) {}
+}
+
+// ── Load provider status ──
+async function loadProviderStatus() {
+  try {
+    const r = await fetch('/api/sandbox/providers');
+    const data = await r.json();
+    let configuredCount = 0;
+
+    for (const [key, info] of Object.entries(data)) {
+      const statusEl = document.getElementById('pstatus-' + key);
+      if (!statusEl) continue;
+      if (info.configured) {
+        configuredCount++;
+        statusEl.className = 'prov-status ok';
+        statusEl.innerHTML = '<i class="fas fa-circle" style="font-size:.5rem"></i> Connected';
+      } else {
+        statusEl.className = 'prov-status off';
+        statusEl.innerHTML = '<i class="fas fa-circle" style="font-size:.5rem"></i> Not configured';
+      }
+    }
+
+    document.getElementById('providers-loaded').textContent = configuredCount + ' provider(s) active';
+
+    // Auto-select first configured
+    for (const p of ['hybrid_analysis', 'anyrun', 'cape']) {
+      if (data[p]?.configured) {
+        const card = document.getElementById('pcard-' + p);
+        if (card) { selectProvider(p, card); break; }
+      }
+    }
+  } catch(e) {
+    document.getElementById('providers-loaded').textContent = 'Provider check failed';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadProviderStatus();
+  loadHistory();
+});
+</script>
+{% endblock %}

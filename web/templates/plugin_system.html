@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% block title %}Plugin System{% endblock %}
+{% block breadcrumb %}Plugin System — Extensible Intelligence Modules{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-puzzle-piece me-2" style="color:var(--accent)"></i>Plugin System</div>
+        <div class="page-desc">Install and run extensible intelligence modules — collectors, analyzers, exporters</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-secondary btn-sm" onclick="loadPlugins()"><i class="fas fa-sync me-1"></i>Refresh</button>
+        <button class="btn btn-secondary btn-sm" onclick="discoverPlugins()"><i class="fas fa-search me-1"></i>Discover</button>
+        <button class="btn btn-primary btn-sm" onclick="createTemplate()"><i class="fas fa-plus me-1"></i>Create Template</button>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Installed</div><div class="stat-card-icon"><i class="fas fa-puzzle-piece" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="pl-total">—</div>
+      <div class="stat-card-sub">plugins</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Enabled</div><div class="stat-card-icon"><i class="fas fa-toggle-on" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="pl-enabled">—</div>
+      <div class="stat-card-sub">active</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Total Runs</div><div class="stat-card-icon"><i class="fas fa-play" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="pl-runs">—</div>
+      <div class="stat-card-sub">executions</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Errors</div><div class="stat-card-icon"><i class="fas fa-exclamation-circle" style="color:var(--red)"></i></div></div>
+      <div class="stat-card-value" id="pl-errors">—</div>
+      <div class="stat-card-sub">run failures</div>
+      <div class="stat-card-bar red"></div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Plugin list -->
+    <div class="col-lg-7">
+      <div class="panel mb-3">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Installed Plugins</div>
+          <select class="form-select" id="pl-type-filter" style="width:140px;font-size:12px;padding:4px 8px;" onchange="filterPlugins()">
+            <option value="">All Types</option>
+            <option value="collector">Collector</option>
+            <option value="analyzer">Analyzer</option>
+            <option value="exporter">Exporter</option>
+            <option value="enricher">Enricher</option>
+            <option value="alerter">Alerter</option>
+          </select>
+        </div>
+        <div id="plugins-list" class="panel-body-flush">
+          <div class="text-center py-4"><span class="spinner-border"></span></div>
+        </div>
+      </div>
+
+      <!-- Plugin directory -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Plugin Directory</div></div>
+        <div class="panel-body" style="font-size:12px;">
+          <div class="code-block mb-2" style="font-size:11px;">/opt/vhunt/plugins/</div>
+          <div class="mb-2" style="color:var(--text2);">Each plugin is a directory containing:</div>
+          <div class="d-flex flex-column gap-1" style="color:var(--text2);">
+            <div><code style="color:var(--accent2);">plugin.json</code> — name, version, type, entry_point, config</div>
+            <div><code style="color:var(--accent2);">main.py</code> — implements <code>run(input, config)</code></div>
+            <div><code style="color:var(--accent2);">README.md</code> — documentation (optional)</div>
+          </div>
+          <div class="section-label mt-3">Plugin Types</div>
+          <div class="d-flex flex-wrap gap-1">
+            <span class="badge badge-info">collector</span>
+            <span class="badge badge-medium">analyzer</span>
+            <span class="badge badge-low">exporter</span>
+            <span class="badge badge-neutral">enricher</span>
+            <span class="badge badge-high">alerter</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: run panel + log -->
+    <div class="col-lg-5">
+      <!-- Run panel -->
+      <div class="panel mb-3">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Run Plugin</div></div>
+        <div class="panel-body">
+          <div class="mb-3">
+            <label class="form-label">Select Plugin</label>
+            <select class="form-select" id="run-plugin-select">
+              <option value="">Select plugin...</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Input Data (JSON, optional)</label>
+            <textarea class="form-control" id="run-input" rows="4" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" placeholder='{"target": "example.com", "mode": "passive"}'></textarea>
+          </div>
+          <button class="btn btn-primary w-100" onclick="runPlugin()"><i class="fas fa-play me-2"></i>Run Plugin</button>
+          <div id="run-result" class="mt-3" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- Run log -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Run Log</div>
+          <button class="btn btn-secondary btn-xs" onclick="loadRunLog()"><i class="fas fa-sync"></i></button>
+        </div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead><tr><th>PLUGIN</th><th>STATUS</th><th>DURATION</th><th>TIME</th></tr></thead>
+            <tbody id="run-log-tbody"><tr><td colspan="4" class="text-center text-muted py-3">No runs yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Plugin detail modal -->
+<div class="modal fade" id="pluginModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="plugin-modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);"></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="plugin-modal-body"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allPlugins = [];
+const typeColors = { collector:'badge-info', analyzer:'badge-medium', exporter:'badge-low', enricher:'badge-neutral', alerter:'badge-high' };
+
+async function loadPlugins() {
+  try {
+    const r = await fetch('/api/plugins', {credentials:'include'});
+    if(r.status===401||r.redirected){window.location='/';return;}
+    allPlugins = r.ok ? await r.json() : [];
+    updateStats();
+    filterPlugins();
+    updatePluginSelect();
+    loadRunLog();
+  } catch(e) {
+    document.getElementById('plugins-list').innerHTML = `<div class="alert alert-error m-3">${e.message}</div>`;
+  }
+}
+
+function updateStats() {
+  document.getElementById('pl-total').textContent = allPlugins.length;
+  document.getElementById('pl-enabled').textContent = allPlugins.filter(p => p.enabled).length;
+  document.getElementById('pl-runs').textContent = allPlugins.reduce((s, p) => s + (p.run_count || 0), 0);
+  document.getElementById('pl-errors').textContent = allPlugins.reduce((s, p) => s + (p.error_count || 0), 0);
+}
+
+function filterPlugins() {
+  const type = document.getElementById('pl-type-filter').value;
+  const filtered = type ? allPlugins.filter(p => p.plugin_type === type) : allPlugins;
+  renderPlugins(filtered);
+}
+
+function renderPlugins(plugins) {
+  const list = document.getElementById('plugins-list');
+  if (!plugins.length) {
+    list.innerHTML = `
+      <div class="text-center py-5">
+        <div class="text-muted mb-2" style="font-size:13px;">No plugins installed</div>
+        <div class="text-dim" style="font-size:12px;">Plugins directory: /opt/vhunt/plugins/</div>
+      </div>`;
+    return;
+  }
+  list.innerHTML = plugins.map(p => `
+    <div class="d-flex align-items-start gap-3 p-3 border-bottom" style="border-color:var(--border)!important;">
+      <div style="width:36px;height:36px;background:rgba(255,69,0,0.1);border:1px solid rgba(255,69,0,0.2);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <i class="fas fa-puzzle-piece" style="color:var(--accent);font-size:14px;"></i>
+      </div>
+      <div style="flex:1;">
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span style="font-size:13px;font-weight:600;color:${p.enabled ? 'var(--text)' : 'var(--text3)'};">${esc(p.name)}</span>
+          <span class="badge ${typeColors[p.plugin_type] || 'badge-neutral'}">${p.plugin_type || 'custom'}</span>
+          <span class="badge badge-neutral" style="font-size:9px;">v${p.version || '1.0'}</span>
+          ${!p.enabled ? '<span class="badge badge-neutral">Disabled</span>' : ''}
+        </div>
+        <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">${esc(p.description || 'No description')}</div>
+        <div style="font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace;">
+          Runs: ${p.run_count || 0} · Errors: ${p.error_count || 0} · Last: ${esc((p.last_run || 'Never').substring(0, 16).replace('T', ' '))}
+        </div>
+      </div>
+      <div class="d-flex gap-1">
+        <button class="btn btn-primary btn-xs" onclick="quickRun('${esc(p.name)}')"><i class="fas fa-play"></i></button>
+        <button class="btn btn-secondary btn-xs" onclick="viewPlugin('${esc(p.name)}')"><i class="fas fa-info"></i></button>
+        <button class="btn ${p.enabled ? 'btn-danger' : 'btn-success'} btn-xs" onclick="togglePlugin('${esc(p.name)}',${p.enabled})">
+          <i class="fas fa-${p.enabled ? 'pause' : 'play'}"></i>
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+function updatePluginSelect() {
+  const sel = document.getElementById('run-plugin-select');
+  sel.innerHTML = '<option value="">Select plugin...</option>' +
+    allPlugins.filter(p => p.enabled).map(p =>
+      `<option value="${esc(p.name)}">${esc(p.name)} (${p.plugin_type || 'custom'})</option>`
+    ).join('');
+}
+
+function quickRun(name) {
+  document.getElementById('run-plugin-select').value = name;
+  runPlugin();
+}
+
+async function runPlugin() {
+  const name = document.getElementById('run-plugin-select').value;
+  if (!name) { alert('Select a plugin'); return; }
+  const inputRaw = document.getElementById('run-input').value.trim();
+  let inputData = {};
+  if (inputRaw) {
+    try { inputData = JSON.parse(inputRaw); }
+    catch(e) { alert('Invalid JSON: ' + e.message); return; }
+  }
+  const resultDiv = document.getElementById('run-result');
+  resultDiv.style.display = 'block';
+  resultDiv.innerHTML = '<div class="text-center py-2"><span class="spinner-border" style="width:14px;height:14px;"></span> Running...</div>';
+  try {
+    const r = await fetch('/api/plugins/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plugin_name: name, input: inputData })
+    });
+    const data = await r.json();
+    const ok = data.status === 'success';
+    resultDiv.innerHTML = `
+      <div class="p-3 mb-2" style="background:${ok ? 'rgba(34,197,94,0.08)' : 'rgba(255,51,51,0.08)'};border:1px solid ${ok ? 'rgba(34,197,94,0.2)' : 'rgba(255,51,51,0.2)'};border-radius:7px;">
+        <div style="font-size:13px;font-weight:600;color:${ok ? 'var(--green)' : 'var(--red)'};">
+          <i class="fas fa-${ok ? 'check-circle' : 'times-circle'} me-2"></i>${ok ? 'SUCCESS' : 'ERROR'} — ${data.duration_ms || 0}ms
+        </div>
+        ${data.error ? `<div style="font-size:12px;color:var(--red);margin-top:4px;">${esc(data.error)}</div>` : ''}
+      </div>
+      ${data.result ? `<div class="code-block" style="font-size:11px;max-height:200px;overflow-y:auto;">${esc(JSON.stringify(data.result, null, 2))}</div>` : ''}`;
+    loadPlugins();
+  } catch(e) {
+    resultDiv.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function viewPlugin(name) {
+  const p = allPlugins.find(x => x.name === name);
+  if (!p) return;
+  document.getElementById('plugin-modal-title').textContent = p.name;
+  document.getElementById('plugin-modal-body').innerHTML = `
+    <div class="row g-3">
+      <div class="col-md-6">
+        <table class="table data-table mb-0">
+          <tbody>
+            <tr><td class="text-muted" style="width:40%;">Name</td><td style="font-family:'JetBrains Mono',monospace;">${esc(p.name)}</td></tr>
+            <tr><td class="text-muted">Type</td><td><span class="badge ${typeColors[p.plugin_type]||'badge-neutral'}">${p.plugin_type}</span></td></tr>
+            <tr><td class="text-muted">Version</td><td>v${esc(p.version || '1.0')}</td></tr>
+            <tr><td class="text-muted">Author</td><td>${esc(p.author || '—')}</td></tr>
+            <tr><td class="text-muted">Entry Point</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px;">${esc(p.entry_point || 'main.py')}</td></tr>
+            <tr><td class="text-muted">Status</td><td><span class="badge ${p.enabled ? 'badge-low' : 'badge-neutral'}">${p.enabled ? 'Enabled' : 'Disabled'}</span></td></tr>
+            <tr><td class="text-muted">Run Count</td><td style="font-family:'JetBrains Mono',monospace;">${p.run_count || 0}</td></tr>
+            <tr><td class="text-muted">Error Count</td><td style="font-family:'JetBrains Mono',monospace;color:${p.error_count > 0 ? 'var(--red)' : 'var(--text2)'};">${p.error_count || 0}</td></tr>
+            <tr><td class="text-muted">Last Run</td><td style="font-size:11px;">${esc((p.last_run||'Never').substring(0,16).replace('T',' '))}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col-md-6">
+        ${p.description ? `<div class="section-label">Description</div><div style="font-size:13px;color:var(--text2);margin-bottom:12px;">${esc(p.description)}</div>` : ''}
+        ${p.config ? `<div class="section-label">Configuration</div><div class="code-block" style="font-size:11px;">${esc(JSON.stringify(JSON.parse(p.config||'{}'), null, 2))}</div>` : ''}
+      </div>
+    </div>`;
+  new bootstrap.Modal(document.getElementById('pluginModal')).show();
+}
+
+async function togglePlugin(name, enabled) {
+  try {
+    await fetch(`/api/plugins/${encodeURIComponent(name)}/toggle`, { method: 'POST' });
+    loadPlugins();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function discoverPlugins() {
+  try {
+    const r = await fetch('/api/plugins/discover', {method:'POST', credentials:'include'});
+    const data = await r.json();
+    const count = data.discovered || 0;
+    alert('Discovery complete — ' + count + ' plugins found.');
+    loadPlugins();
+  } catch(e) { console.error('Discover error:', e); }
+}
+
+async function createTemplate() {
+  const name = prompt('Enter plugin name (lowercase, underscores only):');
+  if (!name) return;
+  if (!/^[a-z0-9_]+$/.test(name)) { alert('Invalid name. Use lowercase letters, numbers, underscores only.'); return; }
+  try {
+    const r = await fetch('/api/plugins/create-example', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: name})});
+    const data = await r.json();
+    if(data.status === 'created') {
+      alert('Plugin template created at:\n' + data.path + '\n\nEdit main.py to implement your collector logic.');
+      loadPlugins();
+    } else {
+      alert('Error: ' + (data.error || 'Unknown error'));
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+async function _unused() { if(false) {
+    }
+}
+
+async function loadRunLog() {
+  try {
+    const r = await fetch('/api/plugins/log?limit=20', {credentials:'include'});
+    const logs = r.ok ? await r.json() : [];
+    const tbody = document.getElementById('run-log-tbody');
+    tbody.innerHTML = logs.map(l => `
+      <tr>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent2);">${esc(l.plugin_name)}</td>
+        <td><span class="badge ${l.status === 'success' ? 'badge-low' : 'badge-critical'}">${l.status}</span></td>
+        <td class="mono-cell" style="font-size:11px;">${l.duration_ms || 0}ms</td>
+        <td class="text-dim mono" style="font-size:11px;">${esc((l.run_at || '').substring(0, 16).replace('T', ' '))}</td>
+      </tr>`).join('') || '<tr><td colspan="4" class="text-center text-muted py-3">No runs yet</td></tr>';
+  } catch(e) {}
+}
+
+function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+document.addEventListener('DOMContentLoaded', loadPlugins);
+</script>
+{% endblock %}

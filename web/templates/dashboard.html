@@ -1,0 +1,857 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  .dash-card {
+    background: #1a1a1e;
+    border: 1px solid #2a2a30;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .dash-card-head {
+    padding: 15px 20px;
+    border-bottom: 1px solid #2a2a30;
+    background: #202025;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dash-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #e8e8ec;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dash-card-title .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dash-card-link {
+    font-size: 11.5px;
+    color: #ff6b35;
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .dash-card-link:hover { color: #ff4500; }
+
+  /* Stat card */
+  .stat-tile {
+    background: #1a1a1e;
+    border: 1px solid #2a2a30;
+    border-radius: 12px;
+    padding: 22px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  .stat-tile:hover { border-color: #353540; transform: translateY(-1px); }
+  .stat-tile-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .stat-tile-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #4a4a5a;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 14px;
+  }
+  .stat-tile-value {
+    font-size: 36px;
+    font-weight: 700;
+    color: #e8e8ec;
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1;
+    letter-spacing: -1.5px;
+  }
+  .stat-tile-sub {
+    font-size: 12px;
+    color: #8e8e9e;
+    margin-top: 10px;
+    line-height: 1.4;
+  }
+  .stat-tile-icon {
+    position: absolute;
+    bottom: 18px; right: 18px;
+    font-size: 28px;
+    opacity: 0.07;
+  }
+
+  /* Activity item */
+  .activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid #2a2a30;
+    transition: background 0.1s;
+  }
+  .activity-item:hover { background: rgba(255,255,255,0.02); }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-avatar {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .activity-body { flex: 1; min-width: 0; }
+  .activity-title {
+    font-size: 12.5px;
+    color: #e8e8ec;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .activity-title a { color: #ff6b35; text-decoration: none; }
+  .activity-title a:hover { text-decoration: underline; }
+  .activity-meta {
+    font-size: 11px;
+    color: #4a4a5a;
+    margin-top: 3px;
+  }
+
+  /* News item */
+  .news-item {
+    padding: 13px 20px;
+    border-bottom: 1px solid #2a2a30;
+    transition: background 0.1s;
+    cursor: pointer;
+  }
+  .news-item:hover { background: rgba(255,255,255,0.02); }
+  .news-item:last-child { border-bottom: none; }
+  .news-source {
+    font-size: 10px;
+    font-weight: 700;
+    color: #ff6b35;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .news-source::before {
+    content: '';
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: #ff6b35;
+    flex-shrink: 0;
+  }
+  .news-title {
+    font-size: 12.5px;
+    color: #e8e8ec;
+    line-height: 1.45;
+    font-weight: 500;
+  }
+  .news-date {
+    font-size: 10.5px;
+    color: #4a4a5a;
+    margin-top: 4px;
+  }
+
+  /* CVE item */
+  .cve-item {
+    padding: 13px 20px;
+    border-bottom: 1px solid #2a2a30;
+    transition: background 0.1s;
+  }
+  .cve-item:hover { background: rgba(255,255,255,0.02); }
+  .cve-item:last-child { border-bottom: none; }
+
+  /* Quick action */
+  .quick-action {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    background: #202025;
+    border: 1px solid #2a2a30;
+    border-radius: 8px;
+    color: #8e8e9e;
+    text-decoration: none;
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .quick-action:hover {
+    background: rgba(255,69,0,0.08);
+    border-color: rgba(255,69,0,0.3);
+    color: #e8e8ec;
+  }
+  .quick-action .qa-icon {
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Page Header ── -->
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+  <div>
+    <h1 style="font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2">Threat Intelligence Overview</h1>
+    <p style="font-size:12.5px;color:#8e8e9e;margin:5px 0 0">V Hunt CTI Platform · Real-time threat monitoring · 6-AI Provider Swarm</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <div id="dashClock" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#4a4a5a;background:#1a1a1e;border:1px solid #2a2a30;padding:6px 12px;border-radius:6px"></div>
+    <a href="/threat-reporting" style="display:inline-flex;align-items:center;gap:7px;padding:8px 18px;background:#ff4500;color:#fff;border-radius:7px;font-size:13px;font-weight:600;text-decoration:none;transition:background 0.15s" onmouseover="this.style.background='#ff6b35'" onmouseout="this.style.background='#ff4500'">
+      📊 Generate CTI Report
+    </a>
+  </div>
+</div>
+
+<!-- ── Stat Tiles Row 1 ── -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px">
+
+  <div class="stat-tile">
+    <div class="stat-tile-bar" style="background:linear-gradient(90deg,#ff4500,#ff8c00)"></div>
+    <div class="stat-tile-label">Total IOCs</div>
+    <div class="stat-tile-value">{{ "{:,}".format(stats.iocs or 0) }}</div>
+    <div class="stat-tile-sub">Indicators of Compromise</div>
+    <div class="stat-tile-icon">◎</div>
+  </div>
+
+  <div class="stat-tile">
+    <div class="stat-tile-bar" style="background:linear-gradient(90deg,#dc2626,#ff5555)"></div>
+    <div class="stat-tile-label">CVEs Tracked</div>
+    <div class="stat-tile-value">{{ "{:,}".format(stats.vulns or 0) }}</div>
+    <div class="stat-tile-sub">
+      <span style="color:#ff5555">{{ stats.critical_cves or 0 }} Critical</span>
+      &nbsp;·&nbsp;
+      <span style="color:#ff8c00">{{ stats.exploited or 0 }} In Wild</span>
+    </div>
+    <div class="stat-tile-icon">⚠</div>
+  </div>
+
+  <div class="stat-tile">
+    <div class="stat-tile-bar" style="background:linear-gradient(90deg,#7c3aed,#a855f7)"></div>
+    <div class="stat-tile-label">AI Predictions</div>
+    <div class="stat-tile-value">{{ stats.predictions or 0 }}</div>
+    <div class="stat-tile-sub">Attack patterns predicted</div>
+    <div class="stat-tile-icon">⬡</div>
+  </div>
+
+  <div class="stat-tile" style="border-color:rgba(255,69,0,0.25)">
+    <div class="stat-tile-bar" style="background:linear-gradient(90deg,#ff4500,#ff6b35)"></div>
+    <div class="stat-tile-label" style="color:#ff6b35">Mutation Variants</div>
+    <div class="stat-tile-value" style="color:#ff6b35">{{ stats.mutation_variants or 0 }}</div>
+    <div class="stat-tile-sub">{{ stats.mutation_seeds or 0 }} seeds · {{ stats.high_novelty or 0 }} high-novelty</div>
+    <div class="stat-tile-icon" style="opacity:0.15">⬡</div>
+  </div>
+
+</div>
+
+<!-- ── Stat Tiles Row 2 ── -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px">
+  {% for icon, label, val, color in [
+    ('🎯', 'Threat Actors',    stats.threat_actors or 0,    '#22c55e'),
+    ('◈',  'MITRE Techniques', stats.mitre_techniques or 0, '#3b82f6'),
+    ('🔵', 'Campaigns',        stats.campaigns or 0,        '#f59e0b'),
+    ('⚡', 'Sigma Rules',      stats.sigma_rules or 0,      '#ff4500')
+  ] %}
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:16px 18px;display:flex;align-items:center;gap:14px;transition:border-color 0.2s" onmouseover="this.style.borderColor='#353540'" onmouseout="this.style.borderColor='#2a2a30'">
+    <div style="width:40px;height:40px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;background:rgba(255,255,255,0.04);border:1px solid #2a2a30">{{ icon }}</div>
+    <div>
+      <div style="font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:3px">{{ label }}</div>
+      <div style="font-size:22px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1">{{ "{:,}".format(val) }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- ── Charts Row ── -->
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px">
+
+  <!-- IOC Trend Chart -->
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <div class="dash-card-title">
+        <span class="dot" style="background:#ff4500"></span>
+        IOC Collection Trend
+      </div>
+      <span style="font-size:10.5px;color:#4a4a5a">Last 14 days</span>
+    </div>
+    <div style="padding:16px 20px">
+      <canvas id="iocTrendChart" height="120"></canvas>
+    </div>
+  </div>
+
+  <!-- IOC Type Breakdown -->
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <div class="dash-card-title">
+        <span class="dot" style="background:#f59e0b"></span>
+        IOC Type Breakdown
+      </div>
+      <a href="/iocs" class="dash-card-link">View all</a>
+    </div>
+    <div style="padding:16px 20px">
+      <canvas id="iocTypeChart" height="120"></canvas>
+    </div>
+  </div>
+
+  <!-- Mini World Threat Map -->
+  <div class="dash-card" style="overflow:hidden">
+    <div class="dash-card-head">
+      <div class="dash-card-title">
+        <span class="dot" style="background:#ff4500;animation:pulse-dot 2s infinite"></span>
+        Global Threat Map
+      </div>
+      <a href="/heatmap" class="dash-card-link">Full Map →</a>
+    </div>
+    <div style="position:relative;background:#0a0a10">
+      <svg id="mini-map-svg" viewBox="0 0 960 500" style="width:100%;height:200px;display:block"></svg>
+      <div id="mini-map-overlay" style="position:absolute;bottom:8px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+    <div id="mini-top-threats" style="padding:0"></div>
+  </div>
+  <style>
+  @keyframes pulse-dot{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(255,69,0,0.4)}50%{opacity:0.8;box-shadow:0 0 0 4px rgba(255,69,0,0)}}
+  </style>
+
+</div>
+
+<!-- ── Main Content Row ── -->
+<div style="display:grid;grid-template-columns:1fr 1fr 360px;gap:16px;margin-bottom:20px">
+
+  <!-- Top Vulnerabilities -->
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <div class="dash-card-title">
+        <span class="dot" style="background:#ff5555"></span>
+        Top Vulnerabilities
+      </div>
+      <a href="/vulnerabilities" class="dash-card-link">View all</a>
+    </div>
+    <div>
+      {% for v in top_vulns %}
+      <div class="cve-item">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12.5px;color:#ff6b35;font-weight:600">{{ v.cve_id or '' }}</span>
+          {% set sev = (v.severity or 'UNKNOWN')|upper %}
+          <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;font-family:'JetBrains Mono',monospace;
+            {% if sev=='CRITICAL' %}background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)
+            {% elif sev=='HIGH' %}background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)
+            {% elif sev=='MEDIUM' %}background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)
+            {% else %}background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2){% endif %}">
+            {{ sev }}
+          </span>
+        </div>
+        <div style="font-size:12px;color:#8e8e9e;margin-bottom:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (v.title or v.description or '')[:58] }}</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="flex:1;background:#0e0e10;border-radius:3px;height:5px;overflow:hidden">
+            <div style="height:100%;border-radius:3px;width:{{ ((v.cvss_score or 0)/10*100)|int }}%;background:{% if (v.cvss_score or 0)>=9 %}#ff5555{% elif (v.cvss_score or 0)>=7 %}#ff6b35{% else %}#f59e0b{% endif %}"></div>
+          </div>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8e8e9e;flex-shrink:0;min-width:28px">{{ v.cvss_score or '?' }}</span>
+          {% if v.in_wild %}<span style="font-size:10px;color:#ff5555;font-weight:600">● Wild</span>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div style="padding:40px;text-align:center;color:#4a4a5a;font-size:13px">No CVEs yet</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- AI Predictions -->
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <div class="dash-card-title">
+        <span class="dot" style="background:#a855f7"></span>
+        AI Predictions
+      </div>
+      <a href="/predictions" class="dash-card-link">View all</a>
+    </div>
+    <div>
+      {% for pred in recent_preds %}
+      <div style="padding:14px 20px;border-bottom:1px solid #2a2a30;transition:background 0.1s" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px">
+          <div style="font-size:13px;font-weight:600;color:#e8e8ec;line-height:1.3">{{ pred.title or 'Prediction' }}</div>
+          {% set lvl = (pred.prediction_type or 'MEDIUM')|upper %}
+          <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;white-space:nowrap;flex-shrink:0;font-family:'JetBrains Mono',monospace;
+            {% if lvl=='CRITICAL' %}background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)
+            {% elif lvl=='HIGH' %}background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)
+            {% else %}background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2){% endif %}">
+            {{ lvl }}
+          </span>
+        </div>
+        <div style="font-size:12px;color:#8e8e9e;line-height:1.5;margin-bottom:7px">{{ (pred.reasoning or '')[:120] }}{% if (pred.reasoning or '')|length > 120 %}...{% endif %}</div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <span style="font-size:11px;color:#4a4a5a">Confidence: <span style="color:#22c55e;font-weight:600">{{ pred.confidence or 0 }}%</span></span>
+          <span style="font-size:11px;color:#4a4a5a">{{ (pred.generated_at or '')[:10] }}</span>
+        </div>
+      </div>
+      {% else %}
+      <div style="padding:40px;text-align:center">
+        <div style="font-size:13px;color:#4a4a5a;margin-bottom:12px">No predictions yet</div>
+        <a href="/predictions" style="font-size:12px;color:#ff6b35;text-decoration:none">Generate predictions →</a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <div class="dash-card-title">
+        <span class="dot" style="background:#22c55e;animation:blink 2s infinite"></span>
+        Recent Activity
+      </div>
+    </div>
+    <div id="activityFeed">
+      <div style="padding:30px;text-align:center"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Bottom Row ── -->
+<div style="display:grid;grid-template-columns:1fr 380px;gap:16px">
+
+  <!-- Relevant News -->
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <div class="dash-card-title">
+        <span class="dot" style="background:#3b82f6"></span>
+        Relevant Threat News
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button onclick="fetchLiveNews()" style="font-size:11.5px;color:#ff6b35;background:none;border:none;cursor:pointer;font-weight:500;font-family:'Inter',sans-serif;padding:0">↻ Refresh</button>
+        <a href="/news" class="dash-card-link">All news</a>
+      </div>
+    </div>
+    <div id="newsFeed" style="display:grid;grid-template-columns:1fr 1fr;max-height:320px;overflow-y:auto">
+      {% for item in recent_news %}
+      <div class="news-item" onclick="window.open('{{ item.url or '#' }}','_blank')">
+        <div class="news-source">{{ item.source or 'Unknown' }}</div>
+        <div class="news-title">{{ item.title or '' }}</div>
+        <div class="news-date">{{ (item.fetched_at or '')[:10] }}</div>
+      </div>
+      {% else %}
+      <div style="padding:40px;text-align:center;color:#4a4a5a;font-size:13px;grid-column:span 2">Click ↻ Refresh to load news</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <div class="dash-card-title">
+        <span class="dot" style="background:#ff4500"></span>
+        Quick Actions
+      </div>
+    </div>
+    <div style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <a href="/ioc-lookup" class="quick-action">
+        <div class="qa-icon" style="background:rgba(255,69,0,0.1)">⊕</div> IOC Lookup
+      </a>
+      <a href="/predictions" class="quick-action">
+        <div class="qa-icon" style="background:rgba(168,85,247,0.1)">⬡</div> AI Predict
+      </a>
+      <a href="/threat-reporting" class="quick-action">
+        <div class="qa-icon" style="background:rgba(59,130,246,0.1)">📊</div> CTI Report
+      </a>
+      <a href="/mutation" class="quick-action">
+        <div class="qa-icon" style="background:rgba(255,69,0,0.1)">⬡</div> Mutation
+      </a>
+      <a href="/sigma" class="quick-action">
+        <div class="qa-icon" style="background:rgba(245,158,11,0.1)">⚡</div> Sigma Rules
+      </a>
+      <a href="/osint" class="quick-action">
+        <div class="qa-icon" style="background:rgba(34,197,94,0.1)">🕵️</div> OSINT
+      </a>
+      <a href="/stix" class="quick-action">
+        <div class="qa-icon" style="background:rgba(59,130,246,0.1)">🔷</div> STIX Export
+      </a>
+      <a href="/chat" class="quick-action">
+        <div class="qa-icon" style="background:rgba(168,85,247,0.1)">⬟</div> AI Chat
+      </a>
+    </div>
+
+    <!-- CVE severity mini chart -->
+    <div style="padding:0 16px 16px">
+      <div style="font-size:10.5px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:12px;padding-top:12px;border-top:1px solid #2a2a30">CVE Severity Distribution</div>
+      <canvas id="severityChart" height="90"></canvas>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Clock
+function dashTick() {
+  const el = document.getElementById('dashClock');
+  if (el) el.textContent = new Date().toISOString().replace('T',' ').substring(0,19) + ' UTC';
+}
+dashTick(); setInterval(dashTick, 1000);
+
+// Chart defaults
+Chart.defaults.color = '#4a4a5a';
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.font.size = 11;
+
+const COLORS = ['#ff4500','#ff6b35','#f59e0b','#22c55e','#3b82f6','#a855f7','#06b6d4','#ec4899'];
+
+// IOC Trend Chart
+async function loadIocTrend() {
+  const r = await fetch('/api/charts/ioc-trend');
+  const data = await r.json();
+  if (!data.length) return;
+
+  // Fill missing days
+  const days = [], counts = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    const found = data.find(x => x.day === key);
+    days.push(key.slice(5));
+    counts.push(found ? found.cnt : 0);
+  }
+
+  new Chart(document.getElementById('iocTrendChart'), {
+    type: 'line',
+    data: {
+      labels: days,
+      datasets: [{
+        data: counts,
+        borderColor: '#ff4500',
+        backgroundColor: 'rgba(255,69,0,0.1)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 3,
+        pointBackgroundColor: '#ff4500',
+        pointBorderColor: '#1a1a1e',
+        pointBorderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#202025',
+        borderColor: '#2a2a30',
+        borderWidth: 1,
+        titleColor: '#8e8e9e',
+        bodyColor: '#e8e8ec',
+        callbacks: { title: i => i[0].label, label: i => ` ${i.raw} IOCs` }
+      }},
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { maxRotation: 0, color: '#4a4a5a' } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4a4a5a' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+// IOC Type Doughnut
+async function loadIocTypes() {
+  const r = await fetch('/api/charts/ioc-types');
+  const data = await r.json();
+  if (!data.length) return;
+  new Chart(document.getElementById('iocTypeChart'), {
+    type: 'doughnut',
+    data: {
+      labels: data.map(d => d.type.toUpperCase()),
+      datasets: [{ data: data.map(d => d.cnt), backgroundColor: COLORS, borderColor: '#1a1a1e', borderWidth: 3 }]
+    },
+    options: {
+      responsive: true,
+      cutout: '65%',
+      plugins: {
+        legend: { position: 'right', labels: { color: '#8e8e9e', font: { size: 11 }, padding: 12, boxWidth: 10, boxHeight: 10 } },
+        tooltip: {
+          backgroundColor: '#202025', borderColor: '#2a2a30', borderWidth: 1,
+          titleColor: '#8e8e9e', bodyColor: '#e8e8ec',
+        }
+      }
+    }
+  });
+}
+
+// Threat Actors Bar Chart
+async function loadActors() {
+  const r = await fetch('/api/charts/top-actors');
+  const data = await r.json();
+  if (!data.length) return;
+  new Chart(document.getElementById('actorChart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.actor.length > 14 ? d.actor.substring(0,14)+'...' : d.actor),
+      datasets: [{
+        data: data.map(d => d.cnt),
+        backgroundColor: data.map((_,i) => COLORS[i % COLORS.length] + '99'),
+        borderColor: data.map((_,i) => COLORS[i % COLORS.length]),
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, indexAxis: 'y',
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#202025', borderColor: '#2a2a30', borderWidth: 1,
+        titleColor: '#8e8e9e', bodyColor: '#e8e8ec',
+      }},
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4a4a5a' } },
+        y: { grid: { display: false }, ticks: { color: '#8e8e9e', font: { size: 10.5 } } }
+      }
+    }
+  });
+}
+
+// Severity Chart
+async function loadSeverity() {
+  const r = await fetch('/api/charts/severity-breakdown');
+  const data = await r.json();
+  if (!data.length) return;
+  const colorMap = { CRITICAL:'#ff5555', HIGH:'#ff6b35', MEDIUM:'#f59e0b', LOW:'#22c55e' };
+  new Chart(document.getElementById('severityChart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.severity || 'Unknown'),
+      datasets: [{
+        data: data.map(d => d.cnt),
+        backgroundColor: data.map(d => (colorMap[d.severity] || '#8e8e9e') + '88'),
+        borderColor: data.map(d => colorMap[d.severity] || '#8e8e9e'),
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#202025', borderColor: '#2a2a30', borderWidth: 1,
+        titleColor: '#8e8e9e', bodyColor: '#e8e8ec',
+      }},
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#8e8e9e', font: { size: 10 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4a4a5a' } }
+      }
+    }
+  });
+}
+
+// Activity Feed
+async function loadActivity() {
+  const el = document.getElementById('activityFeed');
+  try {
+    const r = await fetch('/api/charts/recent-activity');
+    const items = await r.json();
+    const icons = { ioc: { bg: 'rgba(255,69,0,0.15)', icon: '◎' }, cve: { bg: 'rgba(255,51,51,0.15)', icon: '⚠' }, news: { bg: 'rgba(59,130,246,0.15)', icon: '◉' } };
+    const labels = { ioc: 'New IOC detected', cve: 'CVE indexed', news: 'Threat news' };
+    if (!items.length) { el.innerHTML = '<div style="padding:30px;text-align:center;color:#4a4a5a;font-size:13px">No activity yet</div>'; return; }
+    el.innerHTML = items.map(item => {
+      const ic = icons[item.type] || icons.news;
+      const lb = labels[item.type] || 'Activity';
+      const title = (item.title || '').length > 38 ? item.title.substring(0,38)+'...' : (item.title||'');
+      const date = (item.created_at || '').substring(0,10);
+      return `<div class="activity-item">
+        <div class="activity-avatar" style="background:${ic.bg}">${ic.icon}</div>
+        <div class="activity-body">
+          <div class="activity-title">${lb}: <span style="color:#e8e8ec;font-weight:500">${title}</span></div>
+          <div class="activity-meta">${item.source || ''} · ${date}</div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    el.innerHTML = '<div style="padding:30px;text-align:center;color:#4a4a5a">Could not load</div>';
+  }
+}
+
+// Live News
+async function fetchLiveNews() {
+  const el = document.getElementById('newsFeed');
+  el.innerHTML = '<div style="padding:40px;text-align:center;grid-column:span 2"><div class="spinner"></div></div>';
+  try {
+    const r = await fetch('/api/news/live');
+    const data = await r.json();
+    if (data.items && data.items.length) {
+      el.innerHTML = data.items.slice(0,10).map(item => `
+        <div class="news-item" onclick="window.open('${item.url||'#'}','_blank')">
+          <div class="news-source">${item.source||'Unknown'}</div>
+          <div class="news-title">${item.title||''}</div>
+          <div class="news-date">${(item.published||'').substring(0,10)}</div>
+        </div>`).join('');
+    }
+  } catch(e) {}
+}
+
+// Load all charts
+loadIocTrend();
+loadIocTypes();
+loadActors();
+loadSeverity();
+loadActivity();
+
+// ── Mini World Threat Map ──────────────────────────────────────────────────────
+(function(){
+  const REGION_COUNTRIES = {
+    'North America':  ['USA','CAN','MEX'],
+    'Europe':         ['GBR','DEU','FRA','NLD','UKR','ITA','ESP','POL','SWE','NOR','CHE','BEL','AUT','PRT','CZE','HUN','ROU','DNK','FIN','GRC'],
+    'Asia Pacific':   ['CHN','JPN','KOR','AUS','NZL','IND','IDN','THA','MYS','SGP','VNM','PHL','BGD','PAK','LKA','TWN'],
+    'Middle East':    ['SAU','ARE','ISR','IRN','QAT','KWT','BHR','OMN','JOR','LBN','IRQ'],
+    'Asia':           ['CHN','JPN','KOR','IND','IDN','THA','MYS','SGP','VNM','PHL','BGD','PAK'],
+    'Latin America':  ['BRA','ARG','CHL','COL','PER','VEN','ECU','BOL'],
+    'Africa':         ['ZAF','NGA','KEN','EGY','ETH','GHA','TZA','DZA','MAR'],
+    'South Asia':     ['IND','PAK','BGD','LKA','NPL'],
+    'Southeast Asia': ['IDN','THA','MYS','SGP','VNM','PHL','MMR','KHM'],
+    'East Asia':      ['CHN','JPN','KOR','TWN','MNG'],
+    'Oceania':        ['AUS','NZL'],
+  };
+  const NAME_TO_ISO = {
+    'United States of America':'USA','United Kingdom':'GBR','Germany':'DEU',
+    'France':'FRA','Netherlands':'NLD','Ukraine':'UKR','Italy':'ITA','Spain':'ESP',
+    'Poland':'POL','Sweden':'SWE','Norway':'NOR','Switzerland':'CHE','Belgium':'BEL',
+    'Austria':'AUT','Portugal':'PRT','Czech Republic':'CZE','Czechia':'CZE',
+    'Hungary':'HUN','Romania':'ROU','Denmark':'DNK','Finland':'FIN','Greece':'GRC',
+    'Canada':'CAN','Mexico':'MEX','Brazil':'BRA','Argentina':'ARG','Chile':'CHL',
+    'Colombia':'COL','Peru':'PER','Venezuela':'VEN','China':'CHN','Japan':'JPN',
+    'South Korea':'KOR','Australia':'AUS','New Zealand':'NZL','India':'IND',
+    'Indonesia':'IDN','Thailand':'THA','Malaysia':'MYS','Singapore':'SGP',
+    'Vietnam':'VNM','Philippines':'PHL','Bangladesh':'BGD','Pakistan':'PAK',
+    'Sri Lanka':'LKA','Taiwan':'TWN','Mongolia':'MNG','Myanmar':'MMR',
+    'Saudi Arabia':'SAU','United Arab Emirates':'ARE','Israel':'ISR','Iran':'IRN',
+    'Qatar':'QAT','Kuwait':'KWT','Bahrain':'BHR','Oman':'OMN','Jordan':'JOR',
+    'Lebanon':'LBN','Iraq':'IRQ','Syria':'SYR','Yemen':'YEM',
+    'South Africa':'ZAF','Nigeria':'NGA','Kenya':'KEN','Egypt':'EGY',
+    'Ethiopia':'ETH','Ghana':'GHA','Tanzania':'TZA','Algeria':'DZA','Morocco':'MAR',
+    'Russia':'RUS','Turkey':'TUR',
+  };
+  function scoreColor(s){
+    if(s<=0)  return '#12121a';
+    if(s<20)  return '#1e1208';
+    if(s<40)  return '#3d2000';
+    if(s<60)  return '#7a2800';
+    if(s<80)  return '#c43c00';
+    if(s<95)  return '#ff4500';
+    return '#ff1111';
+  }
+  function badge(s){
+    if(s>=80) return ['CRITICAL','#ff3333'];
+    if(s>=60) return ['HIGH','#ff6b35'];
+    if(s>=40) return ['MEDIUM','#ffc107'];
+    if(s>0)   return ['LOW','#28a745'];
+    return ['--','#4a4a5a'];
+  }
+  function buildScores(matrix){
+    const scores={};
+    for(const [sec,regions] of Object.entries(matrix)){
+      for(const [region,data] of Object.entries(regions)){
+        const isos=REGION_COUNTRIES[region]||[];
+        const score=Math.round(data.normalized||data.score||0);
+        for(const iso of isos){
+          if(!scores[iso]||scores[iso].score<score)
+            scores[iso]={score,sector:sec,region,predictions:data.predictions||[]};
+        }
+      }
+    }
+    return scores;
+  }
+  function drawMiniMap(scores){
+    const svg=document.getElementById('mini-map-svg');
+    if(!svg||!window._miniGeoData) return;
+    // Use D3 if loaded, else skip
+    if(typeof d3==='undefined') return;
+    const sel=d3.select(svg);
+    sel.selectAll('*').remove();
+    const proj=d3.geoNaturalEarth1().scale(153).translate([480,250]);
+    const path=d3.geoPath().projection(proj);
+    sel.append('rect').attr('width',960).attr('height',500).attr('fill','#0a0a10');
+    const countries=topojson.feature(window._miniGeoData,window._miniGeoData.objects.countries);
+    sel.selectAll('path.mc')
+      .data(countries.features).enter()
+      .append('path').attr('class','mc')
+      .attr('d',path)
+      .attr('fill',d=>scoreColor(scores[NAME_TO_ISO[d.properties.name]]?.score||0))
+      .attr('stroke','#1a1a24').attr('stroke-width',0.4)
+      .style('cursor','pointer')
+      .on('mousemove',function(event,d){
+        const iso=NAME_TO_ISO[d.properties.name]||'';
+        const data=scores[iso];
+        const tt=document.getElementById('map-tooltip')||createTooltip();
+        tt.style.display='block';
+        tt.style.left=(event.clientX+10)+'px';
+        tt.style.top=(event.clientY-10)+'px';
+        const [lbl,col]=badge(data?.score||0);
+        tt.innerHTML=data
+          ?`<b style="color:#e8e8ec">${d.properties.name}</b><br><span style="color:${col};font-size:18px;font-weight:700">${data.score}</span> <span style="color:${col};font-size:10px">${lbl}</span><br><span style="color:#8e8e9e;font-size:11px">${data.sector}</span>`
+          :`<b style="color:#e8e8ec">${d.properties.name}</b><br><span style="color:#4a4a5a">No predictions</span>`;
+      })
+      .on('mouseleave',()=>{const tt=document.getElementById('map-tooltip');if(tt)tt.style.display='none';})
+      .on('click',()=>window.location='/heatmap');
+  }
+  function createTooltip(){
+    const tt=document.createElement('div');
+    tt.id='map-tooltip';
+    tt.style.cssText='position:fixed;pointer-events:none;background:#1a1a1e;border:1px solid #2a2a30;border-radius:8px;padding:10px 14px;font-size:12px;color:#e8e8ec;z-index:9999;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.5)';
+    document.body.appendChild(tt);
+    return tt;
+  }
+  function updateMiniTopThreats(scores){
+    const ISO_NAME={'USA':'United States','GBR':'UK','DEU':'Germany','FRA':'France',
+      'CHN':'China','IND':'India','RUS':'Russia','ISR':'Israel','IRN':'Iran',
+      'SAU':'Saudi Arabia','ARE':'UAE','JPN':'Japan','KOR':'S.Korea','AUS':'Australia'};
+    const el=document.getElementById('mini-top-threats');
+    if(!el) return;
+    const sorted=Object.entries(scores).sort((a,b)=>b[1].score-a[1].score).slice(0,5);
+    el.innerHTML=sorted.map(([iso,d])=>{
+      const [lbl,col]=badge(d.score);
+      return `<div style="padding:8px 14px;border-top:1px solid #1a1a1e;display:flex;align-items:center;gap:10px">
+        <div style="width:32px;height:32px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${col};background:rgba(${col==='#ff3333'?'255,51,51':col==='#ff6b35'?'255,107,53':col==='#ffc107'?'255,193,7':'40,167,69'},0.12);flex-shrink:0">${d.score}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:600;color:#e8e8ec">${ISO_NAME[iso]||iso}</div>
+          <div style="font-size:10px;color:#8e8e9e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.sector}</div>
+        </div>
+        <span style="font-size:9px;font-weight:700;color:${col}">${lbl}</span>
+      </div>`;
+    }).join('');
+  }
+  function loadMiniMap(){
+    fetch('/api/heatmap/data',{credentials:'include'})
+      .then(r=>r.json()).then(data=>{
+        const scores=buildScores(data.matrix||{});
+        drawMiniMap(scores);
+        updateMiniTopThreats(scores);
+      }).catch(()=>{});
+  }
+  // Load D3 + TopoJSON if not already present
+  function ensureLibs(cb){
+    if(typeof d3!=='undefined'&&typeof topojson!=='undefined'){cb();return;}
+    const s1=document.createElement('script');
+    s1.src='https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
+    s1.onload=()=>{
+      const s2=document.createElement('script');
+      s2.src='https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js';
+      s2.onload=cb;
+      document.head.appendChild(s2);
+    };
+    document.head.appendChild(s1);
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    ensureLibs(()=>{
+      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
+        .then(r=>r.json()).then(geo=>{
+          window._miniGeoData=geo;
+          loadMiniMap();
+          setInterval(loadMiniMap,60000);
+        });
+    });
+  });
+})();
+
+</script>
+{% endblock %}

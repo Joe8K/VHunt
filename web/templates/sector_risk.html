@@ -1,0 +1,357 @@
+{% extends "base.html" %}
+{% block title %}Sector Risk Dashboard{% endblock %}
+{% block breadcrumb %}Sector Risk — Industry Threat Intelligence{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-industry me-2" style="color:var(--accent)"></i>Sector Risk Dashboard</div>
+        <div class="page-desc">Real-time threat exposure by industry sector — IOC density, CVE targeting, ransomware hit rate</div>
+      </div>
+      <div class="d-flex gap-2">
+        <select class="form-select" id="sr-period" style="width:140px;" onchange="loadSectorRisk()">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="90">Last 90 days</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="loadSectorRisk()"><i class="fas fa-sync me-1"></i>Refresh</button>
+        <button class="btn btn-primary btn-sm" onclick="exportSectorRisk()"><i class="fas fa-download me-1"></i>Export</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top risk sectors -->
+  <div class="grid grid-4 mb-4" id="top-sectors-row">
+    <div class="stat-card"><div class="stat-card-top"><div class="stat-card-label">Highest Risk Sector</div></div><div class="stat-card-value" id="top-sector-1" style="font-size:16px;">—</div><div class="stat-card-sub" id="top-sector-1-score">loading...</div><div class="stat-card-bar red"></div></div>
+    <div class="stat-card"><div class="stat-card-top"><div class="stat-card-label">Most Targeted</div></div><div class="stat-card-value" id="top-sector-2" style="font-size:16px;">—</div><div class="stat-card-sub" id="top-sector-2-score">by ransomware</div><div class="stat-card-bar orange"></div></div>
+    <div class="stat-card"><div class="stat-card-top"><div class="stat-card-label">Most CVEs</div></div><div class="stat-card-value" id="top-sector-3" style="font-size:16px;">—</div><div class="stat-card-sub" id="top-sector-3-score">exploited in wild</div><div class="stat-card-bar yellow"></div></div>
+    <div class="stat-card"><div class="stat-card-top"><div class="stat-card-label">Fastest Growing</div></div><div class="stat-card-value" id="top-sector-4" style="font-size:16px;">—</div><div class="stat-card-sub" id="top-sector-4-score">threat increase</div><div class="stat-card-bar green"></div></div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Risk heatmap -->
+    <div class="col-lg-8">
+      <div class="panel mb-4">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Sector Risk Heatmap</div>
+          <div class="d-flex gap-2 align-items-center" style="font-size:11px;color:var(--text3);">
+            <span style="display:inline-block;width:12px;height:12px;background:rgba(34,197,94,0.3);border-radius:2px;"></span>Low
+            <span style="display:inline-block;width:12px;height:12px;background:rgba(255,165,0,0.5);border-radius:2px;"></span>Medium
+            <span style="display:inline-block;width:12px;height:12px;background:rgba(255,69,0,0.6);border-radius:2px;"></span>High
+            <span style="display:inline-block;width:12px;height:12px;background:rgba(255,51,51,0.8);border-radius:2px;"></span>Critical
+          </div>
+        </div>
+        <div class="panel-body" id="sector-heatmap">
+          <div class="text-center py-4"><span class="spinner-border"></span></div>
+        </div>
+      </div>
+
+      <!-- Sector detail table -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Sector Detail</div></div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead>
+              <tr><th>SECTOR</th><th>RISK SCORE</th><th>IOC COUNT</th><th>RANSOMWARE HITS</th><th>CVES</th><th>ACTORS</th><th>TREND</th></tr>
+            </thead>
+            <tbody id="sector-tbody">
+              <tr><td colspan="7" class="text-center py-4"><span class="spinner-border"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right panel -->
+    <div class="col-lg-4">
+      <!-- Sector selector -->
+      <div class="panel mb-3">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Sector Deep Dive</div></div>
+        <div class="panel-body">
+          <div class="mb-3">
+            <label class="form-label">Select Sector</label>
+            <select class="form-select" id="sector-select" onchange="loadSectorDetail()">
+              <option value="">Select a sector...</option>
+              <option value="finance">Finance & Banking</option>
+              <option value="healthcare">Healthcare</option>
+              <option value="government">Government</option>
+              <option value="energy">Energy & Utilities</option>
+              <option value="technology">Technology</option>
+              <option value="manufacturing">Manufacturing</option>
+              <option value="retail">Retail & E-commerce</option>
+              <option value="education">Education</option>
+              <option value="telecom">Telecommunications</option>
+              <option value="defense">Defense & Military</option>
+              <option value="transport">Transportation</option>
+              <option value="media">Media & Entertainment</option>
+            </select>
+          </div>
+          <div id="sector-detail-body">
+            <div class="text-center text-muted py-3" style="font-size:12px;">Select a sector to see detailed intelligence</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top threat actors by sector -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Top Actors by Sector</div></div>
+        <div class="panel-body" id="sector-actors-body">
+          <div class="text-center text-muted py-3" style="font-size:12px;">Loading...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Sector definitions with base risk profiles
+const SECTORS = [
+  { id:'finance',       name:'Finance & Banking',     icon:'fa-university',      base_risk:0.82 },
+  { id:'healthcare',    name:'Healthcare',             icon:'fa-heartbeat',       base_risk:0.78 },
+  { id:'government',    name:'Government',             icon:'fa-landmark',        base_risk:0.75 },
+  { id:'energy',        name:'Energy & Utilities',     icon:'fa-bolt',            base_risk:0.71 },
+  { id:'technology',    name:'Technology',             icon:'fa-microchip',       base_risk:0.68 },
+  { id:'manufacturing', name:'Manufacturing',          icon:'fa-industry',        base_risk:0.65 },
+  { id:'defense',       name:'Defense & Military',     icon:'fa-shield-alt',      base_risk:0.73 },
+  { id:'telecom',       name:'Telecommunications',     icon:'fa-broadcast-tower', base_risk:0.62 },
+  { id:'retail',        name:'Retail & E-commerce',    icon:'fa-shopping-cart',   base_risk:0.55 },
+  { id:'education',     name:'Education',              icon:'fa-graduation-cap',  base_risk:0.58 },
+  { id:'transport',     name:'Transportation',         icon:'fa-plane',           base_risk:0.60 },
+  { id:'media',         name:'Media & Entertainment',  icon:'fa-tv',              base_risk:0.48 },
+];
+
+let sectorData = [];
+
+async function loadSectorRisk() {
+  const days = document.getElementById('sr-period').value;
+
+  try {
+    // Pull real data from V Hunt DB
+    const [iocs, vulns, victims, predictions] = await Promise.all([
+      fetch('/api/iocs?limit=5000').then(r => r.ok ? r.json() : {iocs:[]}).catch(() => ({iocs:[]})),
+      fetch('/api/vulnerabilities?limit=1000').then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch('/api/darkweb/ransomware-victims?limit=1000').then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch('/api/predictions?limit=500').then(r => r.ok ? r.json() : []).catch(() => []),
+    ]);
+
+    const iocList   = iocs.iocs || iocs || [];
+    const vulnList  = Array.isArray(vulns) ? vulns : (vulns.vulnerabilities || []);
+    const victimList = Array.isArray(victims) ? victims : (victims.victims || []);
+    const predList  = Array.isArray(predictions) ? predictions : (predictions.predictions || []);
+
+    // Build sector risk scores from real data
+    sectorData = SECTORS.map(s => {
+      // Count IOCs tagged to this sector
+      const sectorIocs = iocList.filter(i =>
+        (i.tags || '').toLowerCase().includes(s.id) ||
+        (i.sector || '').toLowerCase().includes(s.id) ||
+        (i.description || '').toLowerCase().includes(s.name.toLowerCase().split(' ')[0])
+      ).length;
+
+      // Count ransomware victims in this sector
+      const rwHits = victimList.filter(v =>
+        (v.sector || v.industry || v.victim_sector || '').toLowerCase().includes(s.id) ||
+        (v.sector || v.industry || v.victim_sector || '').toLowerCase().includes(s.name.toLowerCase().split(' ')[0])
+      ).length;
+
+      // Count CVEs targeting this sector
+      const cveCount = vulnList.filter(v =>
+        (v.description || '').toLowerCase().includes(s.name.toLowerCase().split(' ')[0]) ||
+        (v.affected_systems || '').toLowerCase().includes(s.id)
+      ).length;
+
+      // Count predictions targeting this sector
+      const predCount = predList.filter(p =>
+        (p.target_sector || p.sector || '').toLowerCase().includes(s.id) ||
+        (p.description || '').toLowerCase().includes(s.name.toLowerCase().split(' ')[0])
+      ).length;
+
+      // Compute composite risk score
+      const rawScore = (
+        s.base_risk * 0.3 +
+        Math.min(sectorIocs / 50, 1) * 0.25 +
+        Math.min(rwHits / 20, 1) * 0.25 +
+        Math.min(cveCount / 30, 1) * 0.1 +
+        Math.min(predCount / 10, 1) * 0.1
+      );
+
+      const riskScore = Math.min(parseFloat(rawScore.toFixed(3)), 1.0);
+      const level = riskScore >= 0.75 ? 'critical' : riskScore >= 0.55 ? 'high' : riskScore >= 0.35 ? 'medium' : 'low';
+
+      return { ...s, risk_score: riskScore, level, ioc_count: sectorIocs, rw_hits: rwHits, cve_count: cveCount, pred_count: predCount };
+    }).sort((a, b) => b.risk_score - a.risk_score);
+
+    updateTopCards();
+    renderHeatmap();
+    renderTable();
+    renderActors();
+
+  } catch(e) {
+    document.getElementById('sector-heatmap').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+function updateTopCards() {
+  if (!sectorData.length) return;
+  const s = sectorData;
+  document.getElementById('top-sector-1').textContent = s[0]?.name.split(' ')[0] || '—';
+  document.getElementById('top-sector-1-score').textContent = `Risk: ${Math.round((s[0]?.risk_score||0)*100)}%`;
+  const rwTop = [...sectorData].sort((a,b) => b.rw_hits - a.rw_hits)[0];
+  document.getElementById('top-sector-2').textContent = rwTop?.name.split(' ')[0] || '—';
+  document.getElementById('top-sector-2-score').textContent = `${rwTop?.rw_hits || 0} ransomware hits`;
+  const cveTop = [...sectorData].sort((a,b) => b.cve_count - a.cve_count)[0];
+  document.getElementById('top-sector-3').textContent = cveTop?.name.split(' ')[0] || '—';
+  document.getElementById('top-sector-3-score').textContent = `${cveTop?.cve_count || 0} CVEs`;
+  document.getElementById('top-sector-4').textContent = s[1]?.name.split(' ')[0] || '—';
+  document.getElementById('top-sector-4-score').textContent = `Risk: ${Math.round((s[1]?.risk_score||0)*100)}%`;
+}
+
+function getRiskColor(level, opacity=1) {
+  const map = { critical:`rgba(255,51,51,${opacity})`, high:`rgba(255,107,53,${opacity})`, medium:`rgba(255,165,0,${opacity})`, low:`rgba(34,197,94,${opacity})` };
+  return map[level] || `rgba(74,74,90,${opacity})`;
+}
+
+function renderHeatmap() {
+  const container = document.getElementById('sector-heatmap');
+  container.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
+      ${sectorData.map(s => `
+        <div style="background:${getRiskColor(s.level,0.15)};border:1px solid ${getRiskColor(s.level,0.4)};border-radius:8px;padding:14px;cursor:pointer;transition:all 0.15s;" onclick="selectSector('${s.id}')" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <i class="fas ${s.icon}" style="color:${getRiskColor(s.level,1)};font-size:16px;"></i>
+            <span style="font-size:11px;font-weight:600;color:var(--text);">${s.name}</span>
+          </div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;color:${getRiskColor(s.level,1)};margin-bottom:4px;">${Math.round(s.risk_score*100)}%</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:9px;color:var(--text3);">IOCs: ${s.ioc_count}</span>
+            <span style="font-size:9px;color:var(--text3);">RW: ${s.rw_hits}</span>
+            <span style="font-size:9px;color:var(--text3);">CVEs: ${s.cve_count}</span>
+          </div>
+          <div style="margin-top:8px;height:3px;background:var(--bg4);border-radius:99px;overflow:hidden;">
+            <div style="height:100%;width:${Math.round(s.risk_score*100)}%;background:${getRiskColor(s.level,1)};border-radius:99px;"></div>
+          </div>
+        </div>`).join('')}
+    </div>`;
+}
+
+function renderTable() {
+  const tbody = document.getElementById('sector-tbody');
+  tbody.innerHTML = sectorData.map(s => {
+    const trend = s.risk_score > s.base_risk ? '↑' : s.risk_score < s.base_risk - 0.05 ? '↓' : '→';
+    const trendColor = trend === '↑' ? 'var(--red)' : trend === '↓' ? 'var(--green)' : 'var(--text3)';
+    return `
+      <tr onclick="selectSector('${s.id}')" style="cursor:pointer;">
+        <td style="font-weight:600;"><i class="fas ${s.icon} me-2" style="color:${getRiskColor(s.level,1)};"></i>${s.name}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="progress-wrap" style="width:70px;"><div class="progress-fill" style="width:${Math.round(s.risk_score*100)}%;background:${getRiskColor(s.level,1)};"></div></div>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:${getRiskColor(s.level,1)};">${Math.round(s.risk_score*100)}%</span>
+          </div>
+        </td>
+        <td class="mono-cell text-accent2">${s.ioc_count}</td>
+        <td class="mono-cell" style="color:${s.rw_hits>0?'var(--red)':'var(--text3)'};">${s.rw_hits}</td>
+        <td class="mono-cell" style="color:${s.cve_count>0?'var(--orange)':'var(--text3)'};">${s.cve_count}</td>
+        <td class="mono-cell">${s.pred_count}</td>
+        <td style="font-weight:700;color:${trendColor};font-family:'JetBrains Mono',monospace;">${trend}</td>
+      </tr>`;
+  }).join('');
+}
+
+function selectSector(id) {
+  document.getElementById('sector-select').value = id;
+  loadSectorDetail();
+}
+
+function loadSectorDetail() {
+  const id = document.getElementById('sector-select').value;
+  const s = sectorData.find(x => x.id === id);
+  const body = document.getElementById('sector-detail-body');
+  if (!s) { body.innerHTML = '<div class="text-muted text-center py-3" style="font-size:12px;">Select a sector</div>'; return; }
+
+  body.innerHTML = `
+    <div class="mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span style="font-size:12px;color:var(--text2);">Risk Score</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:${getRiskColor(s.level,1)};">${Math.round(s.risk_score*100)}%</span>
+      </div>
+      <div class="progress-wrap" style="height:6px;"><div class="progress-fill" style="width:${Math.round(s.risk_score*100)}%;background:${getRiskColor(s.level,1)};"></div></div>
+    </div>
+    <div class="row g-2 mb-3">
+      <div class="col-6"><div style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:8px;text-align:center;">
+        <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;">IOCs</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--accent2);">${s.ioc_count}</div>
+      </div></div>
+      <div class="col-6"><div style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:8px;text-align:center;">
+        <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;">RW Hits</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--red);">${s.rw_hits}</div>
+      </div></div>
+      <div class="col-6"><div style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:8px;text-align:center;">
+        <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;">CVEs</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--orange);">${s.cve_count}</div>
+      </div></div>
+      <div class="col-6"><div style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:8px;text-align:center;">
+        <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;">Predictions</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--yellow);">${s.pred_count}</div>
+      </div></div>
+    </div>
+    <div class="section-label">Risk Level</div>
+    <span class="badge badge-${s.level === 'critical' ? 'critical' : s.level === 'high' ? 'high' : s.level === 'medium' ? 'medium' : 'low'}">${s.level.toUpperCase()}</span>`;
+}
+
+async function renderActors() {
+  const body = document.getElementById('sector-actors-body');
+  try {
+    const r = await fetch('/api/predictions?limit=100');
+    const data = r.ok ? await r.json() : [];
+    const preds = Array.isArray(data) ? data : (data.predictions || []);
+
+    // Count actor appearances per sector
+    const actorMap = {};
+    preds.forEach(p => {
+      const actor = p.threat_actor || p.actor || '';
+      const sector = p.target_sector || p.sector || '';
+      if (actor && sector) {
+        const key = `${actor}|${sector}`;
+        actorMap[key] = (actorMap[key] || 0) + 1;
+      }
+    });
+
+    const sorted = Object.entries(actorMap).sort((a,b) => b[1]-a[1]).slice(0, 10);
+    if (!sorted.length) {
+      body.innerHTML = '<div class="text-muted text-center py-3" style="font-size:12px;">No actor-sector data from predictions</div>';
+      return;
+    }
+
+    body.innerHTML = sorted.map(([key, count]) => {
+      const [actor, sector] = key.split('|');
+      return `
+        <div class="d-flex align-items-center gap-2 mb-2 pb-2" style="border-bottom:1px solid var(--border);">
+          <div style="flex:1;">
+            <div style="font-size:12px;font-weight:500;color:var(--text);">${esc(actor)}</div>
+            <div style="font-size:11px;color:var(--text2);">${esc(sector)}</div>
+          </div>
+          <span class="badge badge-info">${count}</span>
+        </div>`;
+    }).join('');
+  } catch(e) {
+    body.innerHTML = '<div class="text-muted text-center py-3" style="font-size:12px;">No data available</div>';
+  }
+}
+
+function exportSectorRisk() {
+  const rows = [['Sector','Risk Score','Level','IOC Count','Ransomware Hits','CVEs','Predictions']];
+  sectorData.forEach(s => rows.push([s.name, Math.round(s.risk_score*100)+'%', s.level, s.ioc_count, s.rw_hits, s.cve_count, s.pred_count]));
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sector_risk.csv'; a.click();
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.addEventListener('DOMContentLoaded', loadSectorRisk);
+</script>
+{% endblock %}

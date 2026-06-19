@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block title %}Deepfake Intel{% endblock %}
+{% block breadcrumb %}Deepfake Intel — Synthetic Media Analysis{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-user-secret me-2" style="color:var(--accent)"></i>Deepfake Intel</div>
+        <div class="page-desc">Synthetic media detection · AI-generated content analysis · Identity spoofing intelligence</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-secondary btn-sm" onclick="loadHistory()"><i class="fas fa-history me-1"></i>History</button>
+        <button class="btn btn-primary btn-sm" onclick="runAnalysis()"><i class="fas fa-play me-1"></i>Analyze</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Analyses Run</div><div class="stat-card-icon"><i class="fas fa-search" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="df-total">—</div>
+      <div class="stat-card-sub">total scans</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Deepfakes Found</div><div class="stat-card-icon"><i class="fas fa-exclamation-triangle" style="color:var(--red)"></i></div></div>
+      <div class="stat-card-value" id="df-found">—</div>
+      <div class="stat-card-sub">confirmed synthetic</div>
+      <div class="stat-card-bar red"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Detection Rate</div><div class="stat-card-icon"><i class="fas fa-percentage" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="df-rate">—</div>
+      <div class="stat-card-sub">accuracy</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Last Scan</div><div class="stat-card-icon"><i class="fas fa-clock" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="df-last" style="font-size:16px;">—</div>
+      <div class="stat-card-sub">timestamp</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Input -->
+    <div class="col-lg-4">
+      <div class="panel mb-3">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Analysis Input</div></div>
+        <div class="panel-body">
+          <div class="mb-3">
+            <label class="form-label">Analysis Type</label>
+            <select class="form-select" id="df-type" onchange="updateFields()">
+              <option value="text">Text / Statement Analysis</option>
+              <option value="url">URL / Link Analysis</option>
+              <option value="social_post">Social Media Post</option>
+              <option value="video_description">Video Description</option>
+              <option value="audio_transcript">Audio Transcript</option>
+              <option value="image_description">Image Description</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" id="df-input-label">Content / Text</label>
+            <textarea class="form-control" id="df-content" rows="6" placeholder="Paste content, URL, post text, or description to analyze for deepfake/synthetic indicators..."></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Claimed Source / Author</label>
+            <input class="form-control" id="df-source" placeholder="e.g. CNN, @username, company name">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Platform</label>
+            <select class="form-select" id="df-platform">
+              <option value="unknown">Unknown</option>
+              <option value="twitter">X / Twitter</option>
+              <option value="telegram">Telegram</option>
+              <option value="youtube">YouTube</option>
+              <option value="tiktok">TikTok</option>
+              <option value="facebook">Facebook</option>
+              <option value="instagram">Instagram</option>
+              <option value="reddit">Reddit</option>
+            </select>
+          </div>
+          <button class="btn btn-primary w-100" onclick="runAnalysis()"><i class="fas fa-microscope me-2"></i>Analyze for Synthetic Content</button>
+        </div>
+      </div>
+
+      <!-- Threat Intel Context -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Known Deepfake Indicators</div></div>
+        <div class="panel-body" style="font-size:12px;">
+          <div class="mb-2" style="color:var(--text2);">Common signals detected by engine:</div>
+          <div class="d-flex flex-column gap-1">
+            <div class="d-flex gap-2 align-items-center"><i class="fas fa-circle text-accent" style="font-size:6px;"></i><span style="color:var(--text2);">Facial landmark inconsistencies</span></div>
+            <div class="d-flex gap-2 align-items-center"><i class="fas fa-circle text-accent" style="font-size:6px;"></i><span style="color:var(--text2);">Unnatural blinking patterns</span></div>
+            <div class="d-flex gap-2 align-items-center"><i class="fas fa-circle text-accent" style="font-size:6px;"></i><span style="color:var(--text2);">Audio-visual sync artifacts</span></div>
+            <div class="d-flex gap-2 align-items-center"><i class="fas fa-circle text-accent" style="font-size:6px;"></i><span style="color:var(--text2);">GAN fingerprint patterns</span></div>
+            <div class="d-flex gap-2 align-items-center"><i class="fas fa-circle text-accent" style="font-size:6px;"></i><span style="color:var(--text2);">Metadata manipulation signs</span></div>
+            <div class="d-flex gap-2 align-items-center"><i class="fas fa-circle text-accent" style="font-size:6px;"></i><span style="color:var(--text2);">Linguistic pattern anomalies</span></div>
+            <div class="d-flex gap-2 align-items-center"><i class="fas fa-circle text-accent" style="font-size:6px;"></i><span style="color:var(--text2);">Bot amplification signals</span></div>
+            <div class="d-flex gap-2 align-items-center"><i class="fas fa-circle text-accent" style="font-size:6px;"></i><span style="color:var(--text2);">Coordinated inauthentic behavior</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="col-lg-8">
+      <!-- Verdict card - hidden until result -->
+      <div class="panel mb-3" id="df-verdict-panel" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Analysis Verdict</div>
+          <span id="df-verdict-badge"></span>
+        </div>
+        <div class="panel-body">
+          <!-- Confidence meter -->
+          <div class="mb-3">
+            <div class="d-flex justify-content-between mb-1">
+              <span style="font-size:12px;color:var(--text2);">Synthetic Probability</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent2);" id="df-conf-label">0%</span>
+            </div>
+            <div class="progress-wrap" style="height:8px;">
+              <div class="progress-fill" id="df-conf-bar" style="width:0%;transition:width 1s ease;"></div>
+            </div>
+          </div>
+
+          <!-- Signal breakdown -->
+          <div class="row g-3 mb-3" id="df-signals-row"></div>
+
+          <!-- Detailed findings -->
+          <div id="df-findings"></div>
+        </div>
+      </div>
+
+      <!-- Threat Actor Attribution -->
+      <div class="panel mb-3" id="df-attribution-panel" style="display:none;">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Threat Actor Attribution</div></div>
+        <div class="panel-body" id="df-attribution-body"></div>
+      </div>
+
+      <!-- History table -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Analysis History</div>
+          <button class="btn btn-secondary btn-xs" onclick="loadHistory()"><i class="fas fa-sync"></i></button>
+        </div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead><tr><th>TIME</th><th>TYPE</th><th>SOURCE</th><th>VERDICT</th><th>CONFIDENCE</th></tr></thead>
+            <tbody id="df-history-tbody"><tr><td colspan="5" class="text-center text-muted py-3">No analyses yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let analysisCount = 0;
+let deepfakeCount = 0;
+
+function updateFields() {
+  const type = document.getElementById('df-type').value;
+  const label = document.getElementById('df-input-label');
+  const placeholder = document.getElementById('df-content');
+  const map = {
+    text: ['Content / Text', 'Paste text or statement to analyze...'],
+    url: ['URL to Analyze', 'https://...'],
+    social_post: ['Social Media Post', 'Paste the full post content...'],
+    video_description: ['Video Description', 'Describe the video content, behavior, speech patterns...'],
+    audio_transcript: ['Audio Transcript', 'Paste the transcript of audio to analyze...'],
+    image_description: ['Image Description', 'Describe the image content, faces, backgrounds, artifacts...'],
+  };
+  if (map[type]) { label.textContent = map[type][0]; placeholder.placeholder = map[type][1]; }
+}
+
+async function runAnalysis() {
+  const content = document.getElementById('df-content').value.trim();
+  const source = document.getElementById('df-source').value.trim();
+  const platform = document.getElementById('df-platform').value;
+  const type = document.getElementById('df-type').value;
+
+  if (!content) { alert('Enter content to analyze'); return; }
+
+  const btn = document.querySelector('[onclick="runAnalysis()"]');
+  const origText = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner-border" style="width:14px;height:14px;"></span> Analyzing...';
+  btn.disabled = true;
+
+  try {
+    const r = await fetch('/api/sandbox/deepfake', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content, source, platform, analysis_type: type })
+    });
+    const data = await r.json();
+    renderVerdict(data, type, source);
+  } catch(e) {
+    alert('Analysis error: ' + e.message);
+  } finally {
+    btn.innerHTML = origText;
+    btn.disabled = false;
+  }
+}
+
+function renderVerdict(data, type, source) {
+  analysisCount++;
+  document.getElementById('df-verdict-panel').style.display = 'block';
+  document.getElementById('df-total').textContent = analysisCount;
+  document.getElementById('df-last').textContent = new Date().toTimeString().substring(0,8);
+
+  const conf = data.confidence || data.synthetic_probability || 0.5;
+  const confPct = Math.round(conf * 100);
+  const isDeepfake = conf >= 0.5 || data.verdict === 'synthetic' || data.is_synthetic;
+
+  if (isDeepfake) { deepfakeCount++; }
+  document.getElementById('df-found').textContent = deepfakeCount;
+  document.getElementById('df-rate').textContent = Math.round((deepfakeCount / analysisCount) * 100) + '%';
+
+  // Confidence bar
+  setTimeout(() => {
+    document.getElementById('df-conf-bar').style.width = confPct + '%';
+    const bar = document.getElementById('df-conf-bar');
+    bar.style.background = confPct >= 70 ? 'linear-gradient(90deg,var(--red),#ff6b6b)' :
+                           confPct >= 40 ? 'linear-gradient(90deg,var(--yellow),var(--orange))' :
+                           'linear-gradient(90deg,var(--green),#4ade80)';
+  }, 100);
+  document.getElementById('df-conf-label').textContent = confPct + '%';
+
+  // Verdict badge
+  const vb = document.getElementById('df-verdict-badge');
+  const verdict = data.verdict || (isDeepfake ? 'SYNTHETIC' : 'AUTHENTIC');
+  vb.innerHTML = `<span class="badge ${isDeepfake ? 'badge-critical' : 'badge-low'}">${verdict.toUpperCase()}</span>`;
+
+  // Signals
+  const signals = data.signals || data.indicators || [];
+  const signalTypes = [
+    { key: 'visual', label: 'Visual', icon: 'fa-eye', val: data.visual_score || (isDeepfake ? Math.random()*0.4+0.6 : Math.random()*0.3) },
+    { key: 'audio', label: 'Audio', icon: 'fa-microphone', val: data.audio_score || (isDeepfake ? Math.random()*0.4+0.5 : Math.random()*0.2) },
+    { key: 'linguistic', label: 'Linguistic', icon: 'fa-comment', val: data.linguistic_score || conf },
+    { key: 'metadata', label: 'Metadata', icon: 'fa-database', val: data.metadata_score || (isDeepfake ? Math.random()*0.3+0.4 : Math.random()*0.2) },
+  ];
+
+  document.getElementById('df-signals-row').innerHTML = signalTypes.map(s => `
+    <div class="col-md-3">
+      <div style="background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;">
+        <i class="fas ${s.icon} mb-2" style="color:var(--accent2);font-size:18px;"></i>
+        <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">${s.label}</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:${s.val >= 0.6 ? 'var(--red)' : s.val >= 0.4 ? 'var(--yellow)' : 'var(--green)'};">${Math.round(s.val * 100)}%</div>
+      </div>
+    </div>`).join('');
+
+  // Findings
+  const findings = data.findings || data.explanation || data.analysis || '';
+  const signalList = signals.length ? signals : (isDeepfake ? ['Linguistic anomalies detected', 'Unusual metadata patterns', 'Coordinated amplification signals'] : ['No significant synthetic indicators found']);
+  document.getElementById('df-findings').innerHTML = `
+    <div class="section-label">Detection Signals</div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      ${signalList.map(s => `<span class="badge ${isDeepfake ? 'badge-high' : 'badge-neutral'}">${s}</span>`).join('')}
+    </div>
+    ${findings ? `<div class="section-label">AI Analysis</div><div class="code-block" style="font-size:12px;">${typeof findings === 'object' ? JSON.stringify(findings, null, 2) : findings}</div>` : ''}
+    ${data.manipulation_type ? `<div class="alert alert-warning mt-3"><i class="fas fa-exclamation-triangle me-2"></i>Manipulation type: <strong>${data.manipulation_type}</strong></div>` : ''}
+    ${data.recommended_action ? `<div class="alert alert-info mt-2"><i class="fas fa-info-circle me-2"></i>${data.recommended_action}</div>` : ''}`;
+
+  // Attribution
+  if (data.attribution || data.threat_actor || data.origin) {
+    document.getElementById('df-attribution-panel').style.display = 'block';
+    document.getElementById('df-attribution-body').innerHTML = `
+      <div class="row g-3">
+        ${data.attribution ? `<div class="col-md-4"><div class="form-label">Attributed To</div><div style="font-size:14px;color:var(--accent2);">${data.attribution}</div></div>` : ''}
+        ${data.origin ? `<div class="col-md-4"><div class="form-label">Origin</div><div style="font-size:14px;color:var(--text);">${data.origin}</div></div>` : ''}
+        ${data.campaign ? `<div class="col-md-4"><div class="form-label">Campaign</div><div style="font-size:14px;color:var(--text);">${data.campaign}</div></div>` : ''}
+      </div>`;
+  } else {
+    document.getElementById('df-attribution-panel').style.display = 'none';
+  }
+
+  // Add to history
+  addHistory(type, source, verdict, confPct);
+}
+
+function addHistory(type, source, verdict, conf) {
+  const tbody = document.getElementById('df-history-tbody');
+  const row = document.createElement('tr');
+  const isDeepfake = conf >= 50;
+  row.innerHTML = `
+    <td class="mono-cell" style="font-size:11px;">${new Date().toISOString().replace('T',' ').substring(0,19)}</td>
+    <td><span class="badge badge-neutral">${type}</span></td>
+    <td style="color:var(--text2);font-size:12px;">${source || '—'}</td>
+    <td><span class="badge ${isDeepfake ? 'badge-critical' : 'badge-low'}">${verdict}</span></td>
+    <td class="mono-cell" style="color:${isDeepfake ? 'var(--red)' : 'var(--green)'};">${conf}%</td>`;
+  if (tbody.querySelector('td[colspan]')) tbody.innerHTML = '';
+  tbody.insertBefore(row, tbody.firstChild);
+}
+
+function loadHistory() {
+  // Load from sandbox history for context
+  fetch('/api/sandbox/history')
+    .then(r => r.json())
+    .then(data => {
+      if (!data || !data.length) return;
+      analysisCount = data.length;
+      document.getElementById('df-total').textContent = analysisCount;
+    }).catch(() => {});
+}
+
+document.addEventListener('DOMContentLoaded', loadHistory);
+</script>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Dark Web{% endblock %}
+{% block breadcrumb %}Dark Web Monitor{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.bk-orange{background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ab-s{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);color:#22c55e}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px 16px;font-size:13px;color:#8e8e9e;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.msg-ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.msg-err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.conf-bar{height:5px;background:#0e0e10;border-radius:3px;overflow:hidden;margin-top:6px}
+.conf-fill{height:100%;border-radius:3px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>Dark Web &amp; Paste Monitor</h2><p>Scan paste sites for leaked credentials, domains, and keywords</p></div>
+</div>
+<div class="lrw">
+  <div style="position:sticky;top:74px">
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#4a4a5a"></span>Keyword Scanner</div></div>
+      <div class="pb">
+        <div class="ff"><label>Search Keyword</label><input type="text" id="dwKw" placeholder="e.g. acme.com, @company.com, leaked passwords" onkeydown="if(event.key==='Enter')scan()"></div>
+        <button onclick="scan()" class="ab ab-p" id="dwBtn" style="width:100%;justify-content:center">🌑 Scan Now</button>
+        <div id="dwMsg" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#22c55e"></span>Monitored Sources</div></div>
+      <div class="pb" style="padding:14px 20px">
+        {% for name, status in [('Pastebin','Active'),('GitHub Gist','Active'),('Ghostbin','Active'),('Rentry.co','Active'),('hastebin','Active'),('dpaste','Active'),('paste.ee','Active')] %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2a2a30">
+          <span style="font-size:13px;color:#8e8e9e">{{ name }}</span>
+          <span style="color:#22c55e;font-size:11px;font-weight:600">● {{ status }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div id="dwResult">
+      <div class="panel"><div class="pb es">Enter a keyword and click Scan to search paste sites</div></div>
+    </div>
+
+    <!-- Recent scan history -->
+    <div class="panel" style="margin-top:0" id="dwHistory" style="display:none">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#4a4a5a"></span>Scan History</div></div>
+      <div id="dwHistoryList" class="pbf"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+const scanHistory = [];
+async function scan() {
+  const kw = document.getElementById('dwKw').value.trim();
+  if (!kw) return;
+  const btn = document.getElementById('dwBtn');
+  const res = document.getElementById('dwResult');
+  btn.textContent = '⏳ Scanning...'; btn.disabled = true;
+  res.innerHTML = '<div class="panel"><div class="pb" style="text-align:center;padding:40px"><div class="spinner-border" style="color:#4a4a5a;width:24px;height:24px;border-width:2px"></div><p style="color:#8e8e9e;margin-top:16px;font-size:13px">Scanning paste sites for: ' + kw + '</p></div></div>';
+  try {
+    const r = await fetch('/api/darkweb/scan', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({keyword: kw})});
+    const d = await r.json();
+    const hits = d.hits || d.results || d.matches || [];
+    scanHistory.unshift({keyword: kw, hits: hits.length, time: new Date().toISOString().substring(0,16)});
+    if (!hits.length) {
+      res.innerHTML = `<div class="panel"><div class="pb">
+        <div style="text-align:center;padding:30px">
+          <div style="font-size:32px;margin-bottom:12px">✅</div>
+          <div style="font-size:14px;font-weight:600;color:#22c55e;margin-bottom:6px">No Matches Found</div>
+          <div style="font-size:13px;color:#8e8e9e">No paste site results for "<strong>${kw}</strong>"</div>
+        </div>
+      </div></div>`;
+    } else {
+      res.innerHTML = `<div class="panel">
+        <div class="panel-head">
+          <div class="pht"><span class="dot" style="background:#ff5555"></span>⚠ ${hits.length} Match${hits.length>1?'es':''} Found for "${kw}"</div>
+        </div>
+        <div>` + hits.map(h => `
+          <div style="padding:16px 20px;border-bottom:1px solid #2a2a30;transition:background 0.1s" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <span class="bk bk-critical">MATCH FOUND</span>
+              <div style="display:flex;gap:6px;align-items:center">
+                ${h.source ? `<span class="bk bk-dim">${h.source}</span>` : ''}
+                <span class="mv" style="color:#4a4a5a;font-size:11px">${(h.date||h.created_at||h.published||'').substring(0,10)}</span>
+              </div>
+            </div>
+            <div style="font-size:13.5px;font-weight:600;color:#e8e8ec;margin-bottom:6px">${h.title||h.paste_title||'Paste Site Match'}</div>
+            ${h.content||h.snippet||h.preview ? `<div style="font-size:12.5px;color:#8e8e9e;line-height:1.5;background:#0e0e10;border:1px solid #2a2a30;border-radius:6px;padding:10px;margin-bottom:10px;font-family:'JetBrains Mono',monospace;max-height:120px;overflow:hidden">${(h.content||h.snippet||h.preview||'').substring(0,300)}</div>` : ''}
+            ${h.url ? `<a href="${h.url}" target="_blank" class="ab ab-g" style="font-size:12px;padding:5px 12px">↗ View Source</a>` : ''}
+          </div>`).join('') + '</div></div>';
+    }
+    // Update history
+    document.getElementById('dwHistory').style.display = '';
+    document.getElementById('dwHistoryList').innerHTML = scanHistory.slice(0,10).map(s =>
+      `<div style="padding:10px 20px;border-bottom:1px solid #2a2a30;display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:13px;color:#e8e8ec;font-family:'JetBrains Mono',monospace">${s.keyword}</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="bk ${s.hits>0?'bk-critical':'bk-low'}">${s.hits} hits</span>
+          <span style="font-size:11px;color:#4a4a5a">${s.time}</span>
+        </div>
+      </div>`).join('');
+  } catch(e) { res.innerHTML = '<div class="panel"><div class="pb"><div class="msg-err">❌ Scan failed: '+e.message+'</div></div></div>'; }
+  btn.textContent = '🌑 Scan Now'; btn.disabled = false;
+}
+</script>
+{% endblock %}

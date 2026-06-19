@@ -1,0 +1,794 @@
+{% extends "base.html" %}
+{% block title %}Defensive Tools — V Hunt{% endblock %}
+
+<style>
+#grcTabs { flex-direction: row !important; display: flex !important; flex-wrap: wrap !important; row-gap: 4px; }
+#grcTabs .nav-item { display: inline-flex !important; }
+#grcTabs .nav-link { white-space: nowrap !important; font-size: 10px !important; padding: 4px 8px !important; }
+#defTabs { flex-direction: row !important; display: flex !important; flex-wrap: wrap !important; row-gap: 4px; }
+#defTabs .nav-item { display: inline-flex !important; }
+#defTabs .nav-link { white-space: nowrap !important; font-size: 12px !important; padding: 6px 10px !important; }
+</style>
+{% block content %}
+<div class="container-fluid py-3">
+
+<!-- Header -->
+<div class="d-flex align-items-center mb-4">
+  <div class="me-3" style="width:44px;height:44px;background:linear-gradient(135deg,#059669,#0891b2);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+    <i class="fas fa-shield-halved text-white fs-5"></i>
+  </div>
+  <div>
+    <h4 class="mb-0 fw-bold">Defensive Tools</h4>
+    <small class="text-muted">Generate blocklists, YARA rules, Suricata rules, MITRE layers, EDR queries & VQL artifacts</small>
+  </div>
+  <div class="ms-auto">
+    <a href="/api/feeds/run-all" class="btn btn-sm btn-outline-success" onclick="runAllFeeds(event)">
+      <i class="fas fa-sync-alt me-1"></i>Refresh Feeds
+    </a>
+  </div>
+</div>
+
+<!-- Tool Tabs -->
+<div style="overflow-x:auto;white-space:nowrap;padding-bottom:8px;margin-bottom:16px;border-bottom:1px solid var(--border);">
+  <div style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+    {% for tid,tlabel,ticon,tcolor in [
+      ('blocklist','Blocklist Export','fa-ban','#dc2626'),
+      ('yara','YARA Generator','fa-bug','#d97706'),
+      ('suricata','Suricata / Snort','fa-wave-square','#2563eb'),
+      ('mitre','MITRE Navigator','fa-diagram-project','#7c3aed'),
+      ('edr','EDR Queries','fa-terminal','#059669'),
+      ('velociraptor','VQL Artifacts','fa-code','#0891b2'),
+      ('feeds','Feed Manager','fa-rss','#f59e0b'),
+      ('exports','Export History','fa-folder-open','#6b7280'),
+    ] %}
+    <button onclick="switchDT('{{tid}}',this)"
+            id="deftab-{{tid}}"
+            style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);font-size:13px;cursor:pointer;white-space:nowrap;transition:all 0.2s;{% if tid=='blocklist' %}background:#dc2626;color:#fff;border-color:#dc2626;{% endif %}">
+      <i class="fas {{ticon}}" style="color:{% if tid=='blocklist' %}#fff{% else %}{{tcolor}}{% endif %};font-size:12px;"></i>{{tlabel}}
+    </button>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ── BLOCKLIST EXPORT ─────────────────────────────────────────────────── -->
+<div id="dt-blocklist" class="dt-pane">
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-ban me-2 text-danger"></i>Blocklist Options</h6>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Export Format</label>
+            <select id="bl-format" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="iptables">iptables (Linux firewall)</option>
+              <option value="pfsense">pfSense / OPNsense</option>
+              <option value="cisco_acl">Cisco ACL</option>
+              <option value="windows_firewall">Windows Firewall (.bat)</option>
+              <option value="snort_ip">Snort IP Blocklist</option>
+              <option value="stix">STIX 2.1 Bundle</option>
+              <option value="json">JSON (raw)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">IOC Type</label>
+            <select id="bl-type" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="ip">IP Addresses</option>
+              <option value="domain">Domains</option>
+              <option value="url">URLs</option>
+              <option value="hash">File Hashes</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Min Confidence: <span id="bl-conf-val">70</span>%</label>
+            <input type="range" id="bl-confidence" class="form-range" min="50" max="100" value="70"
+                   oninput="document.getElementById('bl-conf-val').textContent=this.value">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Max IOCs</label>
+            <select id="bl-limit" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="1000">1,000</option>
+              <option value="5000" selected>5,000</option>
+              <option value="10000">10,000</option>
+              <option value="50000">50,000</option>
+            </select>
+          </div>
+          <button class="btn w-100 btn-danger" onclick="generateBlocklist()">
+            <i class="fas fa-ban me-2"></i>Generate Blocklist
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card border-0 h-100" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-code me-2 text-danger"></i>Output</h6>
+          <div id="bl-actions" class="d-none">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="copyOutput('bl-output')"><i class="fas fa-copy me-1"></i>Copy</button>
+            <button class="btn btn-sm btn-outline-success" onclick="downloadOutput()"><i class="fas fa-download me-1"></i>Download</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="bl-stats" class="mb-2"></div>
+          <pre id="bl-output" style="background:#0e0e10;border:1px solid #333;border-radius:8px;padding:12px;color:#e2e8f0;font-size:11px;max-height:400px;overflow-y:auto;white-space:pre-wrap;">Click Generate to create blocklist...</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── YARA GENERATOR ──────────────────────────────────────────────────── -->
+<div id="dt-yara" class="dt-pane d-none">
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-bug me-2 text-warning"></i>YARA Rule Generator</h6>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Malware Family *</label>
+            <input type="text" id="yara-family" class="form-control form-control-sm"
+                   style="background:#0e0e10;border-color:#333;color:#fff;"
+                   placeholder="e.g. QakBot, Emotet, LockBit">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Additional Strings (one per line)</label>
+            <textarea id="yara-strings" class="form-control form-control-sm" rows="4"
+                      style="background:#0e0e10;border-color:#333;color:#fff;resize:vertical;"
+                      placeholder="mutex_name&#10;registry_key&#10;user_agent_string"></textarea>
+          </div>
+          <div class="mb-2 p-2 rounded" style="background:#0e0e10;">
+            <div class="text-muted small mb-1">Will automatically include:</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ IOCs from database for this family</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ AI-generated hex patterns</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ Registry/persistence indicators</div>
+          </div>
+          <button class="btn w-100" style="background:#d97706;color:#fff;" onclick="generateYARA()">
+            <i class="fas fa-bug me-2"></i>Generate YARA Rule
+          </button>
+
+          <!-- Quick presets -->
+          <div class="mt-3">
+            <div class="text-muted small mb-2">Quick presets:</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for family in ['QakBot','Emotet','LockBit','Cobalt Strike','Mimikatz','Metasploit','BlackCat','Ryuk'] %}
+              <button class="btn btn-sm" style="background:#333;color:#aaa;font-size:11px;padding:2px 8px;"
+                      onclick="document.getElementById('yara-family').value='{{family}}';generateYARA()">{{family}}</button>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card border-0 h-100" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-code me-2 text-warning"></i>Generated YARA Rule</h6>
+          <div id="yara-actions" class="d-none">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="copyOutput('yara-output')"><i class="fas fa-copy me-1"></i>Copy</button>
+            <button class="btn btn-sm btn-outline-warning" onclick="downloadYARA()"><i class="fas fa-download me-1"></i>Download .yar</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <pre id="yara-output" style="background:#0e0e10;border:1px solid #333;border-radius:8px;padding:12px;color:#e2e8f0;font-size:11px;max-height:450px;overflow-y:auto;white-space:pre-wrap;">YARA rule will appear here...</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── SURICATA RULES ──────────────────────────────────────────────────── -->
+<div id="dt-suricata" class="dt-pane d-none">
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-wave-square me-2 text-info"></i>Suricata / Snort Rules</h6>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Threat Name / Campaign</label>
+            <input type="text" id="sur-threat" class="form-control form-control-sm"
+                   style="background:#0e0e10;border-color:#333;color:#fff;"
+                   placeholder="e.g. QakBot Campaign 2026">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">IOC Source</label>
+            <select id="sur-source" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="db">Top IOCs from Database (auto)</option>
+              <option value="manual">Manual IOC input</option>
+            </select>
+          </div>
+          <div id="sur-manual-iocs" class="mb-3 d-none">
+            <label class="form-label text-muted small">IOCs (type:value, one per line)</label>
+            <textarea id="sur-iocs-input" class="form-control form-control-sm" rows="5"
+                      style="background:#0e0e10;border-color:#333;color:#fff;resize:vertical;"
+                      placeholder="ip:192.168.1.1&#10;domain:evil.com&#10;url:http://bad.com/payload"></textarea>
+          </div>
+          <button class="btn w-100" style="background:#2563eb;color:#fff;" onclick="generateSuricata()">
+            <i class="fas fa-wave-square me-2"></i>Generate Rules
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card border-0 h-100" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0" id="sur-title"><i class="fas fa-code me-2 text-info"></i>Generated Rules</h6>
+          <div id="sur-actions" class="d-none">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="copyOutput('sur-output')"><i class="fas fa-copy me-1"></i>Copy</button>
+            <button class="btn btn-sm btn-outline-info" onclick="downloadSuricata()"><i class="fas fa-download me-1"></i>Download .rules</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <pre id="sur-output" style="background:#0e0e10;border:1px solid #333;border-radius:8px;padding:12px;color:#e2e8f0;font-size:11px;max-height:450px;overflow-y:auto;white-space:pre-wrap;">Suricata/Snort rules will appear here...</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MITRE NAVIGATOR ─────────────────────────────────────────────────── -->
+<div id="dt-mitre" class="dt-pane d-none">
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-diagram-project me-2 text-purple"></i>MITRE ATT&CK Navigator Layer</h6>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Layer Name</label>
+            <input type="text" id="mitre-name" class="form-control form-control-sm"
+                   style="background:#0e0e10;border-color:#333;color:#fff;"
+                   value="V Hunt Active Threats">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Description</label>
+            <input type="text" id="mitre-desc" class="form-control form-control-sm"
+                   style="background:#0e0e10;border-color:#333;color:#fff;"
+                   placeholder="Generated by V Hunt CTI">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Technique IDs (comma separated)</label>
+            <textarea id="mitre-ttps" class="form-control form-control-sm" rows="5"
+                      style="background:#0e0e10;border-color:#333;color:#fff;resize:vertical;"
+                      placeholder="T1566.001,T1059.001,T1486,T1078,T1027,T1021.002,T1486">T1566.001,T1059.001,T1486,T1078,T1027,T1021.002,T1055,T1003.001</textarea>
+          </div>
+          <button class="btn w-100" style="background:#7c3aed;color:#fff;" onclick="generateMITRE()">
+            <i class="fas fa-diagram-project me-2"></i>Generate Layer
+          </button>
+          <a href="https://mitre-attack.github.io/attack-navigator/" target="_blank"
+             class="btn btn-outline-secondary w-100 mt-2" style="font-size:12px;">
+            <i class="fas fa-external-link-alt me-1"></i>Open ATT&CK Navigator
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card border-0 h-100" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-layer-group me-2" style="color:#7c3aed;"></i>Layer Preview</h6>
+          <div id="mitre-actions" class="d-none">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="copyMITRE()"><i class="fas fa-copy me-1"></i>Copy JSON</button>
+            <button class="btn btn-sm" style="background:#7c3aed;color:#fff;" onclick="downloadMITRE()"><i class="fas fa-download me-1"></i>Download Layer</button>
+          </div>
+        </div>
+        <div class="card-body" id="mitre-preview">
+          <p class="text-muted text-center py-4">Generate a layer then upload to ATT&CK Navigator</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EDR QUERIES ─────────────────────────────────────────────────────── -->
+<div id="dt-edr" class="dt-pane d-none">
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-magnifying-glass me-2 text-success"></i>EDR Hunt Queries</h6>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Platform</label>
+            <select id="edr-platform" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="crowdstrike">CrowdStrike Falcon</option>
+              <option value="splunk">Splunk (SPL)</option>
+              <option value="sentinel">Microsoft Sentinel (KQL)</option>
+              <option value="elastic">Elastic SIEM (EQL)</option>
+              <option value="qradar">IBM QRadar (AQL)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">IOC Source</label>
+            <select id="edr-source" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+              <option value="db">Top IOCs from Database (auto)</option>
+              <option value="manual">Manual IOCs</option>
+            </select>
+          </div>
+          <button class="btn w-100" style="background:#059669;color:#fff;" onclick="generateEDR()">
+            <i class="fas fa-magnifying-glass me-2"></i>Generate Queries
+          </button>
+
+          <div class="mt-3 p-2 rounded" style="background:#0e0e10;">
+            <div class="text-muted small mb-1">Generates queries for:</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ Network connection hunting</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ DNS query hunting</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ File hash hunting</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ Process execution hunting</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card border-0 h-100" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0" id="edr-title"><i class="fas fa-code me-2 text-success"></i>Hunt Queries</h6>
+          <div id="edr-actions" class="d-none">
+            <button class="btn btn-sm btn-outline-secondary" onclick="copyOutput('edr-output')"><i class="fas fa-copy me-1"></i>Copy All</button>
+          </div>
+        </div>
+        <div class="card-body" id="edr-output-area">
+          <p class="text-muted text-center py-4">Select platform and generate queries</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── VELOCIRAPTOR VQL ─────────────────────────────────────────────────── -->
+<div id="dt-velociraptor" class="dt-pane d-none">
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-feather me-2" style="color:#0891b2;"></i>Velociraptor VQL Artifact</h6>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Hunt Name</label>
+            <input type="text" id="vql-name" class="form-control form-control-sm"
+                   style="background:#0e0e10;border-color:#333;color:#fff;"
+                   placeholder="e.g. VHunt.Hunt.QakBot2026">
+          </div>
+          <div class="mb-2 p-2 rounded" style="background:#0e0e10;">
+            <div class="text-muted small">Generates a Velociraptor artifact with:</div>
+            <div style="font-size:11px;color:#6ee7b7;" class="mt-1">✓ Network connection queries</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ DNS request queries</div>
+            <div style="font-size:11px;color:#6ee7b7;">✓ File hash glob queries</div>
+          </div>
+          <button class="btn w-100" style="background:#0891b2;color:#fff;" onclick="generateVQL()">
+            <i class="fas fa-feather me-2"></i>Generate VQL Artifact
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card border-0 h-100" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-code me-2" style="color:#0891b2;"></i>VQL Artifact YAML</h6>
+          <div id="vql-actions" class="d-none">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="copyOutput('vql-output')"><i class="fas fa-copy me-1"></i>Copy</button>
+            <button class="btn btn-sm btn-outline-info" onclick="downloadVQL()"><i class="fas fa-download me-1"></i>Download .yaml</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <pre id="vql-output" style="background:#0e0e10;border:1px solid #333;border-radius:8px;padding:12px;color:#e2e8f0;font-size:11px;max-height:450px;overflow-y:auto;white-space:pre-wrap;">VQL artifact will appear here...</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── FEED MANAGER ─────────────────────────────────────────────────────── -->
+<div id="dt-feeds" class="dt-pane d-none">
+  <div class="row g-3">
+    <div class="col-12">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+          <h6 class="mb-0"><i class="fas fa-rss me-2 text-warning"></i>Intelligence Feed Manager</h6>
+          <button class="btn btn-sm btn-outline-warning" onclick="runAllFeeds(event)">
+            <i class="fas fa-sync-alt me-1"></i>Run All Feeds
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="row g-3" id="feeds-grid">
+            {% for fname, fcolor, fdesc, fapi in [
+              ('Feodo Tracker','#dc2626','Botnet C2 IP blocklist — Emotet, QakBot, TrickBot C2 servers','/api/feeds/feodo'),
+              ('URLhaus','#d97706','Malware distribution URLs — abuse.ch community feed','/api/feeds/urlhaus'),
+              ('ThreatFox','#7c3aed','IOCs from malware analysis — hashes, domains, IPs','/api/feeds/threatfox'),
+              ('OTX AlienVault','#2563eb','Open Threat Exchange pulses — community threat data','/api/collect/run'),
+              ('CISA KEV','#059669','CISA Known Exploited Vulnerabilities — mandatory patches','/api/collect/run'),
+              ('ransomware.live','#db2777','Live ransomware victim data — 32K+ victims tracked','/api/darkweb/tor/scan'),
+            ] %}
+            <div class="col-md-4">
+              <div class="p-3 rounded" style="background:#0e0e10;border:1px solid #333;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-semibold small" style="color:{{fcolor}};">{{fname}}</span>
+                  <button class="btn btn-sm" style="background:{{fcolor}}22;color:{{fcolor}};border:1px solid {{fcolor}}44;font-size:11px;padding:2px 8px;"
+                          onclick="runFeed('{{fapi}}','{{fname}}',this)">
+                    <i class="fas fa-play me-1"></i>Run
+                  </button>
+                </div>
+                <div class="text-muted" style="font-size:11px;">{{fdesc}}</div>
+                <div class="mt-2 small" id="feed-status-{{loop.index}}" style="color:#555;">Not run yet</div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <!-- Feed stats table -->
+          <div class="mt-4" id="feed-stats-section">
+            <h6 class="text-muted small mb-2">Feed Statistics</h6>
+            <div id="feed-stats-table">
+              <p class="text-muted small">Loading stats...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EXPORT HISTORY ──────────────────────────────────────────────────── -->
+<div id="dt-exports" class="dt-pane d-none">
+  <div class="card border-0" style="background:#1a1a1e;">
+    <div class="card-header border-0 pb-0" style="background:transparent;">
+      <h6 class="mb-0"><i class="fas fa-folder-open me-2 text-secondary"></i>Export History</h6>
+    </div>
+    <div class="card-body" id="export-history">
+      <p class="text-muted text-center py-3">Loading export history...</p>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+let lastBLData    = null;
+let lastYARAData  = null;
+let lastSURData   = null;
+let lastMITREData = null;
+let lastVQLData   = null;
+
+// ── Tab switching ──────────────────────────────────────────────────────────
+function switchDT(id, btn) {
+  document.querySelectorAll('.dt-pane').forEach(p => p.classList.add('d-none'));
+  document.querySelectorAll('[id^="deftab-"]').forEach(b => { b.style.background='var(--bg3)'; b.style.color='var(--text2)'; b.style.borderColor='var(--border)'; });
+  const pane = document.getElementById('dt-' + id);
+  if (pane) pane.classList.remove('d-none');
+  if (btn)  { btn.classList.add('active'); btn.style.background = getTabColor(id); }
+  if (id === 'feeds')   loadFeedStats();
+  if (id === 'exports') loadExportHistory();
+}
+
+function getTabColor(id) {
+  const colors = {blocklist:'#dc2626',yara:'#d97706',suricata:'#2563eb',mitre:'#7c3aed',edr:'#059669',velociraptor:'#0891b2',feeds:'#f59e0b',exports:'#6b7280'};
+  return colors[id] || '#333';
+}
+
+// ── Blocklist ──────────────────────────────────────────────────────────────
+async function generateBlocklist() {
+  const fmt   = document.getElementById('bl-format').value;
+  const type  = document.getElementById('bl-type').value;
+  const conf  = parseInt(document.getElementById('bl-confidence').value);
+  const limit = parseInt(document.getElementById('bl-limit').value);
+
+  document.getElementById('bl-output').textContent = 'Generating blocklist...';
+  document.getElementById('bl-stats').innerHTML = '';
+
+  const r = await fetch('/api/defensive/blocklist', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({format:fmt, ioc_type:type, min_confidence:conf, limit})
+  });
+  const d = await r.json();
+  lastBLData = d;
+
+  if (d.error) { document.getElementById('bl-output').textContent = 'Error: ' + d.error; return; }
+
+  if (d.blocklist && d.blocklist.length) {
+    const lines = d.blocklist.map(item => {
+      const v = item.value || '';
+      if (fmt === 'iptables') return `iptables -A INPUT -s ${v} -j DROP`;
+      if (fmt === 'pfsense') return `<entry type="network" address="${v}"/>`;
+      if (fmt === 'cisco_acl') return `deny ip host ${v} any`;
+      if (fmt === 'windows_firewall') return `netsh advfirewall firewall add rule name="Block ${v}" dir=in action=block remoteip=${v}`;
+      if (fmt === 'snort_ip') return `alert ip ${v} any -> any any (msg:"Blocked IOC ${v}"; sid:${Math.floor(Math.random()*900000)+100000};)`;
+      if (fmt === 'stix') return JSON.stringify({"type":"indicator","pattern":`[ipv4-addr:value = '${v}']`,"name":v});
+      return v;
+    });
+    document.getElementById('bl-output').textContent = lines.join('\n');
+    if (!d.count) d.count = lines.length;
+    document.getElementById('bl-actions').classList.remove('d-none');
+  } else {
+    document.getElementById('bl-output').textContent = d.preview || d.output || 'No IOCs found matching criteria';
+  }
+  document.getElementById('bl-stats').innerHTML = `
+    <div class="d-flex gap-3 mb-2">
+      <span class="badge bg-danger">${(d.count||0).toLocaleString()} IOCs</span>
+      <span class="badge bg-secondary">${fmt}</span>
+      <span class="badge bg-secondary">${type}</span>
+      <span class="badge bg-success">Confidence ≥${conf}%</span>
+      <span class="small text-muted">→ ${d.file||''}</span>
+    </div>`;
+  document.getElementById('bl-actions').classList.remove('d-none');
+}
+
+function downloadOutput() {
+  if (!lastBLData?.path) return;
+  window.open('/api/exports/' + lastBLData.file, '_blank');
+}
+
+// ── YARA ──────────────────────────────────────────────────────────────────
+async function generateYARA() {
+  const family  = document.getElementById('yara-family').value.trim();
+  const strings = document.getElementById('yara-strings').value.trim().split('\n').filter(Boolean);
+  if (!family) { alert('Enter a malware family name'); return; }
+
+  document.getElementById('yara-output').textContent = 'Generating YARA rule with AI...';
+
+  const r = await fetch('/api/defensive/yara', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({malware_family:family, strings})
+  });
+  const d = await r.json();
+  lastYARAData = d;
+
+  if (d.error) { document.getElementById('yara-output').textContent = 'Error: ' + d.error; return; }
+
+  // Clean markdown backticks if present
+  let rule = d.rule || '';
+  rule = rule.replace(/```[a-z]*/g,'').replace(/```/g,'').trim();
+  document.getElementById('yara-output').textContent = rule;
+  document.getElementById('yara-actions').classList.remove('d-none');
+}
+
+function downloadYARA() {
+  if (!lastYARAData?.file) return;
+  window.open('/api/exports/' + lastYARAData.file, '_blank');
+}
+
+// ── Suricata ───────────────────────────────────────────────────────────────
+document.getElementById('sur-source').addEventListener('change', function() {
+  document.getElementById('sur-manual-iocs').classList.toggle('d-none', this.value !== 'manual');
+});
+
+async function generateSuricata() {
+  const threat = document.getElementById('sur-threat').value.trim() || 'V Hunt Export';
+  let iocs     = [];
+
+  if (document.getElementById('sur-source').value === 'manual') {
+    const raw = document.getElementById('sur-iocs-input').value.trim();
+    iocs = raw.split('\n').filter(Boolean).map(line => {
+      const [type, ...rest] = line.split(':');
+      return {type: type.trim(), value: rest.join(':').trim()};
+    });
+  }
+
+  document.getElementById('sur-output').textContent = 'Generating Suricata rules...';
+  document.getElementById('sur-title').innerHTML = '<i class="fas fa-spinner fa-spin me-2 text-info"></i>Generating...';
+
+  const r = await fetch('/api/defensive/suricata', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({threat_name:threat, iocs})
+  });
+  const d = await r.json();
+  lastSURData = d;
+
+  if (d.error) { document.getElementById('sur-output').textContent = 'Error: ' + d.error; return; }
+
+  document.getElementById('sur-output').textContent = d.preview || '';
+  document.getElementById('sur-title').innerHTML =
+    `<i class="fas fa-check-circle me-2 text-info"></i>${d.count} Rules Generated — ${d.file}`;
+  document.getElementById('sur-actions').classList.remove('d-none');
+}
+
+function downloadSuricata() {
+  if (!lastSURData?.file) return;
+  window.open('/api/exports/' + lastSURData.file, '_blank');
+}
+
+// ── MITRE Navigator ────────────────────────────────────────────────────────
+async function generateMITRE() {
+  const name = document.getElementById('mitre-name').value.trim() || 'V Hunt Layer';
+  const desc = document.getElementById('mitre-desc').value.trim();
+  const raw  = document.getElementById('mitre-ttps').value.trim();
+  const ttps = raw.split(',').map(t => t.trim()).filter(Boolean).map(t => ({id:t}));
+
+  if (!ttps.length) { alert('Enter at least one technique ID'); return; }
+
+  const r = await fetch('/api/defensive/mitre-navigator', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name, description:desc, ttps})
+  });
+  const d = await r.json();
+  lastMITREData = d;
+
+  if (d.error) { document.getElementById('mitre-preview').innerHTML = `<p class="text-danger">${d.error}</p>`; return; }
+
+  const techniques = d.layer?.techniques || [];
+  let html = `
+    <div class="mb-3 d-flex gap-2 align-items-center">
+      <span class="badge bg-secondary">${techniques.length} techniques</span>
+      <span class="text-muted small">→ ${d.file}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3">`;
+  techniques.forEach(t => {
+    html += `<div class="px-2 py-1 rounded small" style="background:#ff450022;border:1px solid #ff450044;color:#ff4500;">
+      ${t.techniqueID}
+    </div>`;
+  });
+  html += `</div>
+    <div class="p-3 rounded" style="background:#0e0e10;border:1px solid #333;">
+      <div class="small text-muted mb-2">Technique Matrix Preview:</div>
+      <div class="d-flex flex-wrap gap-1 mt-2">
+        ${techniques.map(t => `<span class="badge" style="background:#7c3aed22;border:1px solid #7c3aed;color:#c4b5fd;font-size:11px;">${t.techniqueID}: ${t.comment||'detected'}</span>`).join('')}
+      </div>
+      <div class="mt-3 small text-muted">
+        <i class="fas fa-info-circle me-1"></i>Download JSON and upload to 
+        <a href="https://mitre-attack.github.io/attack-navigator/" target="_blank" class="text-info">ATT&CK Navigator</a> 
+        to see the full interactive matrix.
+      </div>
+    </div>`;
+  document.getElementById('mitre-preview').innerHTML = html;
+  document.getElementById('mitre-actions').classList.remove('d-none');
+}
+
+function copyMITRE() {
+  if (!lastMITREData?.layer) return;
+  navigator.clipboard.writeText(JSON.stringify(lastMITREData.layer, null, 2));
+  alert('Layer JSON copied to clipboard');
+}
+
+function downloadMITRE() {
+  if (!lastMITREData?.file) return;
+  window.open('/api/exports/' + lastMITREData.file, '_blank');
+}
+
+// ── EDR Queries ────────────────────────────────────────────────────────────
+async function generateEDR() {
+  const platform = document.getElementById('edr-platform').value;
+  const r = await fetch('/api/defensive/edr-queries', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({platform, iocs:[]})
+  });
+  const d = await r.json();
+
+  if (d.error) {
+    document.getElementById('edr-output-area').innerHTML = `<p class="text-danger">${d.error}</p>`;
+    return;
+  }
+
+  const platformNames = {crowdstrike:'CrowdStrike Falcon',splunk:'Splunk SPL',sentinel:'Microsoft Sentinel KQL',elastic:'Elastic EQL',qradar:'IBM QRadar AQL'};
+  document.getElementById('edr-title').innerHTML =
+    `<i class="fas fa-check-circle me-2 text-success"></i>${platformNames[platform]||platform} — ${d.queries?.length||0} Queries`;
+
+  let html = '';
+  (d.queries || []).forEach((q, i) => {
+    html += `<div class="mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small text-success">${q.name}</strong>
+        <button class="btn btn-sm" style="font-size:10px;padding:2px 8px;background:#333;color:#aaa;"
+                onclick="copyQuery(${i})"><i class="fas fa-copy me-1"></i>Copy</button>
+      </div>
+      <pre id="query-${i}" style="background:#0e0e10;border:1px solid #333;border-radius:6px;padding:10px;color:#e2e8f0;font-size:11px;white-space:pre-wrap;margin:0;">${q.query||''}</pre>
+    </div>`;
+  });
+  document.getElementById('edr-output-area').innerHTML = html || '<p class="text-muted">No queries generated</p>';
+  document.getElementById('edr-actions').classList.remove('d-none');
+}
+
+function copyQuery(i) {
+  const el = document.getElementById('query-' + i);
+  if (el) navigator.clipboard.writeText(el.textContent);
+}
+
+// ── Velociraptor VQL ───────────────────────────────────────────────────────
+async function generateVQL() {
+  const huntName = document.getElementById('vql-name').value.trim() || 'VHunt.Hunt.Threat';
+  const r = await fetch('/api/defensive/velociraptor', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({hunt_name:huntName, iocs:[]})
+  });
+  const d = await r.json();
+  lastVQLData = d;
+
+  if (d.error) { document.getElementById('vql-output').textContent = 'Error: ' + d.error; return; }
+  document.getElementById('vql-output').textContent = d.artifact || '';
+  document.getElementById('vql-actions').classList.remove('d-none');
+}
+
+function downloadVQL() {
+  if (!lastVQLData?.file) return;
+  window.open('/api/exports/' + lastVQLData.file, '_blank');
+}
+
+// ── Feed Manager ───────────────────────────────────────────────────────────
+async function runFeed(api, name, btn) {
+  const idx = btn.closest('[id^="feed"]') || btn.parentElement;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Running...';
+
+  try {
+    const r = await fetch(api, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    const d = await r.json();
+    const new_count = d.new || 0;
+    const statusEl  = btn.closest('.p-3').querySelector('[id^="feed-status"]');
+    if (statusEl) statusEl.innerHTML = `<span class="text-success">+${new_count} new IOCs</span> · Just now`;
+    btn.innerHTML = '<i class="fas fa-check me-1"></i>Done';
+    setTimeout(() => { btn.disabled=false; btn.innerHTML='<i class="fas fa-play me-1"></i>Run'; }, 3000);
+  } catch(e) {
+    btn.innerHTML = '<i class="fas fa-times me-1"></i>Error';
+    btn.disabled  = false;
+  }
+  loadFeedStats();
+}
+
+async function runAllFeeds(e) {
+  if (e) e.preventDefault();
+  await fetch('/api/feeds/run-all', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  setTimeout(loadFeedStats, 5000);
+}
+
+async function loadFeedStats() {
+  const r = await fetch('/api/feeds/stats');
+  const d = await r.json();
+  if (!Array.isArray(d)) return;
+  let html = '<table class="table table-dark table-sm" style="font-size:12px;"><thead><tr><th>Feed</th><th>Status</th><th>Last Run</th><th>New IOCs</th><th>Total</th></tr></thead><tbody>';
+  d.forEach(f => {
+    const statusColor = f.status==='active' ? '#059669' : '#dc2626';
+    html += `<tr>
+      <td>${f.feed_name}</td>
+      <td><span class="badge" style="background:${statusColor}22;color:${statusColor};">${f.status}</span></td>
+      <td class="text-muted">${f.last_run ? f.last_run.substring(0,16).replace('T',' ') : 'Never'}</td>
+      <td>${f.last_count||0}</td>
+      <td>${(f.total_ingested||0).toLocaleString()}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  const el = document.getElementById('feed-stats-table');
+  if (el) el.innerHTML = html;
+}
+
+// ── Export History ─────────────────────────────────────────────────────────
+async function loadExportHistory() {
+  // Read from filesystem via a simple check
+  const formats = ['blocklist','yara','suricata','mitre_layer'];
+  document.getElementById('export-history').innerHTML = `
+    <p class="text-muted small mb-3">Exports saved to <code>/opt/vhunt/exports/</code></p>
+    <div class="alert" style="background:#0e0e10;border:1px solid #333;">
+      <code>ls -la /opt/vhunt/exports/</code> to see all exported files.<br><br>
+      Download via: <code>http://localhost:5000/api/exports/FILENAME</code>
+    </div>
+    <div class="row g-2">
+      ${formats.map(f=>`<div class="col-md-3">
+        <div class="p-3 rounded" style="background:#0e0e10;">
+          <i class="fas fa-file-code text-muted me-2"></i><span class="small">${f}</span>
+        </div>
+      </div>`).join('')}
+    </div>`;
+}
+
+// ── Utils ──────────────────────────────────────────────────────────────────
+function copyOutput(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    navigator.clipboard.writeText(el.textContent || el.innerText);
+    showToast('Copied!');
+  }
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'alert alert-success position-fixed bottom-0 end-0 m-3';
+  t.style = 'z-index:9999;max-width:250px;';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2500);
+}
+</script>
+{% endblock %}

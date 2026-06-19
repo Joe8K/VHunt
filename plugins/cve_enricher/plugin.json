@@ -1,0 +1,9 @@
+{
+  "name": "cve_enricher",
+  "version": "1.2",
+  "description": "Enriches CVEs with EPSS scores from NVD",
+  "author": "V Hunt",
+  "type": "enricher",
+  "entry_point": "main.py",
+  "config": {}
+}

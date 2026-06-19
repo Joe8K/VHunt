@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Emulation{% endblock %}
+{% block breadcrumb %}Adversary Emulation{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.bk-orange{background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ab-s{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);color:#22c55e}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px 16px;font-size:13px;color:#8e8e9e;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:500px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.msg-ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.msg-err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.conf-bar{height:5px;background:#0e0e10;border-radius:3px;overflow:hidden;margin-top:6px}
+.conf-fill{height:100%;border-radius:3px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>Adversary Emulation Planner</h2><p>Purple team exercise plans · MITRE ATT&CK mapped · {{ actors|length }} actors available</p></div>
+</div>
+
+<div class="lrw">
+  <!-- Config -->
+  <div style="position:sticky;top:74px">
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#a855f7"></span>Build Exercise Plan</div></div>
+      <div class="pb">
+        <div class="ff"><label>Threat Actor</label>
+          <select id="emActor">
+            <option value="">-- Select Actor --</option>
+            {% for actor in actors %}
+            <option value="{{ actor.name }}" data-origin="{{ actor.origin or '' }}" data-motivation="{{ actor.motivation or '' }}">{{ actor.name }}{% if actor.origin %} ({{ actor.origin }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="ff"><label>Or Enter Custom Actor</label><input type="text" id="emCustom" placeholder="e.g. APT28, LockBit, Scattered Spider"></div>
+        <div class="ff"><label>Target Sector</label>
+          <select id="emSector">
+            <option value="">Any Sector</option>
+            <option>Finance</option><option>Healthcare</option><option>Government</option>
+            <option>Technology</option><option>Energy</option><option>Defense</option>
+            <option>Retail</option><option>Education</option><option>Manufacturing</option>
+          </select>
+        </div>
+        <div class="ff"><label>Exercise Scope</label>
+          <select id="emScope">
+            <option value="full">Full Kill Chain</option>
+            <option value="initial_access">Initial Access Only</option>
+            <option value="lateral_movement">Lateral Movement</option>
+            <option value="persistence">Persistence &amp; Privilege Escalation</option>
+            <option value="exfiltration">Exfiltration</option>
+            <option value="c2">Command &amp; Control</option>
+          </select>
+        </div>
+        <div class="ff"><label>Environment</label>
+          <select id="emEnv">
+            <option value="windows">Windows Enterprise</option>
+            <option value="linux">Linux/Unix</option>
+            <option value="cloud">Cloud (AWS/Azure/GCP)</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </div>
+        <button onclick="genEmulation()" class="ab ab-p" id="emBtn" style="width:100%;justify-content:center">🎯 Generate Exercise Plan</button>
+        <div id="emMsg" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <!-- Known actors quick reference -->
+    {% if actors %}
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#ff6b35"></span>Known Actors ({{ actors|length }})</div></div>
+      <div style="max-height:300px;overflow-y:auto">
+        {% for actor in actors[:20] %}
+        <div style="padding:9px 20px;border-bottom:1px solid #2a2a30;cursor:pointer;transition:background 0.1s" onclick="document.getElementById('emCustom').value='{{ actor.name }}'" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+          <div style="font-size:13px;font-weight:500;color:#e8e8ec">{{ actor.name }}</div>
+          <div style="font-size:11px;color:#4a4a5a">{{ actor.origin or '?' }} · {{ actor.motivation or '?' }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Results -->
+  <div>
+    <div id="emResult">
+      <div class="panel"><div class="pb es">Configure an actor and scope, then click Generate</div></div>
+    </div>
+
+    <!-- Previous plans -->
+    {% if plans %}
+    <div class="panel" style="margin-top:0">
+      <div class="panel-head"><div class="pht"><span class="dot" style="background:#f59e0b"></span>Previous Plans</div>
+        <span class="mv" style="color:#4a4a5a">{{ plans|length }} plans</span>
+      </div>
+      <div>
+        {% for plan in plans %}
+        <div style="padding:14px 20px;border-bottom:1px solid #2a2a30;cursor:pointer;transition:background 0.1s" onclick="expandPlan(this)" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+            <div style="font-size:13.5px;font-weight:600;color:#e8e8ec">{{ plan.actor or plan.name or 'Plan' }}</div>
+            <div style="display:flex;gap:6px">
+              {% if plan.sector %}<span class="bk bk-info">{{ plan.sector }}</span>{% endif %}
+              <span class="mv bk bk-dim">{{ (plan.created_at or plan.generated_at or '')[:10] }}</span>
+            </div>
+          </div>
+          <div style="font-size:12.5px;color:#8e8e9e;line-height:1.5">{{ (plan.summary or plan.description or '')[:150] }}{% if (plan.summary or plan.description or '')|length > 150 %}...{% endif %}</div>
+          <div class="plan-detail" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #2a2a30">
+            <pre style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;font-size:12px;color:#8e8e9e;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;line-height:1.7;max-height:400px;overflow-y:auto">{{ plan.plan or plan.content or plan | tojson(indent=2) }}</pre>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+function expandPlan(el) {
+  const detail = el.querySelector('.plan-detail');
+  if (detail) detail.style.display = detail.style.display === 'none' ? '' : 'none';
+}
+async function genEmulation() {
+  const custom = document.getElementById('emCustom').value.trim();
+  const select = document.getElementById('emActor').value;
+  const actor = custom || select;
+  if (!actor) { alert('Select or enter a threat actor'); return; }
+  const btn = document.getElementById('emBtn');
+  const res = document.getElementById('emResult');
+  btn.textContent = '⏳ Building plan...'; btn.disabled = true;
+  res.innerHTML = '<div class="panel"><div class="pb" style="text-align:center;padding:40px"><div class="spinner-border" style="color:#a855f7;width:28px;height:28px;border-width:3px"></div><p style="color:#8e8e9e;margin-top:16px;font-size:13px">Building adversary emulation plan for ' + actor + '...</p></div></div>';
+  try {
+    const r = await fetch('/api/emulate/generate', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({actor, sector: document.getElementById('emSector').value, scope: document.getElementById('emScope').value, environment: document.getElementById('emEnv').value})});
+    const d = await r.json();
+    if (d.error) { res.innerHTML = '<div class="panel"><div class="pb"><div class="msg-err">❌ '+d.error+'</div></div></div>'; return; }
+    const plan = d.plan || d.result || d;
+    const planText = typeof plan === 'string' ? plan : JSON.stringify(plan, null, 2);
+    res.innerHTML = `<div class="panel">
+      <div class="panel-head">
+        <div class="pht"><span class="dot" style="background:#a855f7"></span>Exercise Plan: ${actor}</div>
+        <div style="display:flex;gap:8px">
+          <button onclick="navigator.clipboard.writeText(document.getElementById('planContent').textContent)" class="ab ab-g" style="font-size:11.5px;padding:5px 12px">Copy</button>
+        </div>
+      </div>
+      <div class="pb">
+        <pre id="planContent" style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:16px;font-size:12.5px;color:#c8c8d4;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;line-height:1.8;max-height:600px;overflow-y:auto">${planText}</pre>
+        <div style="margin-top:14px;display:flex;gap:10px">
+          <a href="/sigma" class="ab ab-g" style="font-size:12px;padding:6px 14px">⚡ Sigma Rules</a>
+          <a href="/playbook-gen" class="ab ab-g" style="font-size:12px;padding:6px 14px">🛡 IR Playbook</a>
+          <a href="/hunt-gen" class="ab ab-g" style="font-size:12px;padding:6px 14px">🔍 Hunt Queries</a>
+        </div>
+      </div>
+    </div>`;
+  } catch(e) { res.innerHTML = '<div class="panel"><div class="pb"><div class="msg-err">❌ '+e.message+'</div></div></div>'; }
+  btn.textContent = '🎯 Generate Exercise Plan'; btn.disabled = false;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}CVE EPSS{% endblock %}
+{% block breadcrumb %}CVE EPSS — Exploitation Probability Scoring{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-chart-line me-2" style="color:var(--accent)"></i>CVE EPSS Chart</div>
+        <div class="page-desc">Exploit Prediction Scoring System — probability of exploitation in the wild over time</div>
+      </div>
+      <div class="d-flex gap-2">
+        <input class="form-control" id="epss-cve-search" placeholder="CVE-2024-1234" style="width:180px;" onkeyup="if(event.key==='Enter')lookupCVE()">
+        <button class="btn btn-primary btn-sm" onclick="lookupCVE()"><i class="fas fa-search me-1"></i>Lookup</button>
+        <button class="btn btn-secondary btn-sm" onclick="loadTopEpss()"><i class="fas fa-sync me-1"></i>Top EPSS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Total CVEs</div><div class="stat-card-icon"><i class="fas fa-bug" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="epss-total">—</div>
+      <div class="stat-card-sub">in database</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">EPSS &gt; 0.5</div><div class="stat-card-icon"><i class="fas fa-exclamation-triangle" style="color:var(--red)"></i></div></div>
+      <div class="stat-card-value" id="epss-high">—</div>
+      <div class="stat-card-sub">high exploitation probability</div>
+      <div class="stat-card-bar red"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Exploited in Wild</div><div class="stat-card-icon"><i class="fas fa-skull" style="color:var(--orange)"></i></div></div>
+      <div class="stat-card-value" id="epss-exploited">—</div>
+      <div class="stat-card-sub">confirmed KEV</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Avg EPSS Score</div><div class="stat-card-icon"><i class="fas fa-percentage" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="epss-avg">—</div>
+      <div class="stat-card-sub">across tracked CVEs</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Main chart area -->
+    <div class="col-lg-8">
+      <!-- EPSS trend chart -->
+      <div class="panel mb-4">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>EPSS Score Distribution</div>
+          <select class="form-select" id="epss-chart-type" style="width:160px;font-size:12px;padding:4px 8px;" onchange="renderChart()">
+            <option value="distribution">Score Distribution</option>
+            <option value="cvss_vs_epss">CVSS vs EPSS</option>
+            <option value="top20">Top 20 by EPSS</option>
+            <option value="timeline">Weekly Trend</option>
+          </select>
+        </div>
+        <div class="panel-body">
+          <canvas id="epss-chart" height="280"></canvas>
+        </div>
+      </div>
+
+      <!-- Top EPSS CVEs table -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Highest EPSS Scores</div>
+          <div class="d-flex gap-2">
+            <select class="form-select" id="epss-filter-sev" style="width:130px;font-size:12px;padding:4px 8px;" onchange="renderTable()">
+              <option value="">All Severity</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+            </select>
+            <select class="form-select" id="epss-filter-kev" style="width:130px;font-size:12px;padding:4px 8px;" onchange="renderTable()">
+              <option value="">All CVEs</option>
+              <option value="1">KEV Only</option>
+              <option value="0">Not in KEV</option>
+            </select>
+          </div>
+        </div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead>
+              <tr><th>CVE ID</th><th>EPSS</th><th>CVSS</th><th>SEVERITY</th><th>PRODUCT</th><th>KEV</th><th>PUBLISHED</th><th></th></tr>
+            </thead>
+            <tbody id="epss-tbody">
+              <tr><td colspan="8" class="text-center py-4"><span class="spinner-border"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: detail panel -->
+    <div class="col-lg-4">
+      <!-- CVE lookup result -->
+      <div class="panel mb-3" id="cve-detail-panel" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span><span id="cve-detail-id">CVE Detail</span></div>
+          <span id="cve-detail-badge"></span>
+        </div>
+        <div class="panel-body" id="cve-detail-body"></div>
+      </div>
+
+      <!-- EPSS score gauge -->
+      <div class="panel mb-3" id="epss-gauge-panel" style="display:none;">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>EPSS Gauge</div></div>
+        <div class="panel-body text-center">
+          <canvas id="gauge-chart" width="200" height="120"></canvas>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:700;color:var(--accent2);" id="gauge-value">—</div>
+          <div style="font-size:12px;color:var(--text2);">exploitation probability</div>
+        </div>
+      </div>
+
+      <!-- Quick stats -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>EPSS Percentiles</div></div>
+        <div class="panel-body" id="epss-percentiles">
+          <div class="text-center py-3"><span class="spinner-border"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+let vulnData = [];
+let epssChart = null;
+
+const sevColor = { CRITICAL:'rgba(255,51,51,', HIGH:'rgba(255,107,53,', MEDIUM:'rgba(255,165,0,', LOW:'rgba(34,197,94,' };
+const sevBadge = { CRITICAL:'badge-critical', HIGH:'badge-high', MEDIUM:'badge-medium', LOW:'badge-low' };
+
+Chart.defaults.color = '#8e8e9e';
+Chart.defaults.borderColor = '#2a2a30';
+
+async function loadTopEpss() {
+  try {
+    const r = await fetch('/api/vulnerabilities?limit=2000&sort=epss');
+    const data = r.ok ? await r.json() : [];
+    vulnData = Array.isArray(data) ? data : (data.vulnerabilities || data.cves || []);
+
+    // Sort by EPSS descending
+    vulnData.sort((a, b) => parseFloat(b.epss_score || b.epss || 0) - parseFloat(a.epss_score || a.epss || 0));
+
+    updateStats();
+    renderChart();
+    renderTable();
+    renderPercentiles();
+  } catch(e) {
+    console.error('EPSS load error:', e);
+  }
+}
+
+function updateStats() {
+  document.getElementById('epss-total').textContent = vulnData.length.toLocaleString();
+  const highEpss = vulnData.filter(v => parseFloat(v.epss_score || v.epss || 0) >= 0.5).length;
+  const exploited = vulnData.filter(v => v.exploited_in_wild || v.kev || v.is_kev).length;
+  const avgEpss = vulnData.length ? (vulnData.reduce((s, v) => s + parseFloat(v.epss_score || v.epss || 0), 0) / vulnData.length) : 0;
+  document.getElementById('epss-high').textContent = highEpss.toLocaleString();
+  document.getElementById('epss-exploited').textContent = exploited.toLocaleString();
+  document.getElementById('epss-avg').textContent = (avgEpss * 100).toFixed(1) + '%';
+}
+
+function renderChart() {
+  const type = document.getElementById('epss-chart-type').value;
+  const ctx = document.getElementById('epss-chart').getContext('2d');
+  if (epssChart) { epssChart.destroy(); epssChart = null; }
+
+  if (type === 'distribution') {
+    const buckets = [0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1.01];
+    const labels = ['<1%', '1-5%', '5-10%', '10-20%', '20-30%', '30-50%', '50-70%', '>70%'];
+    const counts = Array(buckets.length - 1).fill(0);
+    vulnData.forEach(v => {
+      const score = parseFloat(v.epss_score || v.epss || 0);
+      for (let i = 0; i < buckets.length - 1; i++) {
+        if (score >= buckets[i] && score < buckets[i+1]) { counts[i]++; break; }
+      }
+    });
+    const colors = ['rgba(34,197,94,0.7)','rgba(74,222,128,0.7)','rgba(255,165,0,0.5)','rgba(255,165,0,0.7)','rgba(255,107,53,0.6)','rgba(255,107,53,0.8)','rgba(255,51,51,0.7)','rgba(255,51,51,0.9)'];
+    epssChart = new Chart(ctx, { type:'bar', data:{ labels, datasets:[{ label:'CVE Count', data:counts, backgroundColor:colors, borderRadius:4 }] }, options:{ responsive:true, plugins:{ legend:{display:false} }, scales:{ y:{ beginAtZero:true, grid:{ color:'rgba(42,42,48,0.8)' } }, x:{ grid:{ display:false } } } } });
+
+  } else if (type === 'cvss_vs_epss') {
+    const pts = vulnData.slice(0, 500).map(v => ({
+      x: parseFloat(v.cvss_score || v.cvss || v.base_score || 0),
+      y: parseFloat(v.epss_score || v.epss || 0) * 100,
+      sev: (v.severity || 'MEDIUM').toUpperCase()
+    }));
+    const datasets = ['CRITICAL','HIGH','MEDIUM','LOW'].map(sev => ({
+      label: sev,
+      data: pts.filter(p => p.sev === sev).map(p => ({x:p.x,y:p.y})),
+      backgroundColor: (sevColor[sev] || 'rgba(74,74,90,') + '0.6)',
+      pointRadius: 4
+    }));
+    epssChart = new Chart(ctx, { type:'scatter', data:{datasets}, options:{ responsive:true, plugins:{ legend:{position:'top'} }, scales:{ x:{ title:{display:true,text:'CVSS Score'}, min:0, max:10, grid:{ color:'rgba(42,42,48,0.8)' } }, y:{ title:{display:true,text:'EPSS %'}, min:0, grid:{ color:'rgba(42,42,48,0.8)' } } } } });
+
+  } else if (type === 'top20') {
+    const top = vulnData.slice(0, 20);
+    epssChart = new Chart(ctx, { type:'bar', data:{ labels: top.map(v => v.cve_id || v.cve || v.id || ''), datasets:[{ label:'EPSS Score', data: top.map(v => (parseFloat(v.epss_score||v.epss||0)*100).toFixed(2)), backgroundColor: top.map(v => (sevColor[(v.severity||'MEDIUM').toUpperCase()]||'rgba(255,107,53,')+'0.75)'), borderRadius:4 }] }, options:{ indexAxis:'y', responsive:true, plugins:{ legend:{display:false} }, scales:{ x:{ beginAtZero:true, max:100, title:{display:true,text:'EPSS %'}, grid:{ color:'rgba(42,42,48,0.8)' } }, y:{ grid:{display:false}, ticks:{font:{family:"'JetBrains Mono',monospace",size:10}} } } } });
+
+  } else if (type === 'timeline') {
+    // Group by published week
+    const weekMap = {};
+    vulnData.forEach(v => {
+      const pub = v.published_date || v.created_at || '';
+      if (!pub) return;
+      const d = new Date(pub);
+      const week = new Date(d - d.getDay()*86400000).toISOString().substring(0,10);
+      if (!weekMap[week]) weekMap[week] = { count:0, totalEpss:0 };
+      weekMap[week].count++;
+      weekMap[week].totalEpss += parseFloat(v.epss_score || v.epss || 0);
+    });
+    const sorted = Object.entries(weekMap).sort((a,b)=>a[0].localeCompare(b[0])).slice(-24);
+    epssChart = new Chart(ctx, { type:'line', data:{ labels: sorted.map(([w])=>w), datasets:[
+      { label:'CVEs Published', data: sorted.map(([,d])=>d.count), borderColor:'rgba(255,107,53,0.8)', backgroundColor:'rgba(255,107,53,0.1)', tension:0.3, fill:true, yAxisID:'y' },
+      { label:'Avg EPSS %', data: sorted.map(([,d])=>d.count>0?(d.totalEpss/d.count*100).toFixed(2):0), borderColor:'rgba(59,130,246,0.8)', tension:0.3, yAxisID:'y1' }
+    ]}, options:{ responsive:true, plugins:{ legend:{position:'top'} }, scales:{ y:{ beginAtZero:true, grid:{color:'rgba(42,42,48,0.8)'} }, y1:{ position:'right', beginAtZero:true, max:100, grid:{display:false} }, x:{grid:{display:false}} } } });
+  }
+}
+
+function renderTable() {
+  const sevFilter = document.getElementById('epss-filter-sev').value;
+  const kevFilter = document.getElementById('epss-filter-kev').value;
+  let data = [...vulnData];
+  if (sevFilter) data = data.filter(v => (v.severity||'').toUpperCase() === sevFilter);
+  if (kevFilter !== '') data = data.filter(v => kevFilter === '1' ? (v.exploited_in_wild || v.kev || v.is_kev) : !(v.exploited_in_wild || v.kev || v.is_kev));
+
+  const tbody = document.getElementById('epss-tbody');
+  tbody.innerHTML = data.slice(0, 100).map(v => {
+    const epss = parseFloat(v.epss_score || v.epss || 0);
+    const cvss  = parseFloat(v.cvss_score || v.cvss || v.base_score || 0);
+    const sev   = (v.severity || 'MEDIUM').toUpperCase();
+    const kev   = v.exploited_in_wild || v.kev || v.is_kev;
+    const epssColor = epss >= 0.5 ? 'var(--red)' : epss >= 0.1 ? 'var(--orange)' : epss >= 0.01 ? 'var(--yellow)' : 'var(--green)';
+    const cveId = v.cve_id || v.cve || v.id || '—';
+    return `
+      <tr onclick="showCVEDetail('${esc(cveId)}')" style="cursor:pointer;">
+        <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent2);">${esc(cveId)}</td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress-wrap" style="width:50px;"><div class="progress-fill" style="width:${Math.round(epss*100)}%;background:${epssColor};"></div></div>
+            <span style="font-size:11px;font-family:'JetBrains Mono',monospace;color:${epssColor};">${(epss*100).toFixed(1)}%</span>
+          </div>
+        </td>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:${cvss>=9?'var(--red)':cvss>=7?'var(--orange)':'var(--yellow)'};">${cvss.toFixed(1)}</td>
+        <td><span class="badge ${sevBadge[sev]||'badge-neutral'}">${sev}</span></td>
+        <td style="font-size:12px;color:var(--text2);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(v.product || v.affected_product || '—')}</td>
+        <td>${kev ? '<span class="badge badge-critical">KEV</span>' : '<span class="badge badge-neutral">—</span>'}</td>
+        <td style="font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--text3);">${esc((v.published_date||v.created_at||'—').substring(0,10))}</td>
+        <td><button class="btn btn-secondary btn-xs" onclick="event.stopPropagation();window.open('https://nvd.nist.gov/vuln/detail/${esc(cveId)}','_blank')"><i class="fas fa-external-link-alt"></i></button></td>
+      </tr>`;
+  }).join('') || '<tr><td colspan="8" class="text-center text-muted py-4">No CVEs match filters</td></tr>';
+}
+
+function renderPercentiles() {
+  const scores = vulnData.map(v => parseFloat(v.epss_score || v.epss || 0)).sort((a,b) => a-b);
+  const p = (pct) => scores[Math.floor(scores.length * pct / 100)] || 0;
+  const body = document.getElementById('epss-percentiles');
+  const items = [
+    { label: 'P50 (Median)', val: p(50) },
+    { label: 'P75',          val: p(75) },
+    { label: 'P90',          val: p(90) },
+    { label: 'P95',          val: p(95) },
+    { label: 'P99',          val: p(99) },
+    { label: 'Maximum',      val: scores[scores.length-1] || 0 },
+  ];
+  body.innerHTML = items.map(item => `
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span style="font-size:12px;color:var(--text2);">${item.label}</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent2);">${(item.val*100).toFixed(2)}%</span>
+    </div>`).join('');
+}
+
+async function lookupCVE() {
+  const cveId = document.getElementById('epss-cve-search').value.trim().toUpperCase();
+  if (!cveId) return;
+
+  // Check local data first
+  let vuln = vulnData.find(v => (v.cve_id || v.cve || v.id || '').toUpperCase() === cveId);
+
+  if (!vuln) {
+    try {
+      const r = await fetch(`/api/osint/cve`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ cve: cveId }) });
+      if (r.ok) vuln = await r.json();
+    } catch(e) {}
+  }
+
+  if (!vuln) {
+    // Try EPSS API directly
+    try {
+      const r = await fetch(`https://api.first.org/data/v1/epss?cve=${cveId}`);
+      if (r.ok) {
+        const data = await r.json();
+        const epssData = data.data?.[0] || {};
+        vuln = { cve_id: cveId, epss_score: epssData.epss, percentile: epssData.percentile };
+      }
+    } catch(e) {}
+  }
+
+  showCVEDetail(cveId, vuln);
+}
+
+function showCVEDetail(cveId, vuln) {
+  if (!vuln) vuln = vulnData.find(v => (v.cve_id || v.cve || v.id || '').toUpperCase() === cveId.toUpperCase());
+
+  document.getElementById('cve-detail-panel').style.display = 'block';
+  document.getElementById('epss-gauge-panel').style.display = 'block';
+  document.getElementById('cve-detail-id').textContent = cveId;
+
+  const epss = parseFloat(vuln?.epss_score || vuln?.epss || 0);
+  const cvss  = parseFloat(vuln?.cvss_score || vuln?.cvss || vuln?.base_score || 0);
+  const sev   = (vuln?.severity || 'UNKNOWN').toUpperCase();
+  const kev   = vuln?.exploited_in_wild || vuln?.kev || vuln?.is_kev;
+  const epssColor = epss >= 0.5 ? 'var(--red)' : epss >= 0.1 ? 'var(--orange)' : 'var(--yellow)';
+
+  document.getElementById('cve-detail-badge').innerHTML = kev ? '<span class="badge badge-critical">KEV</span>' : '';
+  document.getElementById('gauge-value').textContent = (epss * 100).toFixed(2) + '%';
+  document.getElementById('gauge-value').style.color = epssColor;
+
+  document.getElementById('cve-detail-body').innerHTML = `
+    <table class="table data-table mb-3">
+      <tbody>
+        <tr><td class="text-muted" style="width:45%;">CVE ID</td><td style="font-family:'JetBrains Mono',monospace;color:var(--accent2);">${esc(cveId)}</td></tr>
+        <tr><td class="text-muted">EPSS Score</td><td style="font-family:'JetBrains Mono',monospace;color:${epssColor};">${(epss*100).toFixed(3)}%</td></tr>
+        <tr><td class="text-muted">CVSS Score</td><td style="font-family:'JetBrains Mono',monospace;">${cvss.toFixed(1)}</td></tr>
+        <tr><td class="text-muted">Severity</td><td><span class="badge ${sevBadge[sev]||'badge-neutral'}">${sev}</span></td></tr>
+        <tr><td class="text-muted">In KEV</td><td>${kev ? '<span class="badge badge-critical">YES — Actively Exploited</span>' : '<span class="badge badge-neutral">No</span>'}</td></tr>
+        <tr><td class="text-muted">Product</td><td style="font-size:12px;">${esc(vuln?.product || vuln?.affected_product || '—')}</td></tr>
+        <tr><td class="text-muted">Published</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px;">${esc((vuln?.published_date||vuln?.created_at||'—').substring(0,10))}</td></tr>
+      </tbody>
+    </table>
+    ${vuln?.description ? `<div class="section-label">Description</div><div style="font-size:12px;color:var(--text2);line-height:1.6;">${esc(vuln.description)}</div>` : ''}
+    <div class="d-flex gap-2 mt-3">
+      <a href="https://nvd.nist.gov/vuln/detail/${esc(cveId)}" target="_blank" class="btn btn-secondary btn-sm"><i class="fas fa-external-link-alt me-1"></i>NVD</a>
+      <a href="https://api.first.org/data/v1/epss?cve=${esc(cveId)}" target="_blank" class="btn btn-secondary btn-sm"><i class="fas fa-chart-line me-1"></i>EPSS API</a>
+    </div>`;
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.addEventListener('DOMContentLoaded', loadTopEpss);
+</script>
+{% endblock %}

@@ -1,0 +1,429 @@
+{% extends "base.html" %}
+{% block title %}Telegram Monitor — V Hunt{% endblock %}
+{% block content %}
+
+<div class="va-header">
+  <div class="va-header-left">
+    <div class="va-eyebrow"><span class="shield-pip"></span> DARK WEB INTELLIGENCE</div>
+    <h1 class="va-title"><i class="fab fa-telegram" style="color:#2AABEE"></i> Telegram Monitor</h1>
+    <p class="va-sub">CTI channels &middot; IOC extraction &middot; Priority scoring &middot; Real-time feed</p>
+  </div>
+  <button class="btn-new-scan" onclick="openScanModal()">
+    <i class="fas fa-sync"></i> Fetch Messages
+  </button>
+</div>
+
+<!-- Stats -->
+<div class="va-stat-grid">
+  <div class="va-stat">
+    <div class="vs-icon"><i class="fab fa-telegram"></i></div>
+    <div class="vs-body"><div class="vs-val" id="st-channels">—</div><div class="vs-label">Active Channels</div></div>
+  </div>
+  <div class="va-stat">
+    <div class="vs-icon"><i class="fas fa-envelope"></i></div>
+    <div class="vs-body"><div class="vs-val" id="st-messages">—</div><div class="vs-label">Messages</div></div>
+  </div>
+  <div class="va-stat high">
+    <div class="vs-icon"><i class="fas fa-exclamation-triangle"></i></div>
+    <div class="vs-body"><div class="vs-val" id="st-high">—</div><div class="vs-label">High Priority</div></div>
+  </div>
+  <div class="va-stat">
+    <div class="vs-icon"><i class="fas fa-crosshairs"></i></div>
+    <div class="vs-body"><div class="vs-val" id="st-ioc-msgs">—</div><div class="vs-label">IOC Messages</div></div>
+  </div>
+  <div class="va-stat critical">
+    <div class="vs-icon"><i class="fas fa-shield-virus"></i></div>
+    <div class="vs-body"><div class="vs-val" id="st-iocs">—</div><div class="vs-label">IOCs Extracted</div></div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="va-tabs-wrap">
+  <div class="va-tabs">
+    <button class="va-tab active" data-tab="feed"><i class="fas fa-stream"></i> Message Feed</button>
+    <button class="va-tab" data-tab="channels"><i class="fab fa-telegram"></i> Channels</button>
+    <button class="va-tab" data-tab="setup"><i class="fas fa-cog"></i> Setup</button>
+  </div>
+
+  <!-- Feed -->
+  <div class="va-tab-content active" id="tab-feed">
+    <div class="tab-toolbar">
+      <select id="filter-priority" class="toolbar-select" onchange="loadMessages()">
+        <option value="">All Priority</option>
+        <option value="critical">Critical</option>
+        <option value="high">High</option>
+        <option value="normal">Normal</option>
+      </select>
+      <button class="btn-toolbar" onclick="loadMessages()"><i class="fas fa-sync"></i></button>
+      <span class="tab-count" id="msg-count"></span>
+    </div>
+    <div id="messages-list">
+      <div class="empty-state"><i class="fab fa-telegram"></i><p>No messages yet — click <strong>Fetch Messages</strong> to scan channels</p></div>
+    </div>
+  </div>
+
+  <!-- Channels -->
+  <div class="va-tab-content" id="tab-channels" style="display:none">
+    <div class="tab-toolbar">
+      <input type="text" id="ch-username" class="toolbar-input" placeholder="@channel or channel_name" style="flex:1" />
+      <input type="text" id="ch-title" class="toolbar-input" placeholder="Display name (optional)" style="flex:1" />
+      <button class="btn-toolbar-primary" onclick="addChannel()"><i class="fas fa-plus"></i> Add</button>
+      <button class="btn-toolbar" onclick="loadChannels()"><i class="fas fa-sync"></i></button>
+    </div>
+    <div id="channels-list">
+      <div class="empty-state"><i class="fab fa-telegram"></i><p>No channels added yet</p></div>
+    </div>
+  </div>
+
+  <!-- Setup -->
+  <div class="va-tab-content" id="tab-setup" style="display:none">
+    <div style="max-width:600px">
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <strong>Get Telegram API credentials</strong>
+          <p>Go to <a href="https://my.telegram.org/apps" target="_blank" style="color:var(--accent)">my.telegram.org/apps</a> and create an application. You'll get an <code>API ID</code> and <code>API Hash</code>.</p>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <strong>Add to .env file</strong>
+          <div class="code-block" style="margin-top:0.5rem">
+TELEGRAM_API_ID=12345678
+TELEGRAM_API_HASH=abcdef1234567890abcdef
+TELEGRAM_BOT_TOKEN=123456:ABC-DEF  # optional
+          </div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <strong>Install telethon</strong>
+          <div class="code-block" style="margin-top:0.5rem">pip install telethon --break-system-packages</div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <strong>First run — authenticate</strong>
+          <p>The first fetch will prompt for your phone number in the terminal to create a session. After that, it runs headlessly.</p>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <strong>Default CTI channels included</strong>
+          <p>vxunderground, darkfeed_news, ransomwaremap — add more in the Channels tab.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Fetch Modal -->
+<div id="scan-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-box" onclick="event.stopPropagation()" style="max-width:500px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">TELEGRAM INTELLIGENCE</div>
+        <h3 style="margin:0;font-size:1rem"><i class="fab fa-telegram"></i> Fetch Messages</h3>
+      </div>
+      <button class="modal-close" onclick="document.getElementById('scan-modal').style.display='none'"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="scan-field">
+        <label>Channels <span class="opt-tag">Optional — leave blank for all active</span></label>
+        <input type="text" id="fetch-channels" class="scan-input" placeholder="@channel1, @channel2" />
+      </div>
+      <div class="scan-field">
+        <label>Messages per channel</label>
+        <select id="fetch-limit" class="scan-input" style="font-family:inherit">
+          <option value="10">10 messages</option>
+          <option value="20" selected>20 messages</option>
+          <option value="50">50 messages</option>
+          <option value="100">100 messages</option>
+        </select>
+      </div>
+      <div id="fetch-progress" style="display:none">
+        <div class="prog-track"><div class="prog-fill" id="fetch-fill" style="width:0%"></div></div>
+        <div class="prog-log" id="fetch-log"></div>
+      </div>
+      <div class="scan-footer-btns">
+        <button class="btn-cancel" onclick="document.getElementById('scan-modal').style.display='none'">Cancel</button>
+        <button class="btn-launch" id="btn-fetch" onclick="doFetch()"><i class="fas fa-download"></i> Fetch Now</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.va-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;gap:1rem;flex-wrap:wrap}
+.va-eyebrow{font-size:0.65rem;font-weight:700;letter-spacing:0.14em;color:var(--muted);text-transform:uppercase;margin-bottom:0.35rem;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:0.5rem}
+.shield-pip{width:6px;height:6px;background:var(--accent);border-radius:50%;display:inline-block}
+.va-title{font-size:1.75rem;font-weight:800;margin:0 0 0.25rem;color:var(--text);letter-spacing:-0.02em}
+.va-sub{color:var(--muted);font-size:0.8rem;margin:0}
+.btn-new-scan{display:flex;align-items:center;gap:0.5rem;padding:0.65rem 1.25rem;background:linear-gradient(135deg,#2AABEE,#229ED9);color:#fff;border:none;border-radius:8px;font-size:0.88rem;font-weight:700;cursor:pointer;transition:opacity 0.2s;white-space:nowrap;align-self:flex-start}
+.btn-new-scan:hover{opacity:0.88}
+.va-stat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:0.65rem;margin-bottom:1.1rem}
+@media(max-width:1000px){.va-stat-grid{grid-template-columns:repeat(2,1fr)}}
+.va-stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:0.9rem 1rem;display:flex;align-items:center;gap:0.75rem;position:relative;overflow:hidden}
+.va-stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:transparent}
+.va-stat.critical::before{background:#ff4444}
+.va-stat.high::before{background:#ff8800}
+.vs-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:0.95rem;background:rgba(255,255,255,0.04);color:var(--muted);flex-shrink:0}
+.va-stat.critical .vs-icon{background:rgba(255,68,68,0.1);color:#ff4444}
+.va-stat.high .vs-icon{background:rgba(255,136,0,0.1);color:#ff8800}
+.vs-val{font-size:1.7rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--text);line-height:1}
+.va-stat.critical .vs-val{color:#ff4444}
+.va-stat.high .vs-val{color:#ff8800}
+.vs-label{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-top:0.12rem}
+.va-tabs-wrap{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.va-tabs{display:flex;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.va-tabs::-webkit-scrollbar{display:none}
+.va-tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);padding:0.75rem 1.1rem;font-size:0.8rem;cursor:pointer;white-space:nowrap;transition:all 0.18s;display:flex;align-items:center;gap:0.35rem}
+.va-tab:hover{color:var(--text)}
+.va-tab.active{color:#2AABEE;border-bottom-color:#2AABEE;font-weight:600}
+.va-tab-content{padding:0.9rem 1rem}
+.tab-toolbar{display:flex;align-items:center;gap:0.45rem;margin-bottom:0.8rem;flex-wrap:wrap}
+.toolbar-select{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.35rem 0.55rem;border-radius:6px;font-size:0.78rem}
+.toolbar-input{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.35rem 0.6rem;border-radius:6px;font-size:0.8rem;flex:1}
+.toolbar-input:focus{outline:none;border-color:#2AABEE}
+.btn-toolbar{padding:0.35rem 0.75rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);color:var(--muted);border-radius:6px;cursor:pointer;font-size:0.78rem;transition:all 0.18s}
+.btn-toolbar:hover{color:var(--text);border-color:#2AABEE}
+.btn-toolbar-primary{padding:0.35rem 0.85rem;background:rgba(42,171,238,0.12);border:1px solid rgba(42,171,238,0.3);color:#2AABEE;border-radius:6px;cursor:pointer;font-size:0.78rem;font-weight:600}
+.tab-count{font-size:0.72rem;color:var(--muted);margin-left:auto}
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--muted)}
+.empty-state i{font-size:1.8rem;opacity:0.2;display:block;margin-bottom:0.5rem}
+.empty-state p{margin:0;font-size:0.82rem}
+.empty-state strong{color:var(--accent)}
+
+/* Message card */
+.msg-card{background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--border);border-radius:8px;padding:0.75rem 1rem;margin-bottom:0.4rem}
+.msg-card.priority-critical{border-left-color:#ff4444}
+.msg-card.priority-high{border-left-color:#ff8800}
+.msg-card.priority-normal{border-left-color:#2AABEE}
+.msg-top{display:flex;align-items:center;gap:0.5rem;margin-bottom:0.35rem;flex-wrap:wrap}
+.msg-channel{font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#2AABEE}
+.msg-priority{font-size:0.62rem;font-weight:700;padding:1px 5px;border-radius:3px;font-family:'JetBrains Mono',monospace;text-transform:uppercase}
+.pri-critical{background:rgba(255,68,68,0.12);color:#ff4444;border:1px solid rgba(255,68,68,0.25)}
+.pri-high{background:rgba(255,136,0,0.12);color:#ff8800;border:1px solid rgba(255,136,0,0.25)}
+.pri-normal{background:rgba(42,171,238,0.08);color:#2AABEE;border:1px solid rgba(42,171,238,0.2)}
+.msg-date{font-size:0.68rem;color:var(--muted);margin-left:auto}
+.msg-text{font-size:0.82rem;color:var(--text);line-height:1.6;word-break:break-word}
+.msg-iocs{display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.4rem}
+.ioc-chip{font-family:'JetBrains Mono',monospace;font-size:0.62rem;padding:1px 6px;border-radius:3px;background:rgba(255,69,0,0.08);color:var(--accent);border:1px solid rgba(255,69,0,0.15)}
+.ioc-chip.ipv4{background:rgba(255,68,68,0.08);color:#ff5555;border-color:rgba(255,68,68,0.2)}
+.ioc-chip.cve{background:rgba(255,165,0,0.08);color:#ffa500;border-color:rgba(255,165,0,0.2)}
+.ioc-chip.sha256,.ioc-chip.md5{background:rgba(100,200,100,0.08);color:#64c864;border-color:rgba(100,200,100,0.2)}
+
+/* Channel row */
+.ch-row{display:flex;align-items:center;gap:0.75rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.65rem 1rem;margin-bottom:0.35rem}
+.ch-name{font-family:'JetBrains Mono',monospace;font-size:0.85rem;color:#2AABEE;flex:1}
+.ch-title{font-size:0.78rem;color:var(--text)}
+.ch-count{font-size:0.72rem;color:var(--muted)}
+.ch-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.78rem;padding:0.2rem 0.5rem;transition:color 0.18s}
+.ch-del:hover{color:#ff4444}
+
+/* Setup steps */
+.setup-step{display:flex;gap:0.85rem;margin-bottom:1.25rem;align-items:flex-start}
+.step-num{width:28px;height:28px;border-radius:50%;background:rgba(42,171,238,0.12);border:1px solid rgba(42,171,238,0.3);color:#2AABEE;font-size:0.78rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.step-body strong{display:block;font-size:0.88rem;color:var(--text);margin-bottom:0.3rem}
+.step-body p{font-size:0.8rem;color:var(--muted);line-height:1.5;margin:0}
+.code-block{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:0.65rem 0.85rem;font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--muted);white-space:pre}
+
+/* Modal reuse */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:12px;width:100%;max-height:90vh;overflow-y:auto}
+.modal-header{display:flex;align-items:flex-start;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--border)}
+.modal-eyebrow{font-size:0.6rem;font-weight:700;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-bottom:0.2rem;font-family:'JetBrains Mono',monospace}
+.modal-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:0.25rem}
+.modal-body{padding:1.25rem}
+.scan-field{margin-bottom:0.9rem}
+.scan-field label{display:block;font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.3rem;font-weight:600}
+.scan-input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:0.55rem 0.75rem;border-radius:7px;font-size:0.9rem;font-family:inherit;box-sizing:border-box;outline:none;transition:border-color 0.18s}
+.scan-input:focus{border-color:#2AABEE}
+.opt-tag{font-size:0.6rem;font-weight:400;text-transform:none;letter-spacing:0;background:var(--bg);color:var(--muted);padding:1px 4px;border-radius:3px;border:1px solid var(--border);vertical-align:middle;margin-left:0.2rem}
+.scan-footer-btns{display:flex;gap:0.5rem;justify-content:flex-end;margin-top:0.5rem}
+.btn-cancel{padding:0.6rem 1.1rem;background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:7px;cursor:pointer;font-size:0.85rem}
+.btn-launch{padding:0.6rem 1.4rem;background:linear-gradient(135deg,#2AABEE,#229ED9);color:#fff;border:none;border-radius:7px;font-size:0.88rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:0.45rem}
+.btn-launch:disabled{opacity:0.45;cursor:not-allowed}
+.prog-track{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:0.5rem}
+.prog-fill{height:100%;background:linear-gradient(90deg,#2AABEE,#229ED9);border-radius:2px;transition:width 0.4s}
+.prog-log{font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--muted);max-height:80px;overflow-y:auto}
+</style>
+
+{%- raw -%}
+<script>
+document.querySelectorAll('.va-tab').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    document.querySelectorAll('.va-tab').forEach(function(t){t.classList.remove('active');});
+    document.querySelectorAll('.va-tab-content').forEach(function(c){c.style.display='none';});
+    btn.classList.add('active');
+    var tid=btn.getAttribute('data-tab');
+    document.getElementById('tab-'+tid).style.display='';
+    if(tid==='feed') loadMessages();
+    if(tid==='channels') loadChannels();
+  });
+});
+
+function openScanModal(){
+  document.getElementById('scan-modal').style.display='flex';
+}
+
+async function doFetch(){
+  var btn=document.getElementById('btn-fetch');
+  btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Fetching...';
+  var prog=document.getElementById('fetch-progress');
+  prog.style.display='';
+  setFP(20,'Connecting to Telegram...');
+
+  var chRaw=document.getElementById('fetch-channels').value.trim();
+  var channels=chRaw?chRaw.split(',').map(function(s){return s.trim().replace(/^@/,'');}):null;
+  var limit=parseInt(document.getElementById('fetch-limit').value);
+
+  try{
+    setFP(40,'Fetching messages...');
+    var resp=await fetch('/api/telegram/scan',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({channels:channels,limit:limit})
+    });
+    var data=await resp.json();
+    if(data.error) throw new Error(data.error);
+    setFP(80,'Extracting IOCs...');
+    await sleep(400);
+    setFP(100,'Done! '+data.processed+' new messages');
+    loadStats();
+    loadMessages();
+    setTimeout(function(){
+      document.getElementById('scan-modal').style.display='none';
+      prog.style.display='none';
+    },1500);
+  }catch(e){
+    logFP('ERROR: '+e.message);
+    setFP(0,'Failed: '+e.message);
+  }
+  btn.disabled=false; btn.innerHTML='<i class="fas fa-download"></i> Fetch Now';
+}
+
+function setFP(pct,msg){
+  document.getElementById('fetch-fill').style.width=pct+'%';
+  if(msg) logFP(msg);
+}
+function logFP(msg){
+  var log=document.getElementById('fetch-log');
+  var d=document.createElement('div');
+  d.textContent=msg; log.appendChild(d); log.scrollTop=log.scrollHeight;
+}
+
+async function loadMessages(){
+  var priority=document.getElementById('filter-priority').value;
+  var url='/api/telegram/messages?limit=100'+(priority?'&priority='+priority:'');
+  try{
+    var data=await fetch(url).then(function(r){return r.json();});
+    var msgs=data.messages||[];
+    document.getElementById('msg-count').textContent=msgs.length+' messages';
+    var list=document.getElementById('messages-list');
+    if(!msgs.length){
+      list.innerHTML='<div class="empty-state"><i class="fab fa-telegram"></i><p>No messages — click <strong>Fetch Messages</strong></p></div>';
+      return;
+    }
+    list.innerHTML=msgs.map(function(m){
+      var iocs={};
+      try{iocs=JSON.parse(m.iocs||'{}');}catch(e){}
+      var iocHtml='';
+      if(Object.keys(iocs).length){
+        var chips=[];
+        Object.keys(iocs).forEach(function(type){
+          (iocs[type]||[]).slice(0,3).forEach(function(val){
+            chips.push('<span class="ioc-chip '+type+'">'+esc(val.substring(0,40))+'</span>');
+          });
+        });
+        if(chips.length) iocHtml='<div class="msg-iocs">'+chips.join('')+'</div>';
+      }
+      var priCls='pri-'+(m.priority||'normal');
+      return '<div class="msg-card priority-'+(m.priority||'normal')+'">'+
+        '<div class="msg-top">'+
+        '<span class="msg-channel">@'+esc(m.channel||'')+'</span>'+
+        '<span class="msg-priority '+priCls+'">'+(m.priority||'normal')+'</span>'+
+        '<span class="msg-date">'+fd(m.date||m.created_at)+'</span>'+
+        '</div>'+
+        '<div class="msg-text">'+esc((m.text||'').substring(0,500))+(m.text&&m.text.length>500?'…':'')+'</div>'+
+        iocHtml+
+        '</div>';
+    }).join('');
+  }catch(e){
+    document.getElementById('messages-list').innerHTML='<div class="empty-state"><p>'+esc(e.message)+'</p></div>';
+  }
+}
+
+async function loadChannels(){
+  try{
+    var data=await fetch('/api/telegram/channels').then(function(r){return r.json();});
+    var chs=data.channels||[];
+    var list=document.getElementById('channels-list');
+    if(!chs.length){
+      list.innerHTML='<div class="empty-state"><i class="fab fa-telegram"></i><p>No channels — add one above</p></div>';
+      return;
+    }
+    list.innerHTML=chs.map(function(c){
+      return '<div class="ch-row">'+
+        '<span class="ch-name">@'+esc(c.username)+'</span>'+
+        '<span class="ch-title">'+esc(c.title||'')+'</span>'+
+        '<span class="ch-count">'+(c.message_count||0)+' msgs</span>'+
+        '<button class="ch-del" onclick="removeChannel(\''+esc(c.username)+'\')"><i class="fas fa-trash"></i></button>'+
+        '</div>';
+    }).join('');
+  }catch(e){
+    document.getElementById('channels-list').innerHTML='<div class="empty-state"><p>'+esc(e.message)+'</p></div>';
+  }
+}
+
+async function addChannel(){
+  var u=document.getElementById('ch-username').value.trim().replace(/^@/,'');
+  var t=document.getElementById('ch-title').value.trim();
+  if(!u) return;
+  try{
+    await fetch('/api/telegram/channels/add',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:u,title:t})
+    });
+    document.getElementById('ch-username').value='';
+    document.getElementById('ch-title').value='';
+    loadChannels();
+  }catch(e){alert('Error: '+e.message);}
+}
+
+async function removeChannel(username){
+  if(!confirm('Remove @'+username+' from monitoring?')) return;
+  await fetch('/api/telegram/channels/remove',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username:username})
+  });
+  loadChannels();
+}
+
+async function loadStats(){
+  try{
+    var data=await fetch('/api/telegram/stats').then(function(r){return r.json();});
+    st('st-channels',data.active_channels||0);
+    st('st-messages',data.total_messages||0);
+    st('st-high',data.high_priority||0);
+    st('st-ioc-msgs',data.ioc_messages||0);
+    st('st-iocs',data.total_iocs||0);
+  }catch(e){}
+}
+
+function st(id,val){var e=document.getElementById(id);if(e)e.textContent=val;}
+function esc(s){if(!s)return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fd(s){if(!s)return '—';try{return new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return s;}}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+
+loadStats();
+loadMessages();
+</script>
+{%- endraw -%}
+{% endblock %}

@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+{% block title %}AI Threats — V Hunt{% endblock %}
+{% block content %}
+<style>
+.at-hdr{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.at-hdr h1{font-size:1.55rem;font-weight:700;color:var(--text);margin:0}
+.at-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:24px}
+.at-stat{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.at-stat .sv{font-size:1.9rem;font-weight:800;color:var(--text);font-family:'JetBrains Mono',monospace;line-height:1}
+.at-stat .sl{font-size:.7rem;color:var(--text2);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+.at-stat .sb{position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:0 0 10px 10px;background:var(--accent)}
+.at-stat.red .sb{background:var(--red)}.at-stat.yellow .sb{background:var(--yellow)}
+.at-stat.green .sb{background:var(--green)}.at-stat.blue .sb{background:var(--blue)}
+.at-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px;overflow-x:auto}
+.at-tab{padding:9px 16px;border:none;background:transparent;color:var(--text2);font-size:.83rem;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .2s;font-family:inherit}
+.at-tab:hover{color:var(--text)}.at-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.at-panel{display:none}.at-panel.active{display:block}
+.at-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+.at-card h3{font-size:.88rem;font-weight:600;color:var(--text);margin:0 0 14px 0;display:flex;align-items:center;gap:8px}
+.at-card h3 i{color:var(--accent)}
+.at-table-wrap{overflow-x:auto}
+.at-table{width:100%;border-collapse:collapse;font-size:.8rem}
+.at-table th{text-align:left;padding:9px 10px;color:var(--text2);font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);white-space:nowrap}
+.at-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+.at-table tr:last-child td{border-bottom:none}.at-table tr:hover td{background:var(--bg3)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:.78rem}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.68rem;font-weight:700;text-transform:uppercase}
+.b-critical{background:rgba(255,51,51,.15);color:var(--red)}
+.b-high{background:rgba(255,69,0,.15);color:var(--accent)}
+.b-medium{background:rgba(255,165,0,.15);color:var(--yellow)}
+.b-low{background:rgba(59,130,246,.15);color:var(--blue)}
+.b-active{background:rgba(255,51,51,.2);color:var(--red);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.5}}
+.btn-at{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 18px;font-size:.83rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s;font-family:inherit}
+.btn-at:hover{background:var(--accent2)}.btn-at:disabled{opacity:.5;cursor:not-allowed}
+.btn-at.sec{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.btn-at.sec:hover{border-color:var(--accent);color:var(--accent)}
+.at-fg label{display:block;font-size:.72rem;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+.at-fg select{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;font-size:.83rem;font-family:inherit;outline:none}
+.at-fg select:focus{border-color:var(--accent)}
+.at-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px}
+.at-empty{text-align:center;padding:36px;color:var(--text2);font-size:.83rem}
+.at-empty i{font-size:2.2rem;margin-bottom:10px;display:block;opacity:.4}
+.spin{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);animation:pa 1.5s infinite}
+@keyframes pa{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.cvss-score{display:inline-flex;align-items:center;gap:5px;font-family:'JetBrains Mono',monospace;font-size:.82rem;font-weight:700}
+.pred-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;font-size:.68rem;font-weight:600;background:rgba(139,92,246,.15);color:#8b5cf6;border:1px solid rgba(139,92,246,.2)}
+.cat-tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:.67rem;background:var(--bg4);color:var(--text2);border:1px solid var(--border);white-space:nowrap}
+.section-divider{display:flex;align-items:center;gap:12px;margin:20px 0 14px}
+.section-divider span{font-size:.82rem;font-weight:700;color:var(--text);white-space:nowrap}
+.section-divider::before,.section-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+</style>
+
+<div class="at-hdr">
+  <i class="fas fa-robot" style="font-size:1.8rem;color:var(--accent)"></i>
+  <div>
+    <h1>AI Threats Intelligence</h1>
+    <div style="font-size:.77rem;color:var(--text2);margin-top:2px">
+      <span class="pulse"></span>&nbsp;
+      AI Model Abuse · Agentic Workflow Risks — 15+ sources — Feeds Prediction Engine
+    </div>
+  </div>
+  <div style="margin-left:auto;display:flex;gap:8px">
+    <button class="btn-at sec" onclick="triggerAbuseScan()"><i class="fas fa-bug"></i> Scan Model Abuse</button>
+    <button class="btn-at" onclick="triggerAgentScan()"><i class="fas fa-robot"></i> Scan Agent Risks</button>
+  </div>
+</div>
+
+<!-- Combined Stats -->
+<div class="at-stats">
+  <div class="at-stat red"><div class="sv" id="atVulnCritical">—</div><div class="sl">Vuln Critical</div><div class="sb" style="background:var(--red)"></div></div>
+  <div class="at-stat yellow"><div class="sv" id="atVulnHigh">—</div><div class="sl">Vuln High</div><div class="sb" style="background:var(--yellow)"></div></div>
+  <div class="at-stat red"><div class="sv" id="atAgentCritical">—</div><div class="sl">Agent Risk Critical</div><div class="sb" style="background:var(--red)"></div></div>
+  <div class="at-stat"><div class="sv" id="atActiveExploit">—</div><div class="sl">Active Exploitation</div><div class="sb" style="background:var(--accent)"></div></div>
+  <div class="at-stat blue"><div class="sv" id="atPredFed">—</div><div class="sl">Fed to Prediction</div><div class="sb" style="background:var(--blue)"></div></div>
+  <div class="at-stat green"><div class="sv" id="atTotal">—</div><div class="sl">Total Intel Items</div><div class="sb" style="background:var(--green)"></div></div>
+</div>
+
+<div class="at-tabs">
+  <button class="at-tab active" onclick="switchTab('vulns')"><i class="fas fa-bug"></i> AI Model Vulnerabilities</button>
+  <button class="at-tab" onclick="switchTab('agents')"><i class="fas fa-robot"></i> Agentic Risks</button>
+  <button class="at-tab" onclick="switchTab('active')"><i class="fas fa-fire"></i> Active Exploitation</button>
+  <button class="at-tab" onclick="switchTab('prediction')"><i class="fas fa-brain"></i> Prediction Feed</button>
+</div>
+
+<!-- PANEL: Model Vulns -->
+<div class="at-panel active" id="panel-vulns">
+  <div class="at-card">
+    <h3><i class="fas fa-filter"></i> Filter</h3>
+    <div class="at-form-row">
+      <div class="at-fg">
+        <label>Severity</label>
+        <select id="vSev" onchange="loadVulns()">
+          <option value="">All</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+        </select>
+      </div>
+      <div class="at-fg">
+        <label>Model</label>
+        <select id="vModel" onchange="loadVulns()">
+          <option value="">All Models</option>
+          <option value="gpt-4">GPT-4</option>
+          <option value="claude">Claude</option>
+          <option value="gemini">Gemini</option>
+          <option value="llama">Llama</option>
+          <option value="tensorflow">TensorFlow</option>
+          <option value="pytorch">PyTorch</option>
+          <option value="langchain">LangChain</option>
+          <option value="transformers">Transformers</option>
+        </select>
+      </div>
+      <div class="at-fg">
+        <label>Exploitation</label>
+        <select id="vExploit" onchange="loadVulns()">
+          <option value="">All</option>
+          <option value="active">Active</option>
+          <option value="poc">PoC Available</option>
+          <option value="theoretical">Theoretical</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="at-card">
+    <h3><i class="fas fa-database"></i> AI Model Vulnerabilities
+      <span id="vulnCount" style="margin-left:auto;font-size:.75rem;color:var(--text2);font-weight:400"></span>
+    </h3>
+    <div class="at-table-wrap">
+      <table class="at-table">
+        <thead><tr>
+          <th>CVE / Title</th><th>Model</th><th>Category</th>
+          <th>CVSS</th><th>Exploitation</th><th>Severity</th>
+          <th>Source</th><th>Mitigation</th><th>Reported</th>
+        </tr></thead>
+        <tbody id="vulnsTable">
+          <tr><td colspan="9"><div class="at-empty"><i class="fas fa-bug"></i>No vulnerabilities yet — run a scan</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL: Agentic Risks -->
+<div class="at-panel" id="panel-agents">
+  <div class="at-card">
+    <h3><i class="fas fa-filter"></i> Filter</h3>
+    <div class="at-form-row">
+      <div class="at-fg">
+        <label>Severity</label>
+        <select id="aSev" onchange="loadAgents()">
+          <option value="">All</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+        </select>
+      </div>
+      <div class="at-fg">
+        <label>Risk Type</label>
+        <select id="aType" onchange="loadAgents()">
+          <option value="">All Types</option>
+          <option value="goal_hijacking">Goal Hijacking</option>
+          <option value="tool_abuse">Tool Abuse</option>
+          <option value="memory_poisoning">Memory Poisoning</option>
+          <option value="mcp_exploitation">MCP Exploitation</option>
+          <option value="prompt_injection">Prompt Injection</option>
+          <option value="data_exfiltration">Data Exfiltration</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="at-card">
+    <h3><i class="fas fa-robot"></i> Agentic Workflow Risks
+      <span id="agentCount" style="margin-left:auto;font-size:.75rem;color:var(--text2);font-weight:400"></span>
+    </h3>
+    <div class="at-table-wrap">
+      <table class="at-table">
+        <thead><tr>
+          <th>Title</th><th>Risk Type</th><th>Framework</th>
+          <th>Novelty</th><th>Exploitation</th><th>Severity</th>
+          <th>Prediction</th><th>Source</th><th>Reported</th><th>Actions</th>
+        </tr></thead>
+        <tbody id="agentsTable">
+          <tr><td colspan="10"><div class="at-empty"><i class="fas fa-robot"></i>No agentic risks yet — run a scan</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL: Active Exploitation -->
+<div class="at-panel" id="panel-active">
+  <div class="at-card">
+    <h3><i class="fas fa-fire"></i> Actively Exploited AI Vulnerabilities & Risks</h3>
+    <div id="activeList" style="display:flex;flex-direction:column;gap:10px">
+      <div class="at-empty"><i class="fas fa-shield-alt"></i>Loading active exploitation data...</div>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL: Prediction Feed -->
+<div class="at-panel" id="panel-prediction">
+  <div class="at-card">
+    <h3><i class="fas fa-brain"></i> Signals Fed to Prediction Engine</h3>
+    <div style="font-size:.81rem;color:var(--text2);margin-bottom:14px;line-height:1.7">
+      Every confirmed HIGH/CRITICAL agentic risk is automatically fed into
+      <strong style="color:var(--text)">prediction_engine_v2.py</strong> as a new signal type
+      <code style="background:var(--bg3);padding:1px 6px;border-radius:4px;font-size:.78rem">agentic_risk_confirmed</code>.
+      The prediction engine uses these signals to forecast which organizations using
+      vulnerable agent frameworks are most at risk.
+    </div>
+    <div class="at-table-wrap">
+      <table class="at-table">
+        <thead><tr>
+          <th>Risk Title</th><th>Risk Type</th><th>Frameworks</th>
+          <th>Severity</th><th>Fed At</th>
+        </tr></thead>
+        <tbody id="predTable">
+          <tr><td colspan="5"><div class="at-empty"><i class="fas fa-brain"></i>No signals fed yet</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="at-card">
+    <h3><i class="fas fa-chart-pie"></i> Risk Type Distribution</h3>
+    <div id="riskTypeChart" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"></div>
+  </div>
+</div>
+
+<script>
+function switchTab(tab){
+  const tabs=['vulns','agents','active','prediction'];
+  document.querySelectorAll('.at-tab').forEach((t,i)=>t.classList.toggle('active',tabs[i]===tab));
+  document.querySelectorAll('.at-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  if(tab==='vulns')loadVulns();
+  if(tab==='agents')loadAgents();
+  if(tab==='active')loadActive();
+  if(tab==='prediction')loadPrediction();
+}
+
+function loadStats(){
+  Promise.all([
+    fetch('/api/ai-model-abuse/stats').then(r=>r.json()),
+    fetch('/api/agentic-risks/stats').then(r=>r.json())
+  ]).then(([vd, ad])=>{
+    document.getElementById('atVulnCritical').textContent=vd.critical||0;
+    document.getElementById('atVulnHigh').textContent=vd.high||0;
+    document.getElementById('atAgentCritical').textContent=ad.critical||0;
+    document.getElementById('atActiveExploit').textContent=(vd.active_exploitation||0)+(ad.active_exploitation||0);
+    document.getElementById('atPredFed').textContent=ad.prediction_fed||0;
+    document.getElementById('atTotal').textContent=(vd.total||0)+(ad.total||0);
+  }).catch(()=>{});
+}
+
+function loadVulns(){
+  const sev=document.getElementById('vSev').value;
+  const model=document.getElementById('vModel').value;
+  const exploit=document.getElementById('vExploit').value;
+  let url='/api/ai-model-abuse/list?limit=200';
+  if(sev)url+=`&severity=${sev}`;
+  if(model)url+=`&model_name=${model}`;
+  if(exploit)url+=`&exploitation_status=${exploit}`;
+  fetch(url).then(r=>r.json()).then(d=>{
+    const vulns=d.vulns||[];
+    document.getElementById('vulnCount').textContent=vulns.length+' records';
+    const tb=document.getElementById('vulnsTable');
+    if(!vulns.length){
+      tb.innerHTML='<tr><td colspan="9"><div class="at-empty"><i class="fas fa-check-circle"></i>No vulns match filter</div></td></tr>';
+      return;
+    }
+    tb.innerHTML=vulns.map(v=>`
+      <tr>
+        <td style="max-width:200px">
+          ${v.cve_id?`<span style="font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--accent);display:block">${escHtml(v.cve_id)}</span>`:''}
+          <span style="font-size:.79rem;font-weight:600;color:var(--text)">${escHtml((v.vuln_title||'').slice(0,80))}</span>
+        </td>
+        <td style="font-size:.78rem;color:var(--accent2)">${escHtml(v.model_name||'—')}</td>
+        <td><span class="cat-tag">${escHtml((v.abuse_category||'other').replace(/_/g,' '))}</span></td>
+        <td>
+          <span class="cvss-score" style="color:${parseFloat(v.cvss_equivalent||0)>=9?'var(--red)':parseFloat(v.cvss_equivalent||0)>=7?'var(--accent)':'var(--yellow)'}">
+            ${parseFloat(v.cvss_equivalent||0).toFixed(1)}
+          </span>
+        </td>
+        <td>${exploitBadge(v.exploitation_status)}</td>
+        <td>${sevBadge(v.severity)}</td>
+        <td style="font-size:.73rem;color:var(--text2)">${escHtml(v.source_type||'—')}</td>
+        <td>
+          ${v.mitigation_available?'<span style="color:var(--green);font-size:.75rem"><i class="fas fa-check"></i> Available</span>':'<span style="color:var(--text2);font-size:.75rem">None known</span>'}
+        </td>
+        <td style="font-size:.73rem;color:var(--text2)">${fmtTime(v.reported_at)}</td>
+      </tr>
+    `).join('');
+  }).catch(()=>{});
+}
+
+function loadAgents(){
+  const sev=document.getElementById('aSev').value;
+  const typ=document.getElementById('aType').value;
+  let url='/api/agentic-risks/list?limit=200';
+  if(sev)url+=`&severity=${sev}`;
+  if(typ)url+=`&risk_type=${typ}`;
+  fetch(url).then(r=>r.json()).then(d=>{
+    const risks=d.risks||[];
+    document.getElementById('agentCount').textContent=risks.length+' records';
+    const tb=document.getElementById('agentsTable');
+    if(!risks.length){
+      tb.innerHTML='<tr><td colspan="10"><div class="at-empty"><i class="fas fa-robot"></i>No risks match filter</div></td></tr>';
+      return;
+    }
+    tb.innerHTML=risks.map(r=>{
+      const fws=Array.isArray(r.affected_frameworks)?r.affected_frameworks:[];
+      const novelty=parseFloat(r.novelty_score||5);
+      return `<tr>
+        <td style="max-width:200px;font-weight:600;font-size:.8rem;color:var(--text)">${escHtml((r.title||'').slice(0,90))}</td>
+        <td><span class="cat-tag">${escHtml((r.risk_type||'other').replace(/_/g,' '))}</span></td>
+        <td style="font-size:.75rem;color:var(--accent2)">${escHtml(r.agent_framework||'—')}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:5px">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:.78rem;color:var(--accent)">${novelty.toFixed(1)}</span>
+            <div style="width:40px;background:var(--border);border-radius:3px;height:4px">
+              <div style="background:var(--accent);border-radius:3px;height:4px;width:${novelty*10}%"></div>
+            </div>
+          </div>
+        </td>
+        <td>${exploitBadge(r.exploitation_status)}</td>
+        <td>${sevBadge(r.severity)}</td>
+        <td>${r.prediction_fed?'<span class="pred-badge"><i class="fas fa-brain"></i> Fed</span>':'<span style="color:var(--text2);font-size:.72rem">—</span>'}</td>
+        <td style="font-size:.73rem;color:var(--text2)">${escHtml(r.source_type||'—')}</td>
+        <td style="font-size:.73rem;color:var(--text2)">${fmtTime(r.reported_at)}</td>
+        <td>
+          <button class="btn-at sec" style="padding:3px 8px;font-size:.71rem" onclick="markAgentReviewed(${r.id})">
+            <i class="fas fa-check"></i>
+          </button>
+        </td>
+      </tr>`;
+    }).join('');
+  }).catch(()=>{});
+}
+
+function loadActive(){
+  Promise.all([
+    fetch('/api/ai-model-abuse/list?exploitation_status=active&limit=50').then(r=>r.json()),
+    fetch('/api/agentic-risks/list?limit=50').then(r=>r.json())
+  ]).then(([vd, ad])=>{
+    const vulns=(vd.vulns||[]).filter(v=>v.exploitation_status==='active');
+    const agents=(ad.risks||[]).filter(a=>a.exploitation_status==='active');
+    const el=document.getElementById('activeList');
+    const all=[
+      ...vulns.map(v=>({...v, _type:'vuln'})),
+      ...agents.map(a=>({...a, _type:'agent'}))
+    ];
+    if(!all.length){
+      el.innerHTML='<div class="at-empty"><i class="fas fa-shield-alt"></i>No actively exploited items found — good news</div>';
+      return;
+    }
+    el.innerHTML=all.map(item=>`
+      <div style="background:var(--bg3);border:1px solid var(--border);border-left:3px solid var(--red);border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <span class="badge b-active">ACTIVE</span>
+          ${sevBadge(item.severity)}
+          <span style="font-weight:600;color:var(--text);font-size:.85rem">${escHtml((item.vuln_title||item.title||'').slice(0,120))}</span>
+          <span style="margin-left:auto;font-size:.72rem;color:var(--text2)">${item._type==='vuln'?'Model Vuln':'Agent Risk'}</span>
+        </div>
+        <div style="font-size:.79rem;color:var(--text2)">${escHtml((item.ai_summary||item.description||'').slice(0,200))}</div>
+        ${item.source_url?`<a href="${escHtml(item.source_url)}" target="_blank" style="font-size:.75rem;color:var(--accent);text-decoration:none;display:inline-block;margin-top:6px"><i class="fas fa-external-link-alt"></i> View Source</a>`:''}
+      </div>
+    `).join('');
+  }).catch(()=>{});
+}
+
+function loadPrediction(){
+  fetch('/api/agentic-risks/list?limit=200').then(r=>r.json()).then(d=>{
+    const fed=(d.risks||[]).filter(r=>r.prediction_fed);
+    const tb=document.getElementById('predTable');
+    if(!fed.length){
+      tb.innerHTML='<tr><td colspan="5"><div class="at-empty"><i class="fas fa-brain"></i>No signals fed yet — scan and find HIGH/CRITICAL risks</div></td></tr>';
+    } else {
+      tb.innerHTML=fed.map(r=>{
+        const fws=Array.isArray(r.affected_frameworks)?r.affected_frameworks:[];
+        return `<tr>
+          <td style="font-weight:600;font-size:.8rem">${escHtml((r.title||'').slice(0,100))}</td>
+          <td><span class="cat-tag">${escHtml((r.risk_type||'').replace(/_/g,' '))}</span></td>
+          <td style="font-size:.75rem;color:var(--accent2)">${escHtml(fws.slice(0,2).join(', '))}</td>
+          <td>${sevBadge(r.severity)}</td>
+          <td style="font-size:.73rem;color:var(--text2)">${fmtTime(r.reported_at)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // Risk type chart
+    fetch('/api/agentic-risks/stats').then(r=>r.json()).then(sd=>{
+      const by_type=sd.by_type||[];
+      const max=Math.max(...by_type.map(t=>t.cnt),1);
+      document.getElementById('riskTypeChart').innerHTML=by_type.map(t=>`
+        <div style="background:var(--bg3);border-radius:8px;padding:12px 14px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+            <span style="font-size:.78rem;font-weight:600;color:var(--text)">${escHtml((t.risk_type||'').replace(/_/g,' '))}</span>
+            <span style="font-family:'JetBrains Mono',monospace;color:var(--accent);font-size:.85rem">${t.cnt}</span>
+          </div>
+          <div style="background:var(--border);border-radius:4px;height:4px">
+            <div style="background:var(--accent);border-radius:4px;height:4px;width:${(t.cnt/max*100).toFixed(0)}%"></div>
+          </div>
+        </div>
+      `).join('');
+    }).catch(()=>{});
+  }).catch(()=>{});
+}
+
+function triggerAbuseScan(){
+  const btn=event.target.closest('button');
+  btn.disabled=true;btn.innerHTML='<div class="spin" style="width:14px;height:14px;border-width:2px"></div> Scanning...';
+  fetch('/api/ai-model-abuse/scan',{method:'POST'}).then(r=>r.json()).then(d=>{
+    btn.disabled=false;btn.innerHTML='<i class="fas fa-bug"></i> Scan Model Abuse';
+    loadStats();loadVulns();
+  }).catch(()=>{btn.disabled=false;btn.innerHTML='<i class="fas fa-bug"></i> Scan Model Abuse';});
+}
+
+function triggerAgentScan(){
+  const btn=event.target.closest('button');
+  btn.disabled=true;btn.innerHTML='<div class="spin" style="width:14px;height:14px;border-width:2px"></div> Scanning...';
+  fetch('/api/agentic-risks/scan',{method:'POST'}).then(r=>r.json()).then(d=>{
+    btn.disabled=false;btn.innerHTML='<i class="fas fa-robot"></i> Scan Agent Risks';
+    loadStats();loadAgents();
+  }).catch(()=>{btn.disabled=false;btn.innerHTML='<i class="fas fa-robot"></i> Scan Agent Risks';});
+}
+
+function markAgentReviewed(id){
+  fetch(`/api/agentic-risks/${id}/status`,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({status:'reviewed'})
+  }).then(()=>loadAgents()).catch(()=>{});
+}
+
+function exploitBadge(s){
+  if(s==='active')return'<span class="badge b-active">ACTIVE</span>';
+  if(s==='poc')return'<span class="badge b-high">PoC</span>';
+  if(s==='theoretical')return'<span class="badge b-low">Theory</span>';
+  return`<span style="color:var(--text2);font-size:.72rem">${s||'unknown'}</span>`;
+}
+function sevBadge(s){
+  const m={CRITICAL:'b-critical',HIGH:'b-high',MEDIUM:'b-medium',LOW:'b-low'};
+  return`<span class="badge ${m[s]||'b-low'}">${s||'?'}</span>`;
+}
+function fmtTime(ts){
+  if(!ts)return'—';
+  try{const d=new Date(ts),now=new Date(),diff=now-d;
+    if(diff<60000)return'just now';
+    if(diff<3600000)return Math.floor(diff/60000)+'m ago';
+    if(diff<86400000)return Math.floor(diff/3600000)+'h ago';
+    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+  }catch{return ts;}
+}
+function escHtml(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+document.addEventListener('DOMContentLoaded',()=>{loadStats();loadVulns();setInterval(loadStats,30000);});
+</script>
+{% endblock %}

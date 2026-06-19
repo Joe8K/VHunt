@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+{% block title %}SpiderFoot OSINT{% endblock %}
+{% block breadcrumb %}SpiderFoot — Automated OSINT Intelligence{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-spider me-2" style="color:var(--accent)"></i>SpiderFoot Integration</div>
+        <div class="page-desc">Automated OSINT reconnaissance — passive, investigate, and footprint scan modes</div>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <span id="sf-status-badge" class="badge badge-neutral">Checking...</span>
+        <button class="btn btn-secondary btn-sm" onclick="checkStatus()"><i class="fas fa-heartbeat me-1"></i>Status</button>
+        <button class="btn btn-primary btn-sm" onclick="loadScans()"><i class="fas fa-sync me-1"></i>Refresh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Total Scans</div><div class="stat-card-icon"><i class="fas fa-search" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="sf-total">—</div>
+      <div class="stat-card-sub">all time</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Running</div><div class="stat-card-icon"><i class="fas fa-circle" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="sf-running">—</div>
+      <div class="stat-card-sub">active scans</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">IOCs Imported</div><div class="stat-card-icon"><i class="fas fa-crosshairs" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="sf-iocs">—</div>
+      <div class="stat-card-sub">to main table</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Results Found</div><div class="stat-card-icon"><i class="fas fa-database" style="color:var(--blue)"></i></div></div>
+      <div class="stat-card-value" id="sf-results">—</div>
+      <div class="stat-card-sub">total findings</div>
+      <div class="stat-card-bar blue"></div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- New scan form -->
+    <div class="col-lg-4">
+      <div class="panel mb-3">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>New Scan</div></div>
+        <div class="panel-body">
+          <div class="mb-3">
+            <label class="form-label">Target</label>
+            <input class="form-control" id="sf-target" placeholder="domain.com, IP, email, person name...">
+            <div style="font-size:11px;color:var(--text3);margin-top:4px;">Domain, IP address, email, username, or organization name</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Scan Type</label>
+            <select class="form-select" id="sf-scan-type" onchange="updateModules()">
+              <option value="passive">Passive — No direct contact with target</option>
+              <option value="investigate">Investigate — Some contact with target</option>
+              <option value="footprint">Footprint — Active reconnaissance</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Module Override (optional)</label>
+            <textarea class="form-control" id="sf-modules" rows="3" placeholder="Leave blank to use scan type defaults. One module per line:&#10;sfp_dns&#10;sfp_whois&#10;sfp_shodan"></textarea>
+          </div>
+          <div id="sf-module-hints" style="font-size:11px;color:var(--text3);margin-bottom:12px;"></div>
+          <button class="btn btn-primary w-100" onclick="startScan()"><i class="fas fa-play me-2"></i>Start Scan</button>
+        </div>
+      </div>
+
+      <!-- SpiderFoot API config -->
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>SpiderFoot Setup</div></div>
+        <div class="panel-body" style="font-size:12px;">
+          <div id="sf-setup-info" class="mb-3">
+            <div class="text-muted mb-2">SpiderFoot binary detected at <code>/bin/spiderfoot</code></div>
+          </div>
+          <div class="section-label">Start SpiderFoot API</div>
+          <div class="code-block mb-2" style="font-size:11px;">spiderfoot -l 127.0.0.1:5001 &</div>
+          <div class="section-label">Scan Types</div>
+          <div class="d-flex flex-column gap-1">
+            <div><span class="badge badge-low me-1">passive</span><span class="text-muted">No target contact — WHOIS, DNS, certs, threat intel</span></div>
+            <div><span class="badge badge-medium me-1">investigate</span><span class="text-muted">Light contact — adds VirusTotal, URLScan, AbuseIPDB</span></div>
+            <div><span class="badge badge-high me-1">footprint</span><span class="text-muted">Full recon — port scan, subdomain brute, Google dork</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scan history and results -->
+    <div class="col-lg-8">
+      <!-- Active scans -->
+      <div class="panel mb-3" id="active-scans-panel" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Active Scans</div>
+          <button class="btn btn-secondary btn-xs" onclick="loadScans()"><i class="fas fa-sync"></i></button>
+        </div>
+        <div class="panel-body" id="active-scans-body"></div>
+      </div>
+
+      <!-- Scan history -->
+      <div class="panel mb-3">
+        <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Scan History</div></div>
+        <div class="panel-body-flush table-responsive">
+          <table class="table data-table table-hover mb-0">
+            <thead>
+              <tr><th>TARGET</th><th>TYPE</th><th>STATUS</th><th>RESULTS</th><th>IOCS</th><th>STARTED</th><th>ACTIONS</th></tr>
+            </thead>
+            <tbody id="sf-scans-tbody">
+              <tr><td colspan="7" class="text-center py-4"><span class="spinner-border"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Results panel -->
+      <div class="panel" id="sf-results-panel" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>Scan Results — <span id="sf-results-target"></span></div>
+          <button class="btn btn-success btn-xs" onclick="importResults()"><i class="fas fa-upload me-1"></i>Import IOCs</button>
+        </div>
+        <div class="panel-body" id="sf-results-body"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentScanId = null;
+let pollInterval = null;
+
+const MODULE_HINTS = {
+  passive: 'sfp_dns, sfp_whois, sfp_ssl, sfp_certspotter, sfp_crt, sfp_threatcrowd, sfp_shodan',
+  investigate: 'sfp_dns, sfp_whois, sfp_ssl, sfp_virustotal, sfp_abuseipdb, sfp_urlscan, sfp_shodan',
+  footprint: 'sfp_dns, sfp_whois, sfp_sublist3r, sfp_portscan, sfp_googlesearch, sfp_ssl, sfp_certspotter'
+};
+
+const statusColors = { completed:'badge-low', running:'badge-medium', error:'badge-critical', queued:'badge-neutral', timeout:'badge-high' };
+
+async function checkStatus() {
+  try {
+    const r = await fetch('/api/spiderfoot/status', {credentials:'include'});
+    const data = await r.json();
+    const badge = document.getElementById('sf-status-badge');
+    if (data.binary || data.api_alive) {
+      badge.className = 'badge badge-low';
+      badge.textContent = data.api_alive ? 'API Online' : 'Binary Available';
+    } else {
+      badge.className = 'badge badge-critical';
+      badge.textContent = 'Not Available';
+    }
+    document.getElementById('sf-setup-info').innerHTML = `
+      <div class="mb-1">Binary: <span class="${data.binary ? 'text-green' : 'text-red'}">${data.binary ? '✓ ' + data.binary_path : '✗ Not found'}</span></div>
+      <div class="mb-1">API: <span class="${data.api_alive ? 'text-green' : 'text-muted'}">${data.api_alive ? '✓ Online at ' + data.api_url : '○ Not running'}</span></div>`;
+  } catch(e) { console.warn(e); }
+}
+
+function updateModules() {
+  const type = document.getElementById('sf-scan-type').value;
+  document.getElementById('sf-module-hints').innerHTML = `Default modules: <span style="color:var(--accent2);">${MODULE_HINTS[type]}</span>`;
+}
+
+async function startScan() {
+  const target = document.getElementById('sf-target').value.trim();
+  const scanType = document.getElementById('sf-scan-type').value;
+  const modulesRaw = document.getElementById('sf-modules').value.trim();
+
+  if (!target) { alert('Enter a target'); return; }
+
+  const modules = modulesRaw ? modulesRaw.split('\n').map(m => m.trim()).filter(Boolean) : null;
+
+  const btn = document.querySelector('[onclick="startScan()"]');
+  btn.innerHTML = '<span class="spinner-border" style="width:14px;height:14px;"></span> Starting...';
+  btn.disabled = true;
+
+  try {
+    const r = await fetch('/api/spiderfoot/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target, scan_type: scanType, modules })
+    });
+    const data = await r.json();
+
+    if (data.status === 'started') {
+      currentScanId = data.scan_id;
+      startPolling(data.scan_id);
+      loadScans();
+      alert(`Scan started for ${target}\nScan ID: ${data.scan_id}`);
+    } else {
+      alert('Error: ' + (data.error || JSON.stringify(data)));
+    }
+  } catch(e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.innerHTML = '<i class="fas fa-play me-2"></i>Start Scan';
+    btn.disabled = false;
+  }
+}
+
+function startPolling(scanId) {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(async () => {
+    try {
+      const r = await fetch(`/api/spiderfoot/scan/${scanId}`);
+      const data = await r.json();
+      if (data.status === 'completed' || data.status === 'error') {
+        clearInterval(pollInterval);
+        pollInterval = null;
+        loadScans();
+      }
+    } catch(e) {}
+  }, 5000);
+}
+
+async function loadScans() {
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(()=>controller.abort(), 5000);
+    const r = await fetch('/api/spiderfoot/scans', {credentials:'include', signal:controller.signal});
+    clearTimeout(tid);
+    if(r.status===401||r.redirected){window.location='/';return;}
+    const scans = await r.json();
+
+    // Update stats
+    document.getElementById('sf-total').textContent = scans.length;
+    document.getElementById('sf-running').textContent = scans.filter(s => s.status === 'running').length;
+    document.getElementById('sf-iocs').textContent = scans.reduce((s, x) => s + (x.iocs_imported || 0), 0).toLocaleString();
+    document.getElementById('sf-results').textContent = scans.reduce((s, x) => s + (parseInt(x.result_count) || 0), 0).toLocaleString();
+
+    // Active scans
+    const active = scans.filter(s => s.status === 'running' || s.status === 'queued');
+    const activePanel = document.getElementById('active-scans-panel');
+    if (active.length) {
+      activePanel.style.display = 'block';
+      document.getElementById('active-scans-body').innerHTML = active.map(s => `
+        <div class="d-flex align-items-center gap-3 mb-2 p-2" style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;">
+          <span class="spinner-border" style="width:14px;height:14px;color:var(--accent);flex-shrink:0;"></span>
+          <div style="flex:1;">
+            <div style="font-size:13px;font-weight:500;color:var(--text);">${esc(s.target)}</div>
+            <div style="font-size:11px;color:var(--text2);">${s.scan_type} · ${s.scan_id}</div>
+          </div>
+          <span class="badge ${statusColors[s.status] || 'badge-neutral'}">${s.status}</span>
+          <button class="btn btn-secondary btn-xs" onclick="viewResults('${esc(s.scan_id)}')">Results</button>
+        </div>`).join('');
+    } else {
+      activePanel.style.display = 'none';
+    }
+
+    // History table
+    const tbody = document.getElementById('sf-scans-tbody');
+    if (!scans.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No scans yet. Start a scan above.</td></tr>';
+      return;
+    }
+    startPolling();
+    tbody.innerHTML = scans.map(s => `
+      <tr>
+        <td style="font-weight:500;color:var(--text);">${esc(s.target)}</td>
+        <td><span class="badge badge-neutral">${s.scan_type}</span></td>
+        <td><span class="badge ${statusColors[s.status] || 'badge-neutral'}">${s.status}</span></td>
+        <td class="mono-cell text-accent2">${(s.result_count || 0).toLocaleString()}</td>
+        <td class="mono-cell" style="color:var(--green);">${s.iocs_imported || 0}</td>
+        <td class="text-dim mono" style="font-size:11px;">${esc((s.started_at || '—').substring(0,16).replace('T',' '))}</td>
+        <td class="d-flex gap-1">
+          <button class="btn btn-secondary btn-xs" onclick="viewResults('${esc(s.scan_id)}')"><i class="fas fa-eye"></i></button>
+          ${s.status === 'running' ? `<button class="btn btn-danger btn-xs" onclick="stopScan('${esc(s.scan_id)}')" title="Stop"><i class="fas fa-stop"></i></button>` : `<button class="btn btn-success btn-xs" onclick="importScanIocs('${esc(s.scan_id)}')"><i class="fas fa-upload"></i></button>`}
+          <button class="btn btn-danger btn-xs" onclick="deleteScan('${esc(s.scan_id)}')" title="Delete"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`).join('');
+  } catch(e) {
+    document.getElementById('sf-scans-tbody').innerHTML = `<tr><td colspan="7"><div class="alert alert-error m-3">${e.message}</div></td></tr>`;
+  }
+}
+
+async function viewResults(scanId) {
+  currentScanId = scanId;
+  const panel = document.getElementById('sf-results-panel');
+  panel.style.display = 'block';
+  document.getElementById('sf-results-body').innerHTML = '<div class="text-center py-3"><span class="spinner-border"></span></div>';
+  try {
+    const r = await fetch(`/api/spiderfoot/results/scan/${scanId}`, {credentials:'include'});
+    const data = await r.json();
+    document.getElementById('sf-results-target').textContent = data.target || scanId;
+    const results = data.results || data.live_results || data.raw_results || [];
+    if (!results.length) {
+      document.getElementById('sf-results-body').innerHTML = `
+        <div class="text-center text-muted py-4">
+          ${data.status === 'running' ? '<span class="spinner-border me-2" style="width:14px;height:14px;"></span>Scan in progress...' : 'No results yet'}
+        </div>`;
+      return;
+    }
+    const byType = {};
+    results.forEach(r => {
+      const t = r.type || r.event_type || 'UNKNOWN';
+      if (!byType[t]) byType[t] = [];
+      byType[t].push(r.data || r.value || r);
+    });
+    document.getElementById('sf-results-body').innerHTML =
+      `<div style="font-size:12px;color:var(--text2);margin-bottom:12px;">${results.length} findings across ${Object.keys(byType).length} types</div>` +
+      Object.entries(byType).map(([type, items]) =>
+        `<div class="mb-3">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);margin-bottom:6px;">${type} (${items.length})</div>
+          <div style="background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:8px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);max-height:120px;overflow-y:auto;">
+            ${items.slice(0,20).map(i => `<div>${esc(String(i).substring(0,100))}</div>`).join('')}
+            ${items.length > 20 ? `<div style="color:var(--text3);">...and ${items.length-20} more</div>` : ''}
+          </div>
+        </div>`).join('');
+  } catch(e) {
+    document.getElementById('sf-results-body').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function stopScan(scanId) {
+  if (!confirm('Stop this scan?')) return;
+  try {
+    await fetch(`/api/spiderfoot/stop/${scanId}`, {method:'POST', credentials:'include'});
+    setTimeout(loadScans, 2000);
+  } catch(e) { alert('Error: ' + e.message); }
+}
+async function deleteScan(scanId) {
+  if (!confirm('Delete this scan permanently?')) return;
+  try {
+    await fetch(`/api/spiderfoot/delete/${scanId}`, {method:'POST', credentials:'include'});
+    setTimeout(loadScans, 1000);
+  } catch(e) { alert('Error: ' + e.message); }
+}
+async function importScanIocs(scanId) {
+  try {
+    const r = await fetch(`/api/spiderfoot/import/${scanId}`, { method: 'POST' });
+    const data = await r.json();
+    alert(`Imported ${data.iocs_imported || 0} IOCs to V Hunt`);
+    loadScans();
+  } catch(e) { alert('Import error: ' + e.message); }
+}
+
+async function importResults() {
+  if (!currentScanId) return;
+  importScanIocs(currentScanId);
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+let _pollTimer = null;
+function startPolling() {
+  if (_pollTimer) return;
+  _pollTimer = setInterval(() => {
+    loadScans().then(scans => {
+      const hasRunning = (scans||[]).some(s => s.status === 'running');
+      if (!hasRunning) { clearInterval(_pollTimer); _pollTimer = null; return; }
+      // Auto-stop scans running over 30 minutes
+      (scans||[]).filter(s => s.status === 'running').forEach(s => {
+        const started = new Date(s.started_at);
+        const mins = (Date.now() - started) / 60000;
+        if (mins > 30) {
+          fetch(`/api/spiderfoot/stop/${s.scan_id}`, {method:'POST', credentials:'include'}).catch(()=>{});
+        }
+      });
+    }).catch(()=>{});
+  }, 5000);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  checkStatus();
+  loadScans();
+  updateModules();
+  startPolling();
+});
+</script>
+{% endblock %}

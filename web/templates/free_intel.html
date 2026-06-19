@@ -1,0 +1,445 @@
+{% extends "base.html" %}
+{% block title %}Free Intel Providers — V Hunt{% endblock %}
+{% block content %}
+<style>
+.page-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem; }
+.page-header h1 { font-size:1.4rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:.6rem; }
+.page-header h1 i { color:var(--accent); }
+.page-subtitle { font-size:.82rem; color:var(--text2); margin-top:.2rem; }
+
+.provider-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:1rem; margin-bottom:1.5rem; }
+@media(max-width:1100px){ .provider-grid { grid-template-columns:repeat(3,1fr); } }
+@media(max-width:700px){ .provider-grid { grid-template-columns:1fr; } }
+
+.prov-card { background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:1.2rem; text-align:center; position:relative; overflow:hidden; }
+.prov-card.ok { border-color:rgba(34,197,94,.3); }
+.prov-card.ok::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,var(--green),#16a34a); }
+.prov-card .picon { font-size:1.8rem; margin-bottom:.6rem; }
+.prov-card .pname { font-size:.9rem; font-weight:600; color:var(--text); }
+.prov-card .preplaces { font-size:.72rem; color:var(--text2); margin:.3rem 0; }
+.prov-card .pfree { font-size:.7rem; color:var(--green); background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.2); padding:2px 8px; border-radius:20px; display:inline-block; margin-top:.3rem; }
+.prov-card .pstatus { font-size:.72rem; margin-top:.5rem; }
+.pstatus.ok { color:var(--green); }
+.pstatus.off { color:var(--text2); }
+
+.section-card { background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin-bottom:1.5rem; }
+.section-title { font-size:.75rem; font-weight:600; color:var(--text2); text-transform:uppercase; letter-spacing:.08em; margin-bottom:1rem; display:flex; align-items:center; gap:.5rem; }
+.section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+.search-row { display:flex; gap:.75rem; margin-bottom:1rem; flex-wrap:wrap; }
+.input-field { flex:1; min-width:200px; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:.65rem 1rem; color:var(--text); font-size:.88rem; font-family:'JetBrains Mono',monospace; }
+.input-field:focus { outline:none; border-color:var(--accent); }
+.input-field::placeholder { color:var(--text3); }
+
+.select-field { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:.65rem .75rem; color:var(--text); font-size:.85rem; cursor:pointer; }
+.select-field:focus { outline:none; border-color:var(--accent); }
+
+.btn-primary { background:linear-gradient(135deg,var(--accent),var(--accent3)); color:#fff; border:none; border-radius:8px; padding:.65rem 1.5rem; font-size:.88rem; font-weight:600; cursor:pointer; transition:all .2s; display:inline-flex; align-items:center; gap:.5rem; }
+.btn-primary:hover { opacity:.9; transform:translateY(-1px); }
+.btn-primary:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+.btn-secondary { background:var(--bg3); border:1px solid var(--border); color:var(--text2); border-radius:8px; padding:.65rem 1.2rem; font-size:.85rem; cursor:pointer; transition:all .2s; }
+.btn-secondary:hover { border-color:var(--border2); color:var(--text); }
+
+.tabs-row { display:flex; gap:.25rem; border-bottom:1px solid var(--border); margin-bottom:1.5rem; overflow-x:auto; }
+.tab-btn { background:none; border:none; color:var(--text2); padding:.65rem 1.1rem; cursor:pointer; font-size:.82rem; font-weight:500; border-bottom:2px solid transparent; white-space:nowrap; transition:all .15s; }
+.tab-btn:hover { color:var(--text); }
+.tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+.tab-pane { display:none; }
+.tab-pane.active { display:block; }
+
+.result-wrap { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:1.2rem; margin-top:1rem; display:none; }
+.result-wrap.visible { display:block; }
+
+.data-table { width:100%; border-collapse:collapse; font-size:.82rem; }
+.data-table th { background:var(--bg3); padding:.6rem 1rem; text-align:left; color:var(--text2); font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid var(--border); }
+.data-table td { padding:.6rem 1rem; border-bottom:1px solid var(--bg3); color:var(--text); font-family:'JetBrains Mono',monospace; font-size:.8rem; word-break:break-all; }
+.data-table tr:hover td { background:var(--bg4); }
+
+.risk-pill { display:inline-flex; padding:2px 9px; border-radius:20px; font-size:.72rem; font-weight:600; }
+.risk-pill.critical,.risk-pill.high { background:rgba(255,51,51,.1); color:#ff3333; border:1px solid rgba(255,51,51,.2); }
+.risk-pill.medium { background:rgba(255,165,0,.1); color:var(--yellow); border:1px solid rgba(255,165,0,.2); }
+.risk-pill.low,.risk-pill.none,.risk-pill.unknown { background:var(--bg4); color:var(--text2); border:1px solid var(--border); }
+
+.subdomain-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:.5rem; margin-top:.75rem; }
+.subdomain-item { background:var(--bg4); border:1px solid var(--border); border-radius:6px; padding:.4rem .75rem; font-size:.8rem; font-family:'JetBrains Mono',monospace; color:var(--text2); }
+
+.stat-row { display:flex; gap:1.5rem; margin-bottom:1rem; flex-wrap:wrap; }
+.stat-item { text-align:center; }
+.stat-item .sv { font-size:1.4rem; font-weight:700; color:var(--accent); }
+.stat-item .sl { font-size:.72rem; color:var(--text2); }
+
+.empty-state { text-align:center; padding:2.5rem; color:var(--text2); }
+.empty-state i { font-size:2rem; color:var(--text3); margin-bottom:.75rem; display:block; }
+
+.badge { display:inline-flex; padding:2px 8px; border-radius:4px; font-size:.72rem; font-weight:500; background:var(--bg4); color:var(--text2); border:1px solid var(--border); margin:.15rem; }
+.badge.accent { background:rgba(255,69,0,.1); color:var(--accent); border-color:rgba(255,69,0,.2); }
+</style>
+
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h1><i class="fas fa-search-plus"></i> Free Intel Providers</h1>
+    <div class="page-subtitle">ZoomEye · FOFA · Pulsedive · Intelligence X · CRT.sh — Free alternatives to Shodan, Censys, GreyNoise, HIBP</div>
+  </div>
+  <button class="btn-secondary" onclick="checkProviders()"><i class="fas fa-sync"></i> Check Status</button>
+</div>
+
+<!-- Provider Status Cards -->
+<div class="provider-grid" id="provider-grid">
+  <div class="prov-card" id="pc-zoomeye">
+    <div class="picon">🔍</div>
+    <div class="pname">ZoomEye</div>
+    <div class="preplaces">Replaces Shodan</div>
+    <div class="pfree">10K results/month</div>
+    <div class="pstatus off" id="ps-zoomeye"><i class="fas fa-circle" style="font-size:.5rem"></i> Checking...</div>
+  </div>
+  <div class="prov-card" id="pc-fofa">
+    <div class="picon">🌐</div>
+    <div class="pname">FOFA</div>
+    <div class="preplaces">Replaces Censys</div>
+    <div class="pfree">1 query/second</div>
+    <div class="pstatus off" id="ps-fofa"><i class="fas fa-circle" style="font-size:.5rem"></i> Checking...</div>
+  </div>
+  <div class="prov-card" id="pc-pulsedive">
+    <div class="picon">💓</div>
+    <div class="pname">Pulsedive</div>
+    <div class="preplaces">Replaces GreyNoise</div>
+    <div class="pfree">Unlimited community</div>
+    <div class="pstatus off" id="ps-pulsedive"><i class="fas fa-circle" style="font-size:.5rem"></i> Checking...</div>
+  </div>
+  <div class="prov-card" id="pc-intelx">
+    <div class="picon">🕵️</div>
+    <div class="pname">Intelligence X</div>
+    <div class="preplaces">Replaces HIBP</div>
+    <div class="pfree">Limited free searches</div>
+    <div class="pstatus off" id="ps-intelx"><i class="fas fa-circle" style="font-size:.5rem"></i> Checking...</div>
+  </div>
+  <div class="prov-card ok" id="pc-crtsh">
+    <div class="picon">🔐</div>
+    <div class="pname">CRT.sh</div>
+    <div class="preplaces">Replaces Hunter.io</div>
+    <div class="pfree">Unlimited (no key)</div>
+    <div class="pstatus ok" id="ps-crtsh"><i class="fas fa-circle" style="font-size:.5rem"></i> Always available</div>
+  </div>
+</div>
+
+<!-- Quick Enrich -->
+<div class="section-card">
+  <div class="section-title"><i class="fas fa-bolt" style="color:var(--accent)"></i> Quick IOC Enrichment</div>
+  <div class="search-row">
+    <input type="text" class="input-field" id="enrich-input" placeholder="IP, domain, email, or hash..." onkeydown="if(event.key==='Enter')quickEnrich()">
+    <select class="select-field" id="enrich-type">
+      <option value="auto">Auto-detect</option>
+      <option value="ip">IP Address</option>
+      <option value="domain">Domain</option>
+      <option value="email">Email</option>
+      <option value="hash">Hash</option>
+    </select>
+    <button class="btn-primary" id="btn-enrich" onclick="quickEnrich()">
+      <i class="fas fa-search"></i> Enrich All Providers
+    </button>
+  </div>
+  <div class="result-wrap" id="enrich-result"></div>
+</div>
+
+<!-- Individual Provider Search -->
+<div class="section-card">
+  <div class="section-title"><i class="fas fa-database" style="color:var(--accent)"></i> Provider Search</div>
+
+  <div class="tabs-row">
+    <button class="tab-btn active" onclick="switchTab('zoomeye', this)">🔍 ZoomEye</button>
+    <button class="tab-btn" onclick="switchTab('fofa', this)">🌐 FOFA</button>
+    <button class="tab-btn" onclick="switchTab('pulsedive', this)">💓 Pulsedive</button>
+    <button class="tab-btn" onclick="switchTab('intelx', this)">🕵️ Intel X</button>
+    <button class="tab-btn" onclick="switchTab('crtsh', this)">🔐 CRT.sh</button>
+  </div>
+
+  <!-- ZoomEye -->
+  <div class="tab-pane active" id="tab-zoomeye">
+    <p style="font-size:.82rem;color:var(--text2);margin-bottom:1rem">Search internet-connected devices. Examples: <code style="color:var(--accent)">port:22</code>, <code style="color:var(--accent)">app:nginx country:US</code>, <code style="color:var(--accent)">vuln:CVE-2021-44228</code></p>
+    <div class="search-row">
+      <input type="text" class="input-field" id="zy-query" placeholder='app:nginx country:"United States"'>
+      <button class="btn-primary" onclick="searchZoomEye()"><i class="fas fa-search"></i> Search</button>
+    </div>
+    <div class="result-wrap" id="zy-result"></div>
+  </div>
+
+  <!-- FOFA -->
+  <div class="tab-pane" id="tab-fofa">
+    <p style="font-size:.82rem;color:var(--text2);margin-bottom:1rem">FOFA asset search. Examples: <code style="color:var(--accent)">title="Apache"</code>, <code style="color:var(--accent)">ip="1.2.3.4"</code>, <code style="color:var(--accent)">domain="example.com"</code></p>
+    <div class="search-row">
+      <input type="text" class="input-field" id="fofa-query" placeholder='title="login" && country="CN"'>
+      <button class="btn-primary" onclick="searchFOFA()"><i class="fas fa-search"></i> Search</button>
+    </div>
+    <div class="result-wrap" id="fofa-result"></div>
+  </div>
+
+  <!-- Pulsedive -->
+  <div class="tab-pane" id="tab-pulsedive">
+    <p style="font-size:.82rem;color:var(--text2);margin-bottom:1rem">Threat intelligence lookup. Enter any IP, domain, or URL to get risk score, associated threats, and feeds.</p>
+    <div class="search-row">
+      <input type="text" class="input-field" id="pd-indicator" placeholder="8.8.8.8 or example.com">
+      <button class="btn-primary" onclick="searchPulsedive()"><i class="fas fa-search"></i> Lookup</button>
+    </div>
+    <div class="result-wrap" id="pd-result"></div>
+  </div>
+
+  <!-- IntelX -->
+  <div class="tab-pane" id="tab-intelx">
+    <p style="font-size:.82rem;color:var(--text2);margin-bottom:1rem">Search data breaches, pastes, darknet. Find leaked emails, credentials, and sensitive data.</p>
+    <div class="search-row">
+      <input type="text" class="input-field" id="ix-query" placeholder="email@example.com or domain.com">
+      <select class="select-field" id="ix-type">
+        <option value="auto">Auto</option>
+        <option value="email">Email</option>
+        <option value="domain">Domain</option>
+        <option value="ip">IP</option>
+      </select>
+      <button class="btn-primary" onclick="searchIntelX()"><i class="fas fa-search"></i> Search</button>
+    </div>
+    <div class="result-wrap" id="ix-result"></div>
+  </div>
+
+  <!-- CRT.sh -->
+  <div class="tab-pane" id="tab-crtsh">
+    <p style="font-size:.82rem;color:var(--text2);margin-bottom:1rem">Certificate transparency subdomain enumeration. Find all subdomains via SSL/TLS certificate logs — no API key needed.</p>
+    <div class="search-row">
+      <input type="text" class="input-field" id="crt-domain" placeholder="example.com">
+      <button class="btn-primary" onclick="searchCRTSH()"><i class="fas fa-search"></i> Enumerate Subdomains</button>
+    </div>
+    <div class="result-wrap" id="crt-result"></div>
+  </div>
+
+</div>
+
+<script>
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function checkProviders() {
+  try {
+    const r = await fetch('/api/intel/providers');
+    const data = await r.json();
+    for (const [key, info] of Object.entries(data)) {
+      const ps = document.getElementById('ps-' + key);
+      const pc = document.getElementById('pc-' + key);
+      if (!ps) continue;
+      if (info.configured) {
+        ps.className = 'pstatus ok';
+        ps.innerHTML = '<i class="fas fa-circle" style="font-size:.5rem"></i> Connected';
+        if (pc) pc.classList.add('ok');
+      } else {
+        ps.className = 'pstatus off';
+        ps.innerHTML = '<i class="fas fa-circle" style="font-size:.5rem"></i> Not configured';
+      }
+    }
+  } catch(e) {}
+}
+
+function showLoading(elId) {
+  const el = document.getElementById(elId);
+  el.className = 'result-wrap visible';
+  el.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text2)"><i class="fas fa-spinner fa-spin" style="font-size:1.5rem;color:var(--accent)"></i><br><br>Querying provider...</div>';
+}
+
+function showError(elId, msg) {
+  document.getElementById(elId).innerHTML = `<div style="color:#ff3333;font-size:.85rem"><i class="fas fa-exclamation-circle"></i> ${msg}</div>`;
+}
+
+// ── Quick Enrich ──
+async function quickEnrich() {
+  const value = document.getElementById('enrich-input').value.trim();
+  const type = document.getElementById('enrich-type').value;
+  if (!value) return;
+  const btn = document.getElementById('btn-enrich');
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enriching...';
+  showLoading('enrich-result');
+  try {
+    const r = await fetch('/api/intel/enrich', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({value, type})
+    });
+    const data = await r.json();
+    renderEnrich(data);
+  } catch(e) { showError('enrich-result', e.message); }
+  btn.disabled = false; btn.innerHTML = '<i class="fas fa-search"></i> Enrich All Providers';
+}
+
+function renderEnrich(data) {
+  const el = document.getElementById('enrich-result');
+  let html = `<div style="margin-bottom:1rem">
+    <span style="font-size:1rem;font-weight:600;color:var(--text)">${data.value}</span>
+    <span class="badge accent" style="margin-left:.5rem">${data.type}</span>
+  </div>`;
+
+  for (const [src, result] of Object.entries(data.sources || {})) {
+    const icons = {zoomeye:'🔍', fofa:'🌐', pulsedive:'💓', intelx:'🕵️', crtsh:'🔐'};
+    html += `<div style="background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:1rem;margin-bottom:.75rem">
+      <div style="font-size:.82rem;font-weight:600;color:var(--text);margin-bottom:.5rem">${icons[src]||'🔷'} ${src.toUpperCase()}</div>`;
+
+    if (!result.success) {
+      html += `<span style="color:var(--text2);font-size:.8rem">${result.error || 'No results'}</span>`;
+    } else if (src === 'pulsedive') {
+      const risk = result.risk || 'unknown';
+      html += `<span class="risk-pill ${risk}">${risk.toUpperCase()}</span>
+        ${(result.threats||[]).map(t=>`<span class="badge accent">${t}</span>`).join('')}
+        ${(result.feeds||[]).map(f=>`<span class="badge">${f}</span>`).join('')}`;
+    } else if (src === 'crtsh') {
+      html += `<span style="color:var(--green);font-size:.85rem">${result.subdomain_count||0} subdomains found</span>
+        <div class="subdomain-grid" style="margin-top:.5rem">
+          ${(result.subdomains||[]).slice(0,12).map(s=>`<div class="subdomain-item">${s}</div>`).join('')}
+        </div>`;
+    } else if (src === 'intelx') {
+      html += `<span style="font-size:.85rem;color:var(--text2)">${result.total||0} records found</span>
+        ${(result.results||[]).slice(0,3).map(r=>`<div style="font-size:.78rem;color:var(--text2);margin-top:.3rem">${r.name||''} (${r.bucket||''})</div>`).join('')}`;
+    } else {
+      html += `<span style="font-size:.82rem;color:var(--text2)">${result.total||0} results</span>`;
+    }
+    html += '</div>';
+  }
+  el.innerHTML = html;
+  el.className = 'result-wrap visible';
+}
+
+// ── ZoomEye ──
+async function searchZoomEye() {
+  const q = document.getElementById('zy-query').value.trim();
+  if (!q) return;
+  showLoading('zy-result');
+  try {
+    const r = await fetch('/api/intel/zoomeye', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({query: q})
+    });
+    const data = await r.json();
+    if (!data.success) { showError('zy-result', data.error); return; }
+    let html = `<div class="stat-row"><div class="stat-item"><div class="sv">${data.total||0}</div><div class="sl">Total Results</div></div></div>`;
+    html += `<table class="data-table"><thead><tr><th>IP</th><th>Port</th><th>Service</th><th>Country</th><th>Org</th></tr></thead><tbody>`;
+    for (const r2 of (data.results||[])) {
+      html += `<tr><td>${r2.ip}</td><td>${r2.port}</td><td>${r2.service||'--'}</td><td>${r2.country||'--'}</td><td>${r2.org||'--'}</td></tr>`;
+    }
+    html += '</tbody></table>';
+    document.getElementById('zy-result').innerHTML = html;
+    document.getElementById('zy-result').className = 'result-wrap visible';
+  } catch(e) { showError('zy-result', e.message); }
+}
+
+// ── FOFA ──
+async function searchFOFA() {
+  const q = document.getElementById('fofa-query').value.trim();
+  if (!q) return;
+  showLoading('fofa-result');
+  try {
+    const r = await fetch('/api/intel/fofa', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({query: q})
+    });
+    const data = await r.json();
+    if (!data.success) { showError('fofa-result', data.error); return; }
+    let html = `<div class="stat-row"><div class="stat-item"><div class="sv">${data.total||0}</div><div class="sl">Total Results</div></div></div>`;
+    const results = data.results || [];
+    if (results.length) {
+      const keys = Object.keys(results[0]);
+      html += `<table class="data-table"><thead><tr>${keys.map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>`;
+      for (const row of results) {
+        html += `<tr>${keys.map(k=>`<td>${row[k]||'--'}</td>`).join('')}</tr>`;
+      }
+      html += '</tbody></table>';
+    }
+    document.getElementById('fofa-result').innerHTML = html;
+    document.getElementById('fofa-result').className = 'result-wrap visible';
+  } catch(e) { showError('fofa-result', e.message); }
+}
+
+// ── Pulsedive ──
+async function searchPulsedive() {
+  const ind = document.getElementById('pd-indicator').value.trim();
+  if (!ind) return;
+  showLoading('pd-result');
+  try {
+    const r = await fetch('/api/intel/pulsedive', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({indicator: ind})
+    });
+    const data = await r.json();
+    if (!data.success) { showError('pd-result', data.error); return; }
+    const risk = data.risk || 'unknown';
+    let html = `
+      <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;flex-wrap:wrap">
+        <span class="risk-pill ${risk}" style="font-size:.9rem;padding:4px 14px">${risk.toUpperCase()}</span>
+        <span style="color:var(--text2);font-size:.85rem">${data.indicator}</span>
+        <span style="color:var(--text2);font-size:.82rem">Type: ${data.type||'--'}</span>
+      </div>
+      <div style="margin-bottom:.75rem">
+        ${(data.threats||[]).map(t=>`<span class="badge accent">${t}</span>`).join('')}
+        ${(data.feeds||[]).map(f=>`<span class="badge">${f}</span>`).join('')}
+      </div>`;
+    if (data.summary) html += `<div style="font-size:.82rem;color:var(--text2);margin-bottom:.5rem">${data.summary}</div>`;
+    if (data.seen_active) html += `<div style="font-size:.78rem;color:var(--text2)">Last seen: ${data.seen_active}</div>`;
+    document.getElementById('pd-result').innerHTML = html;
+    document.getElementById('pd-result').className = 'result-wrap visible';
+  } catch(e) { showError('pd-result', e.message); }
+}
+
+// ── Intelligence X ──
+async function searchIntelX() {
+  const q = document.getElementById('ix-query').value.trim();
+  const type = document.getElementById('ix-type').value;
+  if (!q) return;
+  showLoading('ix-result');
+  try {
+    const body = type === 'email' ? {email: q} : type === 'domain' ? {domain: q} : type === 'ip' ? {ip: q} : {query: q};
+    const r = await fetch('/api/intel/intelx', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    const data = await r.json();
+    if (!data.success) { showError('ix-result', data.error); return; }
+    let html = `<div class="stat-row"><div class="stat-item"><div class="sv">${data.total||0}</div><div class="sl">Records Found</div></div></div>`;
+    if ((data.results||[]).length) {
+      html += `<table class="data-table"><thead><tr><th>Name</th><th>Bucket</th><th>Date</th><th>Size</th></tr></thead><tbody>`;
+      for (const rec of data.results) {
+        html += `<tr><td>${rec.name||'--'}</td><td><span class="badge">${rec.bucket||'--'}</span></td><td>${(rec.date||'').substring(0,10)}</td><td>${rec.size||'--'}</td></tr>`;
+      }
+      html += '</tbody></table>';
+    } else {
+      html += '<div class="empty-state"><i class="fas fa-check-circle"></i>No leaked records found</div>';
+    }
+    document.getElementById('ix-result').innerHTML = html;
+    document.getElementById('ix-result').className = 'result-wrap visible';
+  } catch(e) { showError('ix-result', e.message); }
+}
+
+// ── CRT.sh ──
+async function searchCRTSH() {
+  const domain = document.getElementById('crt-domain').value.trim();
+  if (!domain) return;
+  showLoading('crt-result');
+  try {
+    const r = await fetch('/api/intel/crtsh', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({domain})
+    });
+    const data = await r.json();
+    if (!data.success) { showError('crt-result', data.error); return; }
+    let html = `
+      <div class="stat-row">
+        <div class="stat-item"><div class="sv">${data.subdomain_count||0}</div><div class="sl">Subdomains</div></div>
+        <div class="stat-item"><div class="sv">${data.cert_count||0}</div><div class="sl">Certificates</div></div>
+      </div>
+      <div class="subdomain-grid">
+        ${(data.subdomains||[]).map(s=>`<div class="subdomain-item">${s}</div>`).join('')}
+      </div>`;
+    document.getElementById('crt-result').innerHTML = html;
+    document.getElementById('crt-result').className = 'result-wrap visible';
+  } catch(e) { showError('crt-result', e.message); }
+}
+
+document.addEventListener('DOMContentLoaded', checkProviders);
+</script>
+{% endblock %}

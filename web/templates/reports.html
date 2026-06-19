@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block breadcrumb %}Reports{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.panel-head{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.panel-head-title{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.panel-head-title .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.panel-body{padding:20px}
+.panel-body-flush{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.act-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s}
+.act-btn-primary{background:#ff4500;color:#fff;font-weight:600}
+.act-btn-primary:hover{background:#ff6b35;color:#fff}
+.act-btn-ghost{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}
+.act-btn-ghost:hover{border-color:#ff4500;color:#e8e8ec}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+.left-right{display:grid;grid-template-columns:380px 1fr;gap:20px}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.stat-box{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.stat-box-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.stat-box-label{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.stat-box-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.stat-box-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.empty-state{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mono-val{font-family:'JetBrains Mono',monospace;font-size:12px}
+.form-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fl-lab{display:flex;align-items:center;gap:8px}
+.fl-lab label{font-size:10.5px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;white-space:nowrap}
+.fl-lab select,.fl-lab input{background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none}
+.fl-lab select:focus,.fl-lab input:focus{border-color:#ff4500}
+.filter-bar{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>Intelligence Reports</h2><p>{{ reports|length }} reports generated</p></div>
+  <div class="ph-right"><button onclick="genReport()" class="act-btn act-btn-primary" id="rptBtn">▤ Generate Report</button></div>
+</div>
+<div id="rptMsg" style="margin-bottom:16px"></div>
+<div class="panel">
+  <div class="panel-head"><div class="panel-head-title"><span class="dot" style="background:#3b82f6"></span>Report Archive</div></div>
+  <div class="panel-body-flush" style="overflow-x:auto">
+    <table class="dt">
+      <thead><tr><th>Title</th><th>Type</th><th>Severity</th><th>Tags</th><th>Created</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for r in reports %}
+        <tr>
+          <td style="font-weight:500;color:#e8e8ec;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.title or 'Report' }}</td>
+          <td><span class="bk bk-dim">{{ r.report_type or '—' }}</span></td>
+          <td>{% set s=(r.severity or 'MEDIUM')|upper %}<span class="bk bk-{{ s|lower if s in ['CRITICAL','HIGH','MEDIUM','LOW'] else 'dim' }}">{{ s }}</span></td>
+          <td style="font-size:11.5px;color:#4a4a5a">{{ (r.tags or '')[:40] }}</td>
+          <td><span class="mono-val" style="color:#4a4a5a">{{ (r.created_at or '')[:10] }}</span></td>
+          <td><a href="/reports/{{ r.id }}" class="act-btn act-btn-ghost" style="font-size:12px;padding:5px 12px">View →</a></td>
+        </tr>
+        {% else %}<tr><td colspan="6" class="empty-state">No reports yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+async function genReport() {
+  const btn = document.getElementById('rptBtn');
+  btn.textContent = '⏳ Generating...'; btn.disabled = true;
+  try {
+    await fetch('/api/report/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({type:'weekly_summary'})});
+    document.getElementById('rptMsg').innerHTML = '<div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px">✅ Report generated</div>';
+    setTimeout(() => location.reload(), 1500);
+  } catch(e) {}
+  btn.textContent = '▤ Generate Report'; btn.disabled = false;
+}
+</script>
+{% endblock %}

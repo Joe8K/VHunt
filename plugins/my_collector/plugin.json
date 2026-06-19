@@ -1,0 +1,12 @@
+{
+  "name": "example_collector",
+  "version": "1.0",
+  "description": "Example IOC collector plugin template",
+  "author": "V Hunt",
+  "type": "collector",
+  "entry_point": "main.py",
+  "config": {
+    "source_url": "",
+    "api_key": ""
+  }
+}

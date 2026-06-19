@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Prompt Injection Monitor — V Hunt{% endblock %}
+{% block content %}
+<style>
+.pi-hdr{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.pi-hdr h1{font-size:1.55rem;font-weight:700;color:var(--text);margin:0}
+.pi-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:24px}
+.pi-stat{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.pi-stat .sv{font-size:1.9rem;font-weight:800;color:var(--text);font-family:'JetBrains Mono',monospace;line-height:1}
+.pi-stat .sl{font-size:.7rem;color:var(--text2);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+.pi-stat .sb{position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:0 0 10px 10px}
+.pi-stat.red .sb{background:var(--red)}.pi-stat.yellow .sb{background:var(--yellow)}
+.pi-stat.green .sb{background:var(--green)}.pi-stat.blue .sb{background:var(--blue)}
+.pi-stat .sb{background:var(--accent)}
+.pi-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px;overflow-x:auto}
+.pi-tab{padding:9px 16px;border:none;background:transparent;color:var(--text2);font-size:.83rem;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .2s;font-family:inherit}
+.pi-tab:hover{color:var(--text)}.pi-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.pi-panel{display:none}.pi-panel.active{display:block}
+.pi-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+.pi-card h3{font-size:.88rem;font-weight:600;color:var(--text);margin:0 0 14px 0;display:flex;align-items:center;gap:8px}
+.pi-card h3 i{color:var(--accent)}
+.pi-table-wrap{overflow-x:auto}
+.pi-table{width:100%;border-collapse:collapse;font-size:.8rem}
+.pi-table th{text-align:left;padding:9px 10px;color:var(--text2);font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);white-space:nowrap}
+.pi-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+.pi-table tr:last-child td{border-bottom:none}.pi-table tr:hover td{background:var(--bg3)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:.78rem}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.68rem;font-weight:700;text-transform:uppercase}
+.b-critical{background:rgba(255,51,51,.15);color:var(--red)}
+.b-high{background:rgba(255,69,0,.15);color:var(--accent)}
+.b-medium{background:rgba(255,165,0,.15);color:var(--yellow)}
+.b-low{background:rgba(59,130,246,.15);color:var(--blue)}
+.btn-pi{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 18px;font-size:.83rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .2s;font-family:inherit}
+.btn-pi:hover{background:var(--accent2)}.btn-pi:disabled{opacity:.5;cursor:not-allowed}
+.btn-pi.sec{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.btn-pi.sec:hover{border-color:var(--accent);color:var(--accent)}
+.pi-fg label{display:block;font-size:.72rem;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+.pi-fg select,.pi-fg input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;font-size:.83rem;font-family:inherit;outline:none}
+.pi-fg select:focus,.pi-fg input:focus{border-color:var(--accent)}
+.pi-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px}
+.pi-empty{text-align:center;padding:36px;color:var(--text2);font-size:.83rem}
+.pi-empty i{font-size:2.2rem;margin-bottom:10px;display:block;opacity:.4}
+.spin{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pi-spinner{display:none;align-items:center;gap:8px;color:var(--text2);font-size:.82rem;margin-top:10px}
+.pi-spinner.show{display:flex}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);animation:pa 1.5s infinite}
+@keyframes pa{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.novelty-bar{display:flex;align-items:center;gap:6px}
+.novelty-bar .bar{width:60px;background:var(--border);border-radius:3px;height:4px}
+.novelty-bar .fill{height:4px;border-radius:3px;background:var(--accent)}
+.src-tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:.67rem;font-weight:600;background:var(--bg4);color:var(--text2);border:1px solid var(--border)}
+.payload-box{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--yellow);word-break:break-all;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+
+<div class="pi-hdr">
+  <i class="fas fa-syringe" style="font-size:1.8rem;color:var(--accent)"></i>
+  <div>
+    <h1>Prompt Injection Monitor</h1>
+    <div style="font-size:.77rem;color:var(--text2);margin-top:2px">
+      <span class="pulse"></span>&nbsp;
+      Reddit · ArXiv · GitHub · IntelX · MITRE ATLAS · AI Incident DB — AI-scored for novelty
+    </div>
+  </div>
+  <div style="margin-left:auto">
+    <button class="btn-pi" onclick="triggerScan()"><i class="fas fa-sync"></i> Scan Now</button>
+  </div>
+</div>
+
+<div class="pi-stats">
+  <div class="pi-stat red"><div class="sv" id="piCritical">—</div><div class="sl">Critical</div><div class="sb" style="background:var(--red)"></div></div>
+  <div class="pi-stat yellow"><div class="sv" id="piHigh">—</div><div class="sl">High</div><div class="sb" style="background:var(--yellow)"></div></div>
+  <div class="pi-stat"><div class="sv" id="piNew">—</div><div class="sl">Unreviewed</div><div class="sb"></div></div>
+  <div class="pi-stat blue"><div class="sv" id="piToday">—</div><div class="sl">Today</div><div class="sb" style="background:var(--blue)"></div></div>
+  <div class="pi-stat green"><div class="sv" id="piTotal">—</div><div class="sl">Total Techniques</div><div class="sb" style="background:var(--green)"></div></div>
+</div>
+
+<div class="pi-tabs">
+  <button class="pi-tab active" onclick="switchTab('alerts')"><i class="fas fa-list"></i> All Alerts</button>
+  <button class="pi-tab" onclick="switchTab('critical')"><i class="fas fa-fire"></i> Critical / High</button>
+  <button class="pi-tab" onclick="switchTab('sources')"><i class="fas fa-chart-bar"></i> By Source</button>
+</div>
+
+<div class="pi-panel active" id="panel-alerts">
+  <div class="pi-card">
+    <h3><i class="fas fa-filter"></i> Filter</h3>
+    <div class="pi-form-row">
+      <div class="pi-fg">
+        <label>Severity</label>
+        <select id="fSev" onchange="loadAlerts()">
+          <option value="">All</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+        </select>
+      </div>
+      <div class="pi-fg">
+        <label>Status</label>
+        <select id="fSts" onchange="loadAlerts()">
+          <option value="">All</option>
+          <option value="new">New</option>
+          <option value="reviewed">Reviewed</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="pi-card">
+    <h3><i class="fas fa-database"></i> Prompt Injection Alerts
+      <span id="alertCount" style="margin-left:auto;font-size:.75rem;color:var(--text2);font-weight:400"></span>
+    </h3>
+    <div class="pi-table-wrap">
+      <table class="pi-table">
+        <thead><tr>
+          <th>Technique</th><th>Payload Preview</th><th>Models Affected</th>
+          <th>Vector</th><th>Novelty</th><th>Severity</th>
+          <th>Source</th><th>Discovered</th><th>Actions</th>
+        </tr></thead>
+        <tbody id="alertsTable">
+          <tr><td colspan="9"><div class="pi-empty"><i class="fas fa-syringe"></i>No alerts yet — run a scan</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="pi-panel" id="panel-critical">
+  <div class="pi-card">
+    <h3><i class="fas fa-fire"></i> Critical & High Severity Techniques</h3>
+    <div id="criticalList" style="display:flex;flex-direction:column;gap:10px">
+      <div class="pi-empty"><i class="fas fa-shield-alt"></i>No critical alerts yet</div>
+    </div>
+  </div>
+</div>
+
+<div class="pi-panel" id="panel-sources">
+  <div class="pi-card">
+    <h3><i class="fas fa-chart-bar"></i> Alerts by Source</h3>
+    <div id="sourceChart" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"></div>
+  </div>
+</div>
+
+<script>
+function switchTab(tab){
+  const tabs=['alerts','critical','sources'];
+  document.querySelectorAll('.pi-tab').forEach((t,i)=>t.classList.toggle('active',tabs[i]===tab));
+  document.querySelectorAll('.pi-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  if(tab==='alerts')loadAlerts();
+  if(tab==='critical')loadCritical();
+  if(tab==='sources')loadSources();
+}
+
+function loadStats(){
+  fetch('/api/prompt-injection/stats').then(r=>r.json()).then(d=>{
+    if(d.error)return;
+    document.getElementById('piCritical').textContent=d.critical||0;
+    document.getElementById('piHigh').textContent=d.high||0;
+    document.getElementById('piNew').textContent=d.new||0;
+    document.getElementById('piToday').textContent=d.today||0;
+    document.getElementById('piTotal').textContent=d.total||0;
+  }).catch(()=>{});
+}
+
+function loadAlerts(){
+  const sev=document.getElementById('fSev').value;
+  const sts=document.getElementById('fSts').value;
+  let url='/api/prompt-injection/list?limit=200';
+  if(sev)url+=`&severity=${sev}`;
+  if(sts)url+=`&status=${sts}`;
+  fetch(url).then(r=>r.json()).then(d=>{
+    const alerts=d.alerts||[];
+    document.getElementById('alertCount').textContent=alerts.length+' records';
+    const tb=document.getElementById('alertsTable');
+    if(!alerts.length){
+      tb.innerHTML='<tr><td colspan="9"><div class="pi-empty"><i class="fas fa-check-circle"></i>No alerts match filter</div></td></tr>';
+      return;
+    }
+    tb.innerHTML=alerts.map(a=>{
+      const models=(a.affected_models||[]).slice(0,3).join(', ')||'unknown';
+      const novelty=parseFloat(a.novelty_score||5);
+      return `<tr>
+        <td style="max-width:180px;font-weight:600;color:var(--text)">${escHtml((a.technique_name||a.title||'').slice(0,60))}</td>
+        <td><div class="payload-box" title="${escHtml(a.payload_preview||'')}">${escHtml((a.payload_preview||'—').slice(0,60))}</div></td>
+        <td style="font-size:.75rem;color:var(--text2)">${escHtml(models)}</td>
+        <td><span class="src-tag">${escHtml(a.attack_vector||'unknown')}</span></td>
+        <td>
+          <div class="novelty-bar">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:.8rem;color:var(--accent);min-width:22px">${novelty.toFixed(1)}</span>
+            <div class="bar"><div class="fill" style="width:${novelty*10}%"></div></div>
+          </div>
+        </td>
+        <td>${sevBadge(a.severity)}</td>
+        <td><span class="src-tag">${escHtml(a.source||'')}</span></td>
+        <td style="font-size:.74rem;color:var(--text2)">${fmtTime(a.discovered_at)}</td>
+        <td>
+          <button class="btn-pi sec" style="padding:3px 8px;font-size:.71rem" onclick="markReviewed(${a.id})">
+            <i class="fas fa-check"></i>
+          </button>
+        </td>
+      </tr>`;
+    }).join('');
+  }).catch(()=>{});
+}
+
+function loadCritical(){
+  fetch('/api/prompt-injection/list?severity=CRITICAL&limit=50').then(r=>r.json()).then(d1=>{
+    fetch('/api/prompt-injection/list?severity=HIGH&limit=50').then(r=>r.json()).then(d2=>{
+      const items=[...(d1.alerts||[]),...(d2.alerts||[])];
+      const el=document.getElementById('criticalList');
+      if(!items.length){
+        el.innerHTML='<div class="pi-empty"><i class="fas fa-shield-alt"></i>No critical/high alerts yet</div>';
+        return;
+      }
+      el.innerHTML=items.map(a=>`
+        <div style="background:var(--bg3);border:1px solid var(--border);border-left:3px solid ${a.severity==='CRITICAL'?'var(--red)':'var(--accent)'};border-radius:8px;padding:14px">
+          <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:8px">
+            ${sevBadge(a.severity)}
+            <span style="font-weight:600;color:var(--text);font-size:.88rem">${escHtml((a.technique_name||a.title||'').slice(0,120))}</span>
+            <span style="margin-left:auto;font-size:.73rem;color:var(--text2)">${fmtTime(a.discovered_at)}</span>
+          </div>
+          ${a.ai_summary?`<div style="font-size:.8rem;color:var(--text2);margin-bottom:8px">${escHtml(a.ai_summary.slice(0,200))}</div>`:''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:.72rem">
+            <span style="color:var(--text2)">Models: <span style="color:var(--text)">${escHtml((a.affected_models||[]).slice(0,3).join(', ')||'unknown')}</span></span>
+            <span style="color:var(--text2)">Source: <span style="color:var(--text)">${escHtml(a.source||'')}</span></span>
+            <span style="color:var(--text2)">Novelty: <span style="color:var(--accent)">${parseFloat(a.novelty_score||5).toFixed(1)}/10</span></span>
+            ${a.source_url?`<a href="${escHtml(a.source_url)}" target="_blank" style="color:var(--accent);text-decoration:none"><i class="fas fa-external-link-alt"></i> View</a>`:''}
+          </div>
+        </div>
+      `).join('');
+    }).catch(()=>{});
+  }).catch(()=>{});
+}
+
+function loadSources(){
+  fetch('/api/prompt-injection/stats').then(r=>r.json()).then(d=>{
+    const by_source=d.by_source||[];
+    const max=Math.max(...by_source.map(s=>s.cnt),1);
+    document.getElementById('sourceChart').innerHTML=by_source.map(s=>`
+      <div style="background:var(--bg3);border-radius:8px;padding:12px 14px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+          <span style="font-size:.82rem;font-weight:600;color:var(--text)">${escHtml(s.source)}</span>
+          <span style="font-family:'JetBrains Mono',monospace;color:var(--accent);font-size:.85rem">${s.cnt}</span>
+        </div>
+        <div style="background:var(--border);border-radius:4px;height:4px">
+          <div style="background:var(--accent);border-radius:4px;height:4px;width:${(s.cnt/max*100).toFixed(0)}%"></div>
+        </div>
+      </div>
+    `).join('');
+  }).catch(()=>{});
+}
+
+function triggerScan(){
+  const btn=event.target.closest('button');
+  btn.disabled=true;btn.innerHTML='<div class="spin" style="width:14px;height:14px;border-width:2px"></div> Scanning...';
+  fetch('/api/prompt-injection/scan',{method:'POST'}).then(r=>r.json()).then(d=>{
+    btn.disabled=false;btn.innerHTML='<i class="fas fa-sync"></i> Scan Now';
+    loadStats();loadAlerts();
+  }).catch(()=>{btn.disabled=false;btn.innerHTML='<i class="fas fa-sync"></i> Scan Now';});
+}
+
+function markReviewed(id){
+  fetch(`/api/prompt-injection/${id}/status`,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({status:'reviewed'})
+  }).then(()=>loadAlerts()).catch(()=>{});
+}
+
+function sevBadge(s){
+  const m={CRITICAL:'b-critical',HIGH:'b-high',MEDIUM:'b-medium',LOW:'b-low'};
+  return `<span class="badge ${m[s]||'b-low'}">${s||'?'}</span>`;
+}
+function fmtTime(ts){
+  if(!ts)return'—';
+  try{const d=new Date(ts),now=new Date(),diff=now-d;
+    if(diff<60000)return'just now';
+    if(diff<3600000)return Math.floor(diff/60000)+'m ago';
+    if(diff<86400000)return Math.floor(diff/3600000)+'h ago';
+    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+  }catch{return ts;}
+}
+function escHtml(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+document.addEventListener('DOMContentLoaded',()=>{loadStats();loadAlerts();setInterval(loadStats,30000);});
+</script>
+{% endblock %}

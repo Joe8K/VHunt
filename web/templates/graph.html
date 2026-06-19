@@ -1,0 +1,444 @@
+{% extends "base.html" %}
+{% block title %}Actor Graph{% endblock %}
+{% block breadcrumb %}Threat Actor Graph{% endblock %}
+{% block content %}
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+  <div>
+    <h2 style="font-size:20px;font-weight:700;color:#e8e8ec;margin:0">Threat Actor Relationship Graph</h2>
+    <p style="font-size:13px;color:#8e8e9e;margin:5px 0 0">Actors · Campaigns · Malware · CVEs · TTPs · Nation-state attribution</p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button onclick="toggleType('actor')"    id="chip-actor"    class="chip chip-on" style="--c:#ff6b35">Actors</button>
+    <button onclick="toggleType('malware')"  id="chip-malware"  class="chip chip-on" style="--c:#a855f7">Malware</button>
+    <button onclick="toggleType('campaign')" id="chip-campaign" class="chip chip-on" style="--c:#3b82f6">Campaigns</button>
+    <button onclick="toggleType('cve')"      id="chip-cve"      class="chip chip-on" style="--c:#ef4444">CVEs</button>
+    <div style="width:1px;height:24px;background:#2a2a30;margin:0 2px"></div>
+    <button onclick="resetZoom()" style="padding:5px 11px;background:#1a1a1e;border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:12px;cursor:pointer">⊡ Fit</button>
+    <button onclick="loadGraph()" style="padding:5px 14px;background:#ff4500;border:none;color:#fff;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer">↻ Refresh</button>
+  </div>
+</div>
+
+<!-- Stats -->
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px">
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #ff6b35;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Threat Actors</div>
+    <div id="cnt-actor" style="font-size:20px;font-weight:700;color:#ff6b35;font-family:'JetBrains Mono',monospace">--</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #a855f7;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Malware Families</div>
+    <div id="cnt-malware" style="font-size:20px;font-weight:700;color:#a855f7;font-family:'JetBrains Mono',monospace">--</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #3b82f6;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Campaigns</div>
+    <div id="cnt-campaign" style="font-size:20px;font-weight:700;color:#3b82f6;font-family:'JetBrains Mono',monospace">--</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #ef4444;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">CVE Links</div>
+    <div id="cnt-cve" style="font-size:20px;font-weight:700;color:#ef4444;font-family:'JetBrains Mono',monospace">--</div>
+  </div>
+  <div style="background:#1a1a1e;border:1px solid #2a2a30;border-left:3px solid #22c55e;border-radius:8px;padding:10px 14px">
+    <div style="font-size:9px;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px">Total Links</div>
+    <div id="cnt-links" style="font-size:20px;font-weight:700;color:#22c55e;font-family:'JetBrains Mono',monospace">--</div>
+  </div>
+</div>
+
+<!-- Main -->
+<div style="display:grid;grid-template-columns:1fr 320px;gap:14px">
+
+  <!-- Graph -->
+  <div style="background:#0d0d14;border:1px solid #2a2a30;border-radius:12px;overflow:hidden;position:relative">
+    <!-- Top controls -->
+    <div style="position:absolute;top:10px;left:10px;z-index:10;display:flex;flex-direction:column;gap:5px">
+      <button onclick="zoomIn()"     style="width:30px;height:30px;background:rgba(26,26,30,0.9);border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:15px;cursor:pointer;backdrop-filter:blur(4px)">+</button>
+      <button onclick="zoomOut()"    style="width:30px;height:30px;background:rgba(26,26,30,0.9);border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:15px;cursor:pointer;backdrop-filter:blur(4px)">−</button>
+      <button onclick="resetZoom()"  style="width:30px;height:30px;background:rgba(26,26,30,0.9);border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:13px;cursor:pointer;backdrop-filter:blur(4px)">⊡</button>
+      <button onclick="toggleForce()" id="force-btn" style="width:30px;height:30px;background:rgba(26,26,30,0.9);border:1px solid #2a2a30;color:#c8c8d2;border-radius:6px;font-size:12px;cursor:pointer;backdrop-filter:blur(4px)">⏸</button>
+    </div>
+    <!-- Search -->
+    <div style="position:absolute;top:10px;right:10px;z-index:10">
+      <input id="search-input" type="text" placeholder="Search nodes..." oninput="searchNodes(this.value)"
+        style="background:rgba(26,26,30,0.95);border:1px solid #2a2a30;color:#e8e8ec;padding:6px 12px;border-radius:6px;font-size:12px;width:170px;outline:none;backdrop-filter:blur(4px)">
+    </div>
+    <!-- Legend -->
+    <div style="position:absolute;bottom:10px;left:10px;z-index:10;background:rgba(13,13,20,0.9);border:1px solid #2a2a30;border-radius:6px;padding:7px 12px;display:flex;gap:12px;backdrop-filter:blur(4px)">
+      <span style="font-size:10px;color:#ff6b35;display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:50%;background:#ff6b35;display:inline-block"></span>Actor</span>
+      <span style="font-size:10px;color:#a855f7;display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:50%;background:#a855f7;display:inline-block"></span>Malware</span>
+      <span style="font-size:10px;color:#3b82f6;display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:50%;background:#3b82f6;display:inline-block"></span>Campaign</span>
+      <span style="font-size:10px;color:#ef4444;display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block"></span>CVE</span>
+      <span style="font-size:10px;color:#ffc107;display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:#ffc107;display:inline-block"></span>Nation-State</span>
+    </div>
+    <svg id="graph-svg" style="width:100%;height:640px;cursor:grab;display:block"></svg>
+  </div>
+
+  <!-- Right panel -->
+  <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:700px">
+
+    <!-- Node detail -->
+    <div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:12px;overflow:hidden">
+      <div style="padding:11px 16px;border-bottom:1px solid #2a2a30;background:#202025;font-size:10px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:6px">
+        <span id="detail-dot" style="width:6px;height:6px;border-radius:50%;background:#4a4a5a;display:inline-block;transition:background 0.3s"></span>
+        NODE DETAIL
+      </div>
+      <div id="node-detail" style="padding:14px;font-size:12px;color:#4a4a5a;min-height:180px">
+        <div style="text-align:center;padding:30px 0">
+          <div style="font-size:24px;margin-bottom:8px">🕸</div>
+          <div>Click any node to see details</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TTPs panel -->
+    <div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:12px;overflow:hidden" id="ttp-panel">
+      <div style="padding:11px 16px;border-bottom:1px solid #2a2a30;background:#202025;font-size:10px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px">MITRE ATT&CK TTPs</div>
+      <div id="ttp-list" style="padding:12px;font-size:12px;color:#4a4a5a;max-height:160px;overflow-y:auto">Select an actor to see TTPs</div>
+    </div>
+
+    <!-- Connections -->
+    <div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:12px;overflow:hidden">
+      <div style="padding:11px 16px;border-bottom:1px solid #2a2a30;background:#202025;font-size:10px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px">CONNECTIONS</div>
+      <div id="connections-list" style="max-height:180px;overflow-y:auto;font-size:12px;color:#4a4a5a;padding:10px">No node selected</div>
+    </div>
+
+    <!-- Graph controls -->
+    <div style="background:#1a1a1e;border:1px solid #2a2a30;border-radius:12px;padding:14px">
+      <div style="font-size:10px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:12px">GRAPH CONTROLS</div>
+      <div style="margin-bottom:10px">
+        <div style="font-size:11px;color:#4a4a5a;margin-bottom:4px;display:flex;justify-content:space-between"><span>Link Distance</span><span id="lbl-dist" style="color:#8e8e9e">80</span></div>
+        <input type="range" min="30" max="250" value="80" oninput="updateForce('distance',this.value);document.getElementById('lbl-dist').textContent=this.value" style="width:100%;accent-color:#ff4500">
+      </div>
+      <div style="margin-bottom:10px">
+        <div style="font-size:11px;color:#4a4a5a;margin-bottom:4px;display:flex;justify-content:space-between"><span>Repulsion</span><span id="lbl-charge" style="color:#8e8e9e">200</span></div>
+        <input type="range" min="50" max="600" value="200" oninput="updateForce('charge',this.value);document.getElementById('lbl-charge').textContent=this.value" style="width:100%;accent-color:#ff4500">
+      </div>
+      <div style="margin-bottom:10px">
+        <div style="font-size:11px;color:#4a4a5a;margin-bottom:4px;display:flex;justify-content:space-between"><span>Node Size</span><span id="lbl-size" style="color:#8e8e9e">8</span></div>
+        <input type="range" min="4" max="20" value="8" oninput="updateNodeSize(+this.value);document.getElementById('lbl-size').textContent=this.value" style="width:100%;accent-color:#ff4500">
+      </div>
+      <div>
+        <div style="font-size:11px;color:#4a4a5a;margin-bottom:4px;display:flex;justify-content:space-between"><span>Link Opacity</span><span id="lbl-opacity" style="color:#8e8e9e">60%</span></div>
+        <input type="range" min="10" max="100" value="60" oninput="updateLinkOpacity(this.value/100);document.getElementById('lbl-opacity').textContent=this.value+'%'" style="width:100%;accent-color:#ff4500">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tooltip -->
+<div id="graph-tooltip" style="position:fixed;pointer-events:none;background:#1a1a1e;border:1px solid #2a2a30;border-radius:8px;padding:10px 14px;font-size:12px;color:#e8e8ec;z-index:9999;display:none;max-width:260px;box-shadow:0 8px 24px rgba(0,0,0,0.6)"></div>
+
+<style>
+.chip{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;transition:all 0.2s;border:1px solid transparent}
+.chip-on{background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);border-color:color-mix(in srgb,var(--c) 30%,transparent)}
+.chip-off{background:#1a1a1e;color:#4a4a5a;border-color:#2a2a30}
+.ttp-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace;background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2);margin:2px;cursor:pointer;text-decoration:none}
+.ttp-pill:hover{background:rgba(255,107,53,0.2)}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+let _sim, _svg, _g, _zoom, _allNodes=[], _allLinks=[], _linkSel, _nodeGrp;
+let _activeTypes=new Set(['actor','malware','campaign','cve']);
+let _nodeSize=8, _paused=false, _linkOpacity=0.6;
+
+const COLOR = {actor:'#ff6b35', malware:'#a855f7', campaign:'#3b82f6', cve:'#ef4444'};
+const TACTIC_COLOR = {'initial-access':'#ef4444','execution':'#f97316','persistence':'#eab308',
+  'privilege-escalation':'#a855f7','defense-evasion':'#06b6d4','credential-access':'#ec4899',
+  'discovery':'#22c55e','lateral-movement':'#3b82f6','collection':'#8b5cf6',
+  'command-and-control':'#ff6b35','exfiltration':'#14b8a6','impact':'#dc2626'};
+
+function initSVG() {
+  const el = document.getElementById('graph-svg');
+  const W = el.clientWidth||900, H = el.clientHeight||640;
+  _svg = d3.select('#graph-svg');
+  _svg.selectAll('*').remove();
+  _zoom = d3.zoom().scaleExtent([0.05,5]).on('zoom', e=>_g.attr('transform',e.transform));
+  _svg.call(_zoom).on('dblclick.zoom',null);
+  _svg.append('rect').attr('width',W).attr('height',H).attr('fill','#0d0d14').on('click',clearDetail);
+  // Grid pattern
+  const defs = _svg.append('defs');
+  const pat = defs.append('pattern').attr('id','grid').attr('width',40).attr('height',40).attr('patternUnits','userSpaceOnUse');
+  pat.append('path').attr('d','M 40 0 L 0 0 0 40').attr('fill','none').attr('stroke','#1a1a22').attr('stroke-width',0.5);
+  _svg.insert('rect','g').attr('width',W).attr('height',H).attr('fill','url(#grid)');
+  _g = _svg.append('g');
+  _sim = d3.forceSimulation()
+    .force('link', d3.forceLink().id(d=>d.id).distance(80).strength(0.4))
+    .force('charge', d3.forceManyBody().strength(-200))
+    .force('center', d3.forceCenter(W/2, H/2))
+    .force('collision', d3.forceCollide().radius(d=>nodeR(d)+6));
+  return {W,H};
+}
+
+function nodeR(d) {
+  if(d.type==='actor') return _nodeSize+4;
+  if(d.type==='campaign') return _nodeSize+1;
+  return _nodeSize;
+}
+
+function render(nodes, links) {
+  const vis = nodes.filter(n=>_activeTypes.has(n.type));
+  const visIds = new Set(vis.map(n=>n.id));
+  const visLinks = links.filter(l=>{
+    const s=typeof l.source==='object'?l.source.id:l.source;
+    const t=typeof l.target==='object'?l.target.id:l.target;
+    return visIds.has(s)&&visIds.has(t);
+  });
+  _g.selectAll('*').remove();
+
+  // Arrow markers
+  const defs = _svg.select('defs');
+  ['actor','malware','campaign','cve'].forEach(type=>{
+    defs.append('marker').attr('id','arr-'+type)
+      .attr('viewBox','0 -5 10 10').attr('refX',20).attr('refY',0)
+      .attr('markerWidth',6).attr('markerHeight',6).attr('orient','auto')
+      .append('path').attr('d','M0,-5L10,0L0,5').attr('fill',COLOR[type]||'#4a4a5a').attr('fill-opacity',0.5);
+  });
+
+  // Links
+  _linkSel = _g.append('g').selectAll('line')
+    .data(visLinks).enter().append('line')
+    .attr('stroke', l=>{
+      const src = typeof l.source==='object'?l.source:vis.find(n=>n.id===l.source)||{};
+      return COLOR[src.type]||'#2a2a30';
+    })
+    .attr('stroke-width', l=>l.type==='conducted'?1.5:0.8)
+    .attr('stroke-opacity', _linkOpacity)
+    .attr('stroke-dasharray', l=>l.type==='exploits'?'4,3':null);
+
+  // Node groups
+  _nodeGrp = _g.append('g').selectAll('g.node')
+    .data(vis).enter().append('g').attr('class','node')
+    .style('cursor','pointer')
+    .call(d3.drag().on('start',ds).on('drag',dd).on('end',de))
+    .on('click',(e,d)=>{e.stopPropagation();selectNode(d,visLinks,vis);})
+    .on('mousemove',(e,d)=>showTip(e,d))
+    .on('mouseleave',()=>hideTip());
+
+  // Nation-state ring
+  _nodeGrp.filter(d=>d.nation_state).append('circle')
+    .attr('r',d=>nodeR(d)+5)
+    .attr('fill','none')
+    .attr('stroke','#ffc107')
+    .attr('stroke-width',1.5)
+    .attr('stroke-dasharray','3,2')
+    .attr('stroke-opacity',0.6);
+
+  // Main circle
+  _nodeGrp.append('circle')
+    .attr('r',d=>nodeR(d))
+    .attr('fill',d=>COLOR[d.type]||'#8e8e9e')
+    .attr('fill-opacity',0.85)
+    .attr('stroke',d=>COLOR[d.type]||'#8e8e9e')
+    .attr('stroke-width',d=>d.type==='actor'?2:1)
+    .attr('stroke-opacity',0.6);
+
+  // IOC count badge for actors
+  _nodeGrp.filter(d=>d.type==='actor'&&d.ioc_count>0).append('circle')
+    .attr('r',5).attr('cx',d=>nodeR(d)+2).attr('cy',d=>-nodeR(d)-2)
+    .attr('fill','#ef4444').attr('stroke','#0d0d14').attr('stroke-width',1);
+  _nodeGrp.filter(d=>d.type==='actor'&&d.ioc_count>0).append('text')
+    .text(d=>d.ioc_count>9?'9+':d.ioc_count)
+    .attr('x',d=>nodeR(d)+2).attr('y',d=>-nodeR(d)-2)
+    .attr('dy','0.35em').attr('text-anchor','middle')
+    .style('font-size','7px').style('fill','#fff').style('pointer-events','none');
+
+  // Label
+  _nodeGrp.append('text')
+    .text(d=>d.label.length>18?d.label.slice(0,16)+'…':d.label)
+    .attr('dy','0.35em').attr('x',d=>nodeR(d)+5)
+    .style('font-size','10px').style('fill','#8e8e9e')
+    .style('pointer-events','none').style('font-family','Inter,sans-serif');
+
+  _sim.nodes(vis).on('tick',()=>{
+    _linkSel.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y)
+             .attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+    _nodeGrp.attr('transform',d=>`translate(${d.x||0},${d.y||0})`);
+  });
+  _sim.force('link').links(visLinks);
+  _sim.alpha(1).restart();
+
+  document.getElementById('cnt-actor').textContent   = vis.filter(n=>n.type==='actor').length;
+  document.getElementById('cnt-malware').textContent  = vis.filter(n=>n.type==='malware').length;
+  document.getElementById('cnt-campaign').textContent = vis.filter(n=>n.type==='campaign').length;
+  document.getElementById('cnt-cve').textContent      = vis.filter(n=>n.type==='cve').length;
+  document.getElementById('cnt-links').textContent    = visLinks.length;
+}
+
+function showTip(e,d) {
+  const tt = document.getElementById('graph-tooltip');
+  const col = COLOR[d.type]||'#8e8e9e';
+  tt.style.display='block';
+  tt.style.left=(e.clientX+14)+'px';
+  tt.style.top=(e.clientY-10)+'px';
+  tt.innerHTML=`
+    <div style="font-weight:700;color:#e8e8ec;margin-bottom:6px;display:flex;align-items:center;gap:6px">
+      <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block"></span>${d.label}
+      ${d.nation_state?'<span style="font-size:9px;color:#ffc107">★ Nation-State</span>':''}
+    </div>
+    <div style="font-size:10px;padding:2px 7px;border-radius:3px;background:${col}20;color:${col};display:inline-block;margin-bottom:8px;text-transform:uppercase">${d.type}</div>
+    ${d.origin?`<div style="color:#8e8e9e;font-size:11px">🌍 ${d.origin}</div>`:''}
+    ${d.motivation?`<div style="color:#8e8e9e;font-size:11px">🎯 ${d.motivation}</div>`:''}
+    ${d.severity?`<div style="color:#ef4444;font-size:11px;font-weight:600">⚠ ${d.severity} ${d.cvss?'(CVSS '+d.cvss+')':''}</div>`:''}
+    ${d.ioc_count?`<div style="color:#ff6b35;font-size:11px">🔴 ${d.ioc_count} IOCs</div>`:''}
+    ${d.aliases&&d.aliases.length?`<div style="color:#4a4a5a;font-size:10px;margin-top:4px">aka: ${d.aliases.slice(0,2).join(', ')}</div>`:''}
+  `;
+}
+function hideTip(){document.getElementById('graph-tooltip').style.display='none';}
+
+function selectNode(d, links, nodes) {
+  hideTip();
+  // Dim all
+  _nodeGrp.selectAll('circle:not([r="5"])').attr('fill-opacity',0.15).attr('stroke-opacity',0.1);
+  _linkSel.attr('stroke-opacity',0.05);
+  _nodeGrp.selectAll('text').style('fill','#2a2a30');
+
+  const connIds=new Set([d.id]);
+  links.forEach(l=>{
+    const s=typeof l.source==='object'?l.source.id:l.source;
+    const t=typeof l.target==='object'?l.target.id:l.target;
+    if(s===d.id||t===d.id){connIds.add(s);connIds.add(t);}
+  });
+
+  _nodeGrp.each(function(n){
+    if(connIds.has(n.id)){
+      d3.select(this).selectAll('circle:not([r="5"])')
+        .attr('fill-opacity',n.id===d.id?1:0.85)
+        .attr('stroke-opacity',1);
+      d3.select(this).select('text').style('fill',n.id===d.id?'#e8e8ec':'#c8c8d2');
+    }
+  });
+  _linkSel.filter(l=>{
+    const s=typeof l.source==='object'?l.source.id:l.source;
+    const t=typeof l.target==='object'?l.target.id:l.target;
+    return s===d.id||t===d.id;
+  }).attr('stroke-opacity',0.9).attr('stroke-width',2);
+
+  // Detail panel
+  const col=COLOR[d.type]||'#8e8e9e';
+  document.getElementById('detail-dot').style.background=col;
+
+  let detailHtml=`
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px">
+      <div>
+        <div style="font-weight:700;font-size:15px;color:#e8e8ec;margin-bottom:4px">${d.label}</div>
+        <span style="font-size:10px;padding:2px 8px;border-radius:3px;background:${col}20;color:${col};text-transform:uppercase">${d.type}</span>
+        ${d.nation_state?'<span style="font-size:10px;padding:2px 8px;border-radius:3px;background:rgba(255,193,7,0.1);color:#ffc107;margin-left:4px">★ NATION-STATE</span>':''}
+      </div>
+    </div>
+  `;
+  if(d.type==='actor'){
+    detailHtml+=`
+      ${d.origin?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">Origin:</span> <span style="color:#c8c8d2;font-weight:600">${d.origin}</span></div>`:''}
+      ${d.motivation?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">Motivation:</span> <span style="color:#c8c8d2">${d.motivation}</span></div>`:''}
+      ${d.aliases&&d.aliases.length?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">Aliases:</span> <span style="color:#8e8e9e">${d.aliases.join(', ')}</span></div>`:''}
+      ${d.sectors&&d.sectors.length?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">Targets:</span> <span style="color:#c8c8d2">${d.sectors.join(', ')}</span></div>`:''}
+      ${d.ioc_count?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">IOCs:</span> <span style="color:#ff6b35;font-weight:600">${d.ioc_count} indicators</span></div>`:''}
+      ${d.description?`<div style="margin-top:8px;padding:8px;background:#0e0e14;border-radius:6px;font-size:11px;color:#8e8e9e;line-height:1.5">${d.description.slice(0,200)}${d.description.length>200?'…':''}</div>`:''}
+    `;
+  } else if(d.type==='cve'){
+    detailHtml+=`
+      <div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">Severity:</span> <span style="color:#ef4444;font-weight:700">${d.severity||'UNKNOWN'}</span></div>
+      ${d.cvss?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">CVSS:</span> <span style="color:#c8c8d2">${d.cvss}</span></div>`:''}
+      ${d.description?`<div style="margin-top:8px;padding:8px;background:#0e0e14;border-radius:6px;font-size:11px;color:#8e8e9e;line-height:1.5">${d.description.slice(0,180)}…</div>`:''}
+      <a href="https://nvd.nist.gov/vuln/detail/${d.label}" target="_blank" style="display:inline-block;margin-top:8px;font-size:11px;color:#3b82f6;text-decoration:none">View on NVD →</a>
+    `;
+  } else if(d.type==='campaign'){
+    detailHtml+=`
+      ${d.actor?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">Actor:</span> <span style="color:#ff6b35">${d.actor}</span></div>`:''}
+      ${d.sectors&&d.sectors.length?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">Targets:</span> <span style="color:#c8c8d2">${d.sectors.join(', ')}</span></div>`:''}
+      ${d.regions&&d.regions.length?`<div style="margin-bottom:5px;font-size:12px"><span style="color:#4a4a5a">Regions:</span> <span style="color:#c8c8d2">${d.regions.join(', ')}</span></div>`:''}
+      ${d.description?`<div style="margin-top:8px;padding:8px;background:#0e0e14;border-radius:6px;font-size:11px;color:#8e8e9e;line-height:1.5">${d.description.slice(0,200)}…</div>`:''}
+    `;
+  }
+  detailHtml+=`<div style="margin-top:10px;padding-top:8px;border-top:1px solid #2a2a30;font-size:11px;color:#4a4a5a">${connIds.size-1} direct connections</div>`;
+  document.getElementById('node-detail').innerHTML=detailHtml;
+
+  // TTP panel
+  if(d.type==='actor'&&d.ttp_details&&d.ttp_details.length){
+    document.getElementById('ttp-list').innerHTML=d.ttp_details.map(t=>`
+      <div style="margin-bottom:8px;padding:8px;background:#0e0e14;border-radius:6px">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+          <a href="https://attack.mitre.org/techniques/${t.id.replace('.','/')}" target="_blank" class="ttp-pill">${t.id}</a>
+          <span style="font-size:11px;color:#c8c8d2;font-weight:600">${t.name}</span>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">
+          ${(t.tactics||[]).map(tac=>`<span style="font-size:9px;padding:1px 6px;border-radius:3px;background:${(TACTIC_COLOR[tac]||'#4a4a5a')}20;color:${TACTIC_COLOR[tac]||'#8e8e9e'}">${tac}</span>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  } else if(d.type==='actor'&&d.ttps&&d.ttps.length){
+    document.getElementById('ttp-list').innerHTML=d.ttps.map(t=>`<a href="https://attack.mitre.org/techniques/${t.replace('.','/').replace('.','/')}" target="_blank" class="ttp-pill">${t}</a>`).join('');
+  } else {
+    document.getElementById('ttp-list').innerHTML='<span style="color:#4a4a5a">No TTPs for this node type</span>';
+  }
+
+  // Connections
+  const connNodes=nodes.filter(n=>connIds.has(n.id)&&n.id!==d.id);
+  document.getElementById('connections-list').innerHTML=connNodes.length
+    ?connNodes.map(n=>`<div style="padding:6px 0;border-bottom:1px solid #1a1a1e;display:flex;align-items:center;gap:8px">
+        <span style="width:6px;height:6px;border-radius:50%;background:${COLOR[n.type]||'#8e8e9e'};flex-shrink:0;display:inline-block"></span>
+        <span style="color:#c8c8d2;flex:1">${n.label}</span>
+        <span style="font-size:10px;color:#4a4a5a">${n.type}</span>
+      </div>`).join('')
+    :'<div style="color:#4a4a5a">No connections visible</div>';
+}
+
+function clearDetail(){
+  if(_nodeGrp) _nodeGrp.selectAll('circle:not([r="5"])').attr('fill-opacity',0.85).attr('stroke-opacity',0.6);
+  if(_linkSel) _linkSel.attr('stroke-opacity',_linkOpacity).attr('stroke-width',d=>d.type==='conducted'?1.5:0.8);
+  if(_nodeGrp) _nodeGrp.selectAll('text').style('fill','#8e8e9e');
+  document.getElementById('node-detail').innerHTML='<div style="text-align:center;padding:30px 0"><div style="font-size:24px;margin-bottom:8px">🕸</div><div style="color:#4a4a5a">Click any node to see details</div></div>';
+  document.getElementById('ttp-list').innerHTML='<span style="color:#4a4a5a">Select an actor to see TTPs</span>';
+  document.getElementById('connections-list').innerHTML='<div style="color:#4a4a5a">No node selected</div>';
+  document.getElementById('detail-dot').style.background='#4a4a5a';
+}
+
+function ds(e,d){if(!e.active)_sim.alphaTarget(0.3).restart();d.fx=d.x;d.fy=d.y;}
+function dd(e,d){d.fx=e.x;d.fy=e.y;}
+function de(e,d){if(!e.active)_sim.alphaTarget(0);d.fx=null;d.fy=null;}
+
+function zoomIn(){_svg.transition().duration(300).call(_zoom.scaleBy,1.4);}
+function zoomOut(){_svg.transition().duration(300).call(_zoom.scaleBy,0.7);}
+function resetZoom(){_svg.transition().duration(500).call(_zoom.transform,d3.zoomIdentity);}
+function toggleForce(){
+  _paused=!_paused;
+  document.getElementById('force-btn').textContent=_paused?'▶':'⏸';
+  _paused?_sim.stop():_sim.restart();
+}
+function toggleType(t){
+  const chip=document.getElementById('chip-'+t);
+  if(_activeTypes.has(t)){_activeTypes.delete(t);chip.className='chip chip-off';}
+  else{_activeTypes.add(t);chip.className='chip chip-on';}
+  render(_allNodes,_allLinks);
+}
+function updateForce(type,val){
+  if(type==='distance')_sim.force('link').distance(+val);
+  if(type==='charge')_sim.force('charge').strength(-val);
+  _sim.alpha(0.3).restart();
+}
+function updateNodeSize(v){_nodeSize=v;render(_allNodes,_allLinks);}
+function updateLinkOpacity(v){_linkOpacity=v;if(_linkSel)_linkSel.attr('stroke-opacity',v);}
+function searchNodes(q){
+  if(!_nodeGrp)return;
+  if(!q){clearDetail();return;}
+  const lq=q.toLowerCase();
+  _nodeGrp.each(function(d){
+    const match=d.label.toLowerCase().includes(lq)||(d.aliases||[]).some(a=>a.toLowerCase().includes(lq));
+    d3.select(this).select('circle:not([r="5"])').attr('fill-opacity',match?1:0.1);
+    d3.select(this).select('text').style('fill',match?'#e8e8ec':'#2a2a30').style('font-size',match?'12px':'10px');
+  });
+  if(_linkSel)_linkSel.attr('stroke-opacity',0.05);
+}
+
+function loadGraph(){
+  fetch('/api/graph/data',{credentials:'include'})
+    .then(r=>r.json()).then(data=>{
+      _allNodes=data.nodes||[];
+      _allLinks=data.links||[];
+      initSVG();
+      render(_allNodes,_allLinks);
+    }).catch(e=>console.error(e));
+}
+
+document.addEventListener('DOMContentLoaded',loadGraph);
+</script>
+{% endblock %}

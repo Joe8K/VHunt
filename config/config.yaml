@@ -1,0 +1,237 @@
+# V Hunt Configuration File
+# Copy this to config.yaml and fill in your API keys
+
+# ─────────────────────────────────────────────
+# AI BACKEND (required for prediction engine)
+# ─────────────────────────────────────────────
+ai:
+  provider: "anthropic"          # anthropic | openai
+  anthropic_api_key: "YOUR_ANTHROPIC_API_KEY"
+  openai_api_key: ""             # Optional fallback
+  model: "claude-opus-4-5"
+  prediction_temperature: 0.8   # Higher = more creative patterns
+  max_tokens: 4096
+
+# ─────────────────────────────────────────────
+# MALWARE ANALYSIS PLATFORMS
+# ─────────────────────────────────────────────
+virustotal:
+  enabled: true
+  api_key: "YOUR_VT_API_KEY"
+  base_url: "https://www.virustotal.com/api/v3"
+
+hybrid_analysis:
+  enabled: true
+  api_key: "YOUR_HA_API_KEY"
+  base_url: "https://www.hybrid-analysis.com/api/v2"
+
+anyrun:
+  enabled: false
+  api_key: "YOUR_ANYRUN_API_KEY"
+  base_url: "https://api.any.run/v1"
+
+joe_sandbox:
+  enabled: false
+  api_key: "YOUR_JOESB_API_KEY"
+  base_url: "https://jbxcloud.joesecurity.org/api"
+
+# ─────────────────────────────────────────────
+# THREAT INTEL FEEDS
+# ─────────────────────────────────────────────
+alienvault_otx:
+  enabled: true
+  api_key: "YOUR_OTX_API_KEY"
+  base_url: "https://otx.alienvault.com/api/v1"
+
+pulsedive:
+  enabled: true
+  api_key: "YOUR_PULSEDIVE_KEY"
+  base_url: "https://pulsedive.com/api"
+
+ibm_xforce:
+  enabled: true
+  api_key: "YOUR_XFORCE_KEY"
+  api_password: "YOUR_XFORCE_PASS"
+  base_url: "https://api.xforce.ibmcloud.com"
+
+greynoise:
+  enabled: true
+  api_key: "YOUR_GREYNOISE_KEY"
+  base_url: "https://api.greynoise.io/v3"
+
+# ─────────────────────────────────────────────
+# ABUSE.CH FEEDS (free, no key needed)
+# ─────────────────────────────────────────────
+abusech:
+  malware_bazaar:
+    enabled: true
+    url: "https://mb-api.abuse.ch/api/v1/"
+  urlhaus:
+    enabled: true
+    url: "https://urlhaus-api.abuse.ch/v1/"
+  threatfox:
+    enabled: true
+    url: "https://threatfox-api.abuse.ch/api/v1/"
+  feodo_tracker:
+    enabled: true
+    url: "https://feodotracker.abuse.ch/downloads/ipblocklist_aggressive.csv"
+  sslbl:
+    enabled: true
+    url: "https://sslbl.abuse.ch/blacklist/sslblacklist.csv"
+
+# ─────────────────────────────────────────────
+# EXPLOIT / CVE SOURCES
+# ─────────────────────────────────────────────
+nvd:
+  enabled: true
+  api_key: "YOUR_NVD_API_KEY"   # Optional but increases rate limit
+  base_url: "https://services.nvd.nist.gov/rest/json/cves/2.0"
+
+osv:
+  enabled: true
+  base_url: "https://api.osv.dev/v1"
+
+vulners:
+  enabled: true
+  api_key: "YOUR_VULNERS_KEY"
+  base_url: "https://vulners.com/api/v3"
+
+# ─────────────────────────────────────────────
+# NETWORK INTELLIGENCE
+# ─────────────────────────────────────────────
+shodan:
+  enabled: true
+  api_key: "YOUR_SHODAN_KEY"
+
+censys:
+  enabled: false
+  api_id: "YOUR_CENSYS_ID"
+  api_secret: "YOUR_CENSYS_SECRET"
+  base_url: "https://search.censys.io/api"
+
+threatminer:
+  enabled: true
+  base_url: "https://api.threatminer.org/v2"
+
+# ─────────────────────────────────────────────
+# PHISHING SOURCES
+# ─────────────────────────────────────────────
+phishtank:
+  enabled: true
+  api_key: "YOUR_PHISHTANK_KEY"
+  base_url: "https://data.phishtank.com/data"
+
+openphish:
+  enabled: true
+  url: "https://openphish.com/feed.txt"
+
+# ─────────────────────────────────────────────
+# MITRE FRAMEWORKS
+# ─────────────────────────────────────────────
+mitre:
+  attack_url: "https://raw.githubusercontent.com/mitre/cti/master/enterprise-attack/enterprise-attack.json"
+  capec_url: "https://capec.mitre.org/data/xml/capec_latest.xml"
+  d3fend_url: "https://d3fend.mitre.org/ontologies/d3fend.json"
+  local_cache: true
+  cache_dir: "data/mitre"
+  cache_refresh_hours: 24
+
+# ─────────────────────────────────────────────
+# PASSIVE DNS / WHOIS
+# ─────────────────────────────────────────────
+passivedns:
+  riskiq:
+    enabled: false
+    username: ""
+    api_key: ""
+    base_url: "https://api.riskiq.net/pt/v2"
+
+# ─────────────────────────────────────────────
+# NEWS & BLOG SOURCES (for live threat blog)
+# ─────────────────────────────────────────────
+news_sources:
+  rss_feeds:
+    - name: "BleepingComputer"
+      url: "https://www.bleepingcomputer.com/feed/"
+    - name: "The Hacker News"
+      url: "https://feeds.feedburner.com/TheHackersNews"
+    - name: "Krebs on Security"
+      url: "https://krebsonsecurity.com/feed/"
+    - name: "Dark Reading"
+      url: "https://www.darkreading.com/rss.xml"
+    - name: "The Record"
+      url: "https://therecord.media/feed"
+    - name: "SecurityWeek"
+      url: "https://feeds.feedburner.com/securityweek"
+    - name: "SANS ISC"
+      url: "https://isc.sans.edu/rssfeed_full.xml"
+    - name: "Cisco Talos"
+      url: "https://blog.talosintelligence.com/feeds/posts/default"
+    - name: "Unit 42 (Palo Alto)"
+      url: "https://unit42.paloaltonetworks.com/feed/"
+    - name: "Mandiant"
+      url: "https://www.mandiant.com/resources/blog/rss.xml"
+    - name: "Check Point Research"
+      url: "https://research.checkpoint.com/feed/"
+    - name: "CrowdStrike Blog"
+      url: "https://www.crowdstrike.com/blog/feed/"
+    - name: "Kaspersky SecureList"
+      url: "https://securelist.com/feed/"
+    - name: "Sophos News"
+      url: "https://news.sophos.com/en-us/feed/"
+    - name: "Trend Micro"
+      url: "https://feeds.trendmicro.com/TrendMicroSimplySecurity"
+    - name: "ESET WeLiveSecurity"
+      url: "https://www.welivesecurity.com/feed/"
+    - name: "Malwarebytes Labs"
+      url: "https://blog.malwarebytes.com/feed/"
+    - name: "Google Project Zero"
+      url: "https://googleprojectzero.blogspot.com/feeds/posts/default"
+    - name: "CISA Advisories"
+      url: "https://www.cisa.gov/news.xml"
+    - name: "Microsoft MSRC"
+      url: "https://msrc.microsoft.com/blog/feed/"
+    - name: "CERT-In"
+      url: "https://www.cert-in.org.in/RSS/rss.xml"
+    - name: "ET Tech"
+      url: "https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms"
+    - name: "NDTV Tech"
+      url: "https://feeds.feedburner.com/ndtvnews-tech-gadgets"
+
+# ─────────────────────────────────────────────
+# DARK WEB CONFIGURATION
+# ─────────────────────────────────────────────
+darkweb:
+  enabled: false          # Requires Tor running on localhost:9050
+  tor_proxy: "socks5h://127.0.0.1:9050"
+  ahmia_url: "https://ahmia.fi/search/"
+  timeout: 30
+
+# ─────────────────────────────────────────────
+# DATABASE
+# ─────────────────────────────────────────────
+database:
+  type: "sqlite"          # sqlite | postgresql
+  sqlite_path: "data/vhunt.db"
+  # postgresql: "postgresql://user:pass@localhost/vhunt"
+
+# ─────────────────────────────────────────────
+# WEB INTERFACE
+# ─────────────────────────────────────────────
+web:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+  secret_key: "change-this-to-a-random-string"
+
+# ─────────────────────────────────────────────
+# GENERAL SETTINGS
+# ─────────────────────────────────────────────
+general:
+  log_level: "INFO"
+  log_file: "data/vhunt.log"
+  request_timeout: 15
+  rate_limit_delay: 1.0   # seconds between API calls
+  cache_ttl_hours: 6
+  max_concurrent_requests: 10
+  ioc_history_days: 365

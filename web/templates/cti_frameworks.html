@@ -1,0 +1,594 @@
+{% extends "base.html" %}
+{% block title %}CTI Frameworks — V Hunt{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+
+<!-- Header -->
+<div class="d-flex align-items-center mb-4">
+  <div class="me-3" style="width:44px;height:44px;background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+    <i class="fas fa-sitemap text-white fs-5"></i>
+  </div>
+  <div>
+    <h4 class="mb-0 fw-bold">CTI Frameworks</h4>
+    <small class="text-muted">10 AI-powered intelligence frameworks — click any to analyze</small>
+  </div>
+</div>
+
+<!-- Framework Cards -->
+<div class="row g-3 mb-4">
+
+  {% set frameworks = [
+    ('lifecycle',       'CTI Lifecycle',            'fa-circle-nodes',  '#2563eb', '6 phases: Direction→Collection→Processing→Analysis→Dissemination→Feedback', 'requirement'),
+    ('diamond',         'Diamond Model',             'fa-diamond',       '#7c3aed', 'Maps Adversary, Infrastructure, Capability, Victim relationships',           'incident'),
+    ('killchain',       'Cyber Kill Chain',          'fa-link',          '#dc2626', 'Lockheed Martin 7-phase attack model: Recon→Weaponize→Deliver→Exploit→Install→C2→Act', 'attack'),
+    ('unified',         'Unified Kill Chain',        'fa-diagram-project','#db2777','18 phases combining ATT&CK + Kill Chain — most comprehensive model',       'threat'),
+    ('f3ead',           'F3EAD Loop',                'fa-rotate',        '#059669', 'Find→Fix→Finish→Exploit→Analyze→Disseminate — military intel loop',          'threat_actor'),
+    ('pyramid',         'Pyramid of Pain',           'fa-triangle-exclamation','#d97706','Maps IOC types by attacker pain — from hashes (trivial) to TTPs (tough)', 'iocs+ttps'),
+    ('humint',          'HUMINT Collection',         'fa-user-secret',   '#6d28d9', 'Human Intelligence — dark web personas, social engineering, conference OSINT','target'),
+    ('finint',          'FININT Analysis',           'fa-coins',         '#0891b2', 'Financial Intelligence — blockchain analysis, payment tracing, sanctions',     'entity'),
+    ('geoint',          'GEOINT Mapping',            'fa-earth-americas','#065f46', 'Geospatial Intelligence — infrastructure mapping, Shodan/Censys analysis',    'target'),
+    ('socmint',         'SOCMINT Analysis',          'fa-comments',      '#9333ea', 'Social Media Intelligence — threat actor tracking, platform analysis',         'target'),
+  ] %}
+
+  {% for fw_id, fw_name, fw_icon, fw_color, fw_desc, fw_key in frameworks %}
+  <div class="col-md-6 col-lg-4 col-xl-3">
+    <div class="card border-0 h-100 framework-card" style="background:#1a1a1e;cursor:pointer;transition:all 0.2s;"
+         onclick="selectFramework('{{fw_id}}','{{fw_name}}','{{fw_key}}')"
+         id="card-{{fw_id}}">
+      <div class="card-body p-3">
+        <div class="d-flex align-items-center mb-2">
+          <div class="me-2" style="width:32px;height:32px;background:{{fw_color}}22;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fas {{fw_icon}}" style="color:{{fw_color}};font-size:13px;"></i>
+          </div>
+          <div class="fw-semibold small">{{fw_name}}</div>
+        </div>
+        <div class="text-muted" style="font-size:11px;line-height:1.4;">{{fw_desc}}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+</div>
+
+<!-- Analysis Panel -->
+<div class="row g-3">
+  <!-- Input -->
+  <div class="col-lg-4">
+    <div class="card border-0 h-100" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;">
+        <h6 class="mb-0" id="selected-fw-title"><i class="fas fa-play me-2 text-info"></i>Select a Framework Above</h6>
+      </div>
+      <div class="card-body">
+        <div id="input-area">
+          <p class="text-muted small">Click any framework card above to start analysis.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Output -->
+  <div class="col-lg-8">
+    <div class="card border-0 h-100" style="background:#1a1a1e;min-height:400px;">
+      <div class="card-header border-0 pb-0 d-flex align-items-center justify-content-between" style="background:transparent;">
+        <h6 class="mb-0" id="result-title"><i class="fas fa-brain me-2 text-info"></i>Analysis Results</h6>
+        <div id="result-actions" class="d-none">
+          <button class="btn btn-sm btn-outline-secondary" onclick="copyResult()"><i class="fas fa-copy me-1"></i>Copy</button>
+          <button class="btn btn-sm btn-outline-info ms-1" onclick="exportResult()"><i class="fas fa-download me-1"></i>Export</button>
+        </div>
+      </div>
+      <div class="card-body" id="result-panel" style="overflow-y:auto;max-height:600px;">
+        <div class="text-center py-5">
+          <i class="fas fa-sitemap text-muted" style="font-size:48px;opacity:0.2;"></i>
+          <p class="text-muted mt-3">Select a framework and enter your threat/actor/incident to analyze</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Analyses -->
+<div class="card border-0 mt-3" style="background:#1a1a1e;">
+  <div class="card-header border-0 pb-0" style="background:transparent;">
+    <h6 class="mb-0"><i class="fas fa-history me-2 text-muted"></i>Recent Framework Analyses</h6>
+  </div>
+  <div class="card-body p-0" id="recent-analyses">
+    <p class="text-muted small p-3">No recent analyses</p>
+  </div>
+</div>
+
+</div>
+
+<script>
+let currentFW   = null;
+let currentResult = null;
+let recentList  = JSON.parse(localStorage.getItem('cti_recent') || '[]');
+
+const FW_CONFIGS = {
+  lifecycle: {
+    label:       'CTI Lifecycle (6 Phases)',
+    color:       '#2563eb',
+    endpoint:    '/api/cti/lifecycle',
+    fields:      [{id:'req',label:'Intelligence Requirement',placeholder:'e.g. Assess ransomware threat to Finance sector',key:'requirement',type:'textarea'}],
+    extraBody:   {data: {}},
+    renderer:    renderLifecycle,
+  },
+  diamond: {
+    label:       'Diamond Model',
+    color:       '#7c3aed',
+    endpoint:    '/api/cti/diamond',
+    fields:      [{id:'inc',label:'Incident / Threat Description',placeholder:'e.g. LockBit ransomware attack on hospital network in Europe',key:'incident',type:'textarea'}],
+    renderer:    renderDiamond,
+  },
+  killchain: {
+    label:       'Cyber Kill Chain',
+    color:       '#dc2626',
+    endpoint:    '/api/cti/killchain',
+    fields:      [{id:'atk',label:'Attack Description',placeholder:'e.g. APT29 spearphishing campaign targeting government officials',key:'attack',type:'textarea'}],
+    renderer:    renderKillChain,
+  },
+  unified: {
+    label:       'Unified Kill Chain (18 phases)',
+    color:       '#db2777',
+    endpoint:    '/api/cti/unified-killchain',
+    fields:      [{id:'thr',label:'Threat Description',placeholder:'e.g. Nation-state espionage campaign against defense contractors',key:'threat',type:'textarea'}],
+    renderer:    renderUnified,
+  },
+  f3ead: {
+    label:       'F3EAD Intelligence Loop',
+    color:       '#059669',
+    endpoint:    '/api/cti/f3ead',
+    fields:      [{id:'actor',label:'Threat Actor',placeholder:'e.g. LockBit, APT28, Lazarus Group',key:'threat_actor',type:'input'}],
+    renderer:    renderF3EAD,
+  },
+  pyramid: {
+    label:       'Pyramid of Pain',
+    color:       '#d97706',
+    endpoint:    '/api/cti/pyramid',
+    fields:      [
+      {id:'ioc_input',label:'IOCs (one per line: type:value)',placeholder:'ip:162.243.103.246\ndomain:evil.com\nhash:abc123def456',key:'iocs_raw',type:'textarea'},
+      {id:'ttp_input',label:'TTPs (comma separated)',placeholder:'T1486,T1059,T1566,T1078',key:'ttps_raw',type:'input'},
+    ],
+    renderer:    renderPyramid,
+  },
+  humint: {
+    label:       'HUMINT Collection Planning',
+    color:       '#6d28d9',
+    endpoint:    '/api/cti/humint',
+    fields:      [
+      {id:'h_target',label:'Target (Actor/Person/Group)',placeholder:'e.g. LockBit operators, APT28',key:'target',type:'input'},
+      {id:'h_type',label:'Collection Type',placeholder:'dark_web_persona',key:'type',type:'select',
+       options:['dark_web_persona','conference_osint','social_engineering','recruiter_intelligence','forum_monitoring']},
+    ],
+    renderer:    renderGeneric,
+  },
+  finint: {
+    label:       'FININT Analysis',
+    color:       '#0891b2',
+    endpoint:    '/api/cti/finint',
+    fields:      [{id:'entity',label:'Entity / Wallet / Group',placeholder:'e.g. LockBit ransomware group, wallet 1A2B3C...',key:'entity',type:'input'}],
+    renderer:    renderGeneric,
+  },
+  geoint: {
+    label:       'GEOINT Infrastructure Mapping',
+    color:       '#065f46',
+    endpoint:    '/api/cti/geoint',
+    fields:      [
+      {id:'g_target',label:'Target Organization',placeholder:'e.g. APT41 infrastructure',key:'target',type:'input'},
+      {id:'g_infra',label:'Known Infrastructure (one per line)',placeholder:'192.168.1.1\nevil.com\n...',key:'infra_raw',type:'textarea'},
+    ],
+    renderer:    renderGeneric,
+  },
+  socmint: {
+    label:       'SOCMINT Analysis',
+    color:       '#9333ea',
+    endpoint:    '/api/cti/socmint',
+    fields:      [
+      {id:'s_target',label:'Target',placeholder:'e.g. LockBit, Anonymous Sudan',key:'target',type:'input'},
+      {id:'s_platforms',label:'Platforms',placeholder:'Twitter/X, Telegram, Discord',key:'platforms_raw',type:'input'},
+    ],
+    renderer:    renderGeneric,
+  },
+};
+
+function selectFramework(id, name, key) {
+  currentFW = id;
+  // Highlight card
+  document.querySelectorAll('.framework-card').forEach(c => {
+    c.style.border = 'none';
+    c.style.transform = '';
+  });
+  const card = document.getElementById('card-' + id);
+  const cfg  = FW_CONFIGS[id];
+  card.style.border = `1px solid ${cfg.color}`;
+  card.style.transform = 'scale(1.02)';
+
+  document.getElementById('selected-fw-title').innerHTML =
+    `<i class="fas fa-play me-2" style="color:${cfg.color}"></i>${cfg.label}`;
+
+  // Build input form
+  let html = '';
+  cfg.fields.forEach(f => {
+    html += `<div class="mb-3">
+      <label class="form-label text-muted small">${f.label}</label>`;
+    if (f.type === 'textarea') {
+      html += `<textarea id="${f.id}" class="form-control form-control-sm" rows="4"
+        style="background:#0e0e10;border-color:#333;color:#fff;resize:vertical;"
+        placeholder="${f.placeholder}"></textarea>`;
+    } else if (f.type === 'select') {
+      html += `<select id="${f.id}" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+        ${f.options.map(o => `<option value="${o}">${o.replace(/_/g,' ')}</option>`).join('')}
+      </select>`;
+    } else {
+      html += `<input type="text" id="${f.id}" class="form-control form-control-sm"
+        style="background:#0e0e10;border-color:#333;color:#fff;"
+        placeholder="${f.placeholder}">`;
+    }
+    html += `</div>`;
+  });
+
+  html += `<button class="btn w-100 mt-2" style="background:${cfg.color};color:#fff;" onclick="runAnalysis()">
+    <i class="fas fa-brain me-2"></i>Analyze with AI
+  </button>`;
+
+  document.getElementById('input-area').innerHTML = html;
+  document.getElementById('result-panel').innerHTML = `
+    <div class="text-center py-5 text-muted">
+      <i class="fas fa-arrow-left me-2"></i>Fill in the fields and click Analyze
+    </div>`;
+}
+
+async function runAnalysis() {
+  const cfg = FW_CONFIGS[currentFW];
+  if (!cfg) return;
+
+  // Build body
+  let body = { ...(cfg.extraBody || {}) };
+  let valid = true;
+  let missingFields = [];
+
+  cfg.fields.forEach(f => {
+    const el  = document.getElementById(f.id);
+    const val = el ? el.value.trim() : '';
+    if (!val) { valid = false; missingFields.push(f.label); return; }
+
+    if (f.key === 'iocs_raw') {
+      // Parse IOCs: "ip:value" format
+      body.iocs = val.split('\n').filter(Boolean).map(line => {
+        const [type, ...rest] = line.split(':');
+        return { type: type.trim(), value: rest.join(':').trim() };
+      });
+    } else if (f.key === 'ttps_raw') {
+      body.ttps = val.split(',').map(t => t.trim()).filter(Boolean);
+    } else if (f.key === 'infra_raw') {
+      body.infrastructure = val.split('\n').map(s => s.trim()).filter(Boolean);
+    } else if (f.key === 'platforms_raw') {
+      body.platforms = val.split(',').map(s => s.trim()).filter(Boolean);
+    } else {
+      body[f.key] = val;
+    }
+  });
+
+  if (!valid) {
+    showToast('Required: ' + missingFields.join(', '), 'warning');
+    return;
+  }
+
+  // Show loading
+  document.getElementById('result-panel').innerHTML = `
+    <div class="text-center py-5">
+      <div class="spinner-border text-info mb-3"></div>
+      <p class="text-muted">AI is analyzing with ${cfg.label}...</p>
+      <small class="text-muted">This may take 10-30 seconds</small>
+    </div>`;
+  document.getElementById('result-title').innerHTML =
+    `<i class="fas fa-spinner fa-spin me-2 text-info"></i>Analyzing...`;
+
+  try {
+    const r = await fetch(cfg.endpoint, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify(body)
+    });
+    const data = await r.json();
+
+    if (data.error) {
+      document.getElementById('result-panel').innerHTML =
+        `<div class="alert alert-danger m-3">${data.error}</div>`;
+      return;
+    }
+
+    currentResult = data;
+    document.getElementById('result-actions').classList.remove('d-none');
+    document.getElementById('result-title').innerHTML =
+      `<i class="fas fa-check-circle me-2" style="color:${cfg.color}"></i>${cfg.label} — Results`;
+
+    // Render
+    document.getElementById('result-panel').innerHTML = cfg.renderer(data, cfg.color);
+
+    // Save to recent
+    const input = document.getElementById(cfg.fields[0].id)?.value || '';
+    recentList.unshift({ fw: cfg.label, input: input.substring(0,60), time: new Date().toLocaleTimeString(), color: cfg.color });
+    recentList = recentList.slice(0, 10);
+    localStorage.setItem('cti_recent', JSON.stringify(recentList));
+    renderRecent();
+
+  } catch(e) {
+    document.getElementById('result-panel').innerHTML =
+      `<div class="alert alert-danger m-3">Request failed: ${e.message}</div>`;
+  }
+}
+
+// ── Renderers ──────────────────────────────────────────────────────────────
+function renderDiamond(d, color) {
+  const nodes = [
+    {label:'Adversary',       icon:'fa-user-secret', data: d.adversary||{}},
+    {label:'Infrastructure',  icon:'fa-server',      data: d.infrastructure||{}},
+    {label:'Capability',      icon:'fa-code',        data: d.capability||{}},
+    {label:'Victim',          icon:'fa-bullseye',    data: d.victim||{}},
+  ];
+  let html = `<div class="row g-3">`;
+  nodes.forEach(n => {
+    html += `<div class="col-md-6">
+      <div class="p-3 rounded h-100" style="background:#0e0e10;border:1px solid ${color}44;">
+        <div class="d-flex align-items-center mb-2">
+          <i class="fas ${n.icon} me-2" style="color:${color}"></i>
+          <strong class="small" style="color:${color}">${n.label}</strong>
+        </div>
+        ${Object.entries(n.data).map(([k,v]) =>
+          `<div class="mb-1"><span class="text-muted small">${k.replace(/_/g,' ')}:</span>
+           <span class="small ms-1">${Array.isArray(v) ? v.slice(0,3).join(', ') : v}</span></div>`
+        ).join('')}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  if (d.activity_threads?.length) {
+    html += `<div class="mt-3 p-3 rounded" style="background:#0e0e10;">
+      <strong class="small text-muted">Activity Threads</strong>
+      <ul class="mt-2 mb-0 small">${d.activity_threads.map(t=>`<li>${t}</li>`).join('')}</ul>
+    </div>`;
+  }
+  if (d.analyst_notes) {
+    html += `<div class="mt-2 p-3 rounded" style="background:${color}11;border:1px solid ${color}33;">
+      <small class="text-muted">Analyst Notes</small>
+      <p class="small mb-0 mt-1">${d.analyst_notes}</p>
+    </div>`;
+  }
+  return html;
+}
+
+function renderKillChain(d, color) {
+  const phases = ['reconnaissance','weaponization','delivery','exploitation','installation','c2','actions_on_objectives'];
+  const phaseNames = {
+    reconnaissance:'Reconnaissance', weaponization:'Weaponization', delivery:'Delivery',
+    exploitation:'Exploitation', installation:'Installation', c2:'Command & Control',
+    actions_on_objectives:'Actions on Objectives'
+  };
+  let html = `<div class="mb-3 d-flex align-items-center gap-2 flex-wrap">`;
+  phases.forEach(ph => {
+    const p   = d[ph] || {};
+    const obs = p.observed;
+    html += `<div class="badge px-2 py-1" style="background:${obs?color+'33':'#333'};color:${obs?color:'#888'};border:1px solid ${obs?color:'#444'};">
+      ${obs?'●':'○'} ${phaseNames[ph]||ph}
+    </div>`;
+  });
+  html += `</div><div class="row g-2">`;
+  phases.forEach(ph => {
+    const p   = d[ph] || {};
+    const obs = p.observed;
+    if (!obs && !p.techniques?.length) return;
+    html += `<div class="col-md-6">
+      <div class="p-2 rounded" style="background:${obs?color+'11':'#0e0e10'};border:1px solid ${obs?color+'44':'#333'};">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong class="small">${phaseNames[ph]}</strong>
+          <span class="badge" style="background:${obs?color:'#444'};font-size:9px;">${obs?'OBSERVED':'NOT SEEN'}</span>
+        </div>
+        ${p.techniques?.length ? `<div class="text-muted" style="font-size:11px;">${p.techniques.slice(0,2).join(', ')}</div>` : ''}
+        ${p.detection_opportunity ? `<div class="mt-1" style="font-size:11px;color:#6ee7b7;"><i class="fas fa-eye me-1"></i>${p.detection_opportunity}</div>` : ''}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  if (d.defender_actions?.length) {
+    html += `<div class="mt-3 p-3 rounded" style="background:#0e0e10;">
+      <strong class="small text-success">Defender Actions</strong>
+      <ul class="mt-2 mb-0 small">${d.defender_actions.map(a=>`<li>${a}</li>`).join('')}</ul>
+    </div>`;
+  }
+  return html;
+}
+
+function renderPyramid(d, color) {
+  const levelColors = ['#15803d','#16a34a','#ca8a04','#d97706','#ea580c','#dc2626','#9f1239'];
+  const levels      = Object.entries(d.pyramid||{}).sort((a,b) => b[1].level - a[1].level);
+  let html = `<div class="text-center mb-3">
+    <div class="h3 mb-0" style="color:${d.defender_score>=60?'#059669':d.defender_score>=30?'#d97706':'#dc2626'}">${d.defender_score}/100</div>
+    <small class="text-muted">Defender Score</small>
+    <div class="progress mt-2" style="height:6px;background:#0e0e10;">
+      <div class="progress-bar" style="width:${d.defender_score}%;background:${d.defender_score>=60?'#059669':d.defender_score>=30?'#d97706':'#dc2626'};"></div>
+    </div>
+  </div>
+  <div>`;
+  levels.forEach(([key, val]) => {
+    const c     = levelColors[val.level-1] || '#666';
+    const width = 30 + val.level * 10;
+    const items = val.items?.slice(0,3).join(', ') || '';
+    html += `<div class="mb-2 text-center">
+      <div style="display:inline-block;width:${width}%;background:${c}22;border:1px solid ${c}55;border-radius:6px;padding:6px 10px;">
+        <div class="small fw-bold" style="color:${c}">${val.pain} — ${key.replace(/_/g,' ')}</div>
+        ${items ? `<div style="font-size:10px;color:#aaa;">${items}</div>` : `<div style="font-size:10px;color:#555;">${val.description}</div>`}
+      </div>
+    </div>`;
+  });
+  html += `</div>
+  <div class="mt-3 p-2 rounded text-center" style="background:#0e0e10;">
+    <small class="text-info">${d.recommendation}</small>
+  </div>`;
+  return html;
+}
+
+function renderF3EAD(d, color) {
+  const phases = ['find','fix','finish','exploit','analyze','disseminate'];
+  const icons  = {find:'fa-search',fix:'fa-crosshairs',finish:'fa-check',exploit:'fa-plug',analyze:'fa-chart-bar',disseminate:'fa-share-alt'};
+  let html = `<div class="row g-2">`;
+  phases.forEach(ph => {
+    const p = d[ph] || {};
+    const keys = Object.keys(p).slice(0,3);
+    html += `<div class="col-md-4">
+      <div class="p-3 rounded h-100" style="background:#0e0e10;border:1px solid ${color}33;">
+        <div class="d-flex align-items-center mb-2">
+          <i class="fas ${icons[ph]||'fa-circle'} me-2" style="color:${color};font-size:12px;"></i>
+          <strong class="small" style="color:${color}">${ph.toUpperCase()}</strong>
+        </div>
+        ${keys.map(k => {
+          const v = p[k];
+          return `<div class="mb-1"><div class="text-muted" style="font-size:10px;">${k.replace(/_/g,' ')}</div>
+          <div class="small">${Array.isArray(v) ? v.slice(0,3).map(x=>typeof x==='object'?JSON.stringify(x).substring(0,60):String(x)).join(', ') : typeof v==='object' ? Object.entries(v||{}).slice(0,2).map(([k2,v2])=>k2+': '+String(v2).substring(0,40)).join('; ') : String(v||'').substring(0,80)}</div></div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  if (d.loop_iteration) {
+    html += `<div class="mt-2 text-muted small text-center">Loop iteration ${d.loop_iteration} · Effectiveness: ${d.effectiveness_score||'N/A'}</div>`;
+  }
+  return html;
+}
+
+function renderLifecycle(d, color) {
+  const phases = ['phase1_direction','phase2_collection','phase3_processing','phase4_analysis','phase5_dissemination','phase6_feedback'];
+  const labels = ['Direction','Collection','Processing','Analysis','Dissemination','Feedback'];
+  let html = `<div class="row g-2">`;
+  phases.forEach((ph, i) => {
+    const p = d[ph] || {};
+    html += `<div class="col-md-4">
+      <div class="p-3 rounded h-100" style="background:#0e0e10;border:1px solid ${color}33;">
+        <div class="d-flex align-items-center mb-2">
+          <div class="me-2 rounded-circle d-flex align-items-center justify-content-center"
+               style="width:22px;height:22px;background:${color};font-size:11px;font-weight:bold;">${i+1}</div>
+          <strong class="small" style="color:${color}">${labels[i]}</strong>
+        </div>
+        ${Object.entries(p).slice(0,3).map(([k,v]) =>
+          `<div class="mb-1"><div class="text-muted" style="font-size:10px;">${k.replace(/_/g,' ')}</div>
+           <div class="small">${Array.isArray(v)?v.slice(0,2).join(', '):(v||'').toString().substring(0,80)}</div></div>`
+        ).join('')}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  if (d.overall_assessment) {
+    html += `<div class="mt-3 p-3 rounded" style="background:${color}11;border:1px solid ${color}33;">
+      <strong class="small">Overall Assessment</strong>
+      <p class="small mb-0 mt-1">${d.overall_assessment}</p>
+    </div>`;
+  }
+  return html;
+}
+
+function renderUnified(d, color) {
+  if (d.error) return `<div class="alert alert-danger">${d.error}</div>`;
+  let html = '';
+  if (d.attacker_goal || d.campaign_type) {
+    html += `<div class="d-flex gap-3 mb-3 flex-wrap">`;
+    if (d.attacker_goal) html += `<span class="badge" style="background:${color}22;color:${color};border:1px solid ${color}44;">Goal: ${d.attacker_goal}</span>`;
+    if (d.campaign_type) html += `<span class="badge bg-secondary">${d.campaign_type}</span>`;
+    if (d.sophistication) html += `<span class="badge bg-dark border">${d.sophistication}</span>`;
+    html += `</div>`;
+  }
+  if (Array.isArray(d.phases) && d.phases.length) {
+    html += `<div class="row g-2">`;
+    d.phases.forEach(p => {
+      const active = p.applicable;
+      html += `<div class="col-md-6">
+        <div class="p-2 rounded" style="background:${active?color+'11':'#0e0e10'};border:1px solid ${active?color+'44':'#2a2a2e'};">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="small" style="color:${active?color:'#666'}">${p.phase||''}</strong>
+            <span class="badge" style="background:${active?color:'#333'};font-size:9px;">${active?'APPLICABLE':'N/A'}</span>
+          </div>
+          ${p.techniques?.length?`<div style="font-size:10px;color:#aaa;">${p.techniques.slice(0,2).join(', ')}</div>`:''}
+          ${p.mitre_ids?.length?`<div style="font-size:10px;color:#6ee7b7;">${p.mitre_ids.slice(0,3).join(', ')}</div>`:''}
+          ${p.detection?`<div style="font-size:10px;color:#93c5fd;margin-top:2px;"><i class="fas fa-eye me-1"></i>${p.detection.substring(0,80)}</div>`:''}
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  if (d.recommended_mitigations?.length) {
+    html += `<div class="mt-3 p-3 rounded" style="background:#0e0e10;">
+      <strong class="small text-success">Mitigations</strong>
+      <ul class="mt-2 mb-0 small">${d.recommended_mitigations.slice(0,5).map(m=>`<li>${m}</li>`).join('')}</ul>
+    </div>`;
+  }
+  return html || renderGeneric(d, color);
+}
+
+function renderGeneric(d, color) {
+  if (d.error) return `<div class="alert alert-danger">${d.error}</div>`;
+  let html = '';
+  for (const [key, val] of Object.entries(d)) {
+    if (key === 'error') continue;
+    html += `<div class="mb-3 p-3 rounded" style="background:#0e0e10;border-left:3px solid ${color};">
+      <div class="text-muted small mb-1 text-capitalize">${key.replace(/_/g,' ')}</div>`;
+    if (Array.isArray(val)) {
+      html += `<ul class="mb-0 small ps-3">${val.slice(0,5).map(v=>
+        typeof v==='object' ? `<li>${JSON.stringify(v).substring(0,100)}</li>` : `<li>${v}</li>`
+      ).join('')}</ul>`;
+    } else if (typeof val === 'object' && val !== null) {
+      html += `<div class="small">${Object.entries(val).slice(0,4).map(([k,v])=>
+        `<div><span class="text-muted">${k.replace(/_/g,' ')}:</span> ${Array.isArray(v)?v.slice(0,3).join(', '):(v!==null&&typeof v==='object'?Object.values(v).slice(0,2).join(', '):String(v).substring(0,120))}</div>`
+      ).join('')}</div>`;
+    } else {
+      html += `<div class="small">${String(val).substring(0,200)}</div>`;
+    }
+    html += `</div>`;
+  }
+  return html || '<p class="text-muted">No data returned</p>';
+}
+
+function copyResult() {
+  navigator.clipboard.writeText(JSON.stringify(currentResult, null, 2));
+  showToast('Copied to clipboard', 'success');
+}
+
+function exportResult() {
+  if (!currentResult) return;
+  const blob = new Blob([JSON.stringify(currentResult, null, 2)], {type:'application/json'});
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `vhunt_cti_${currentFW}_${Date.now()}.json`;
+  a.click();
+}
+
+function renderRecent() {
+  if (!recentList.length) return;
+  let html = '<div class="table-responsive"><table class="table table-dark table-sm mb-0" style="font-size:12px;"><tbody>';
+  recentList.slice(0,5).forEach(r => {
+    html += `<tr>
+      <td><span class="badge" style="background:${r.color}22;color:${r.color};">${r.fw}</span></td>
+      <td class="text-muted">${r.input ? r.input + '...' : '(no input)'}</td>
+      <td class="text-muted">${r.time}</td>
+      </tr>`;
+  });
+  html += '</tbody></table></div>';
+  document.getElementById('recent-analyses').innerHTML = html;
+}
+
+function showToast(msg, type='info') {
+  const t = document.createElement('div');
+  t.className = `alert alert-${type} position-fixed bottom-0 end-0 m-3`;
+  t.style = 'z-index:9999;max-width:300px;';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3000);
+}
+
+renderRecent();
+</script>
+
+<style>
+.framework-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+</style>
+{% endblock %}

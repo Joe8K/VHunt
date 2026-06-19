@@ -1,0 +1,9 @@
+{
+  "name": "ai_predictor",
+  "version": "2.1",
+  "description": "AI-powered threat prediction using Groq Llama-3.3-70B",
+  "author": "V Hunt",
+  "type": "analyzer",
+  "entry_point": "main.py",
+  "config": {}
+}

@@ -1,0 +1,395 @@
+{% extends "base.html" %}
+{% block title %}ATO Workflows{% endblock %}
+{% block breadcrumb %}ATO Workflows — FedRAMP / NIST 800-53{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <div class="page-title"><i class="fas fa-certificate me-2" style="color:var(--accent)"></i>ATO Workflows</div>
+        <div class="page-desc">Authority to Operate — FedRAMP and NIST 800-53 control assessment and POA&M management</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-secondary btn-sm" onclick="loadAssessments()"><i class="fas fa-sync me-1"></i>Refresh</button>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newAtoModal"><i class="fas fa-plus me-1"></i>New Assessment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-4 mb-4">
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Assessments</div><div class="stat-card-icon"><i class="fas fa-clipboard-check" style="color:var(--accent)"></i></div></div>
+      <div class="stat-card-value" id="ato-total">—</div>
+      <div class="stat-card-sub">total</div>
+      <div class="stat-card-bar orange"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">ATO Ready</div><div class="stat-card-icon"><i class="fas fa-check-circle" style="color:var(--green)"></i></div></div>
+      <div class="stat-card-value" id="ato-ready">—</div>
+      <div class="stat-card-sub">≥95% implemented</div>
+      <div class="stat-card-bar green"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Open POA&Ms</div><div class="stat-card-icon"><i class="fas fa-exclamation-triangle" style="color:var(--yellow)"></i></div></div>
+      <div class="stat-card-value" id="ato-poams">—</div>
+      <div class="stat-card-sub">findings to remediate</div>
+      <div class="stat-card-bar yellow"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-top"><div class="stat-card-label">Avg Compliance</div><div class="stat-card-icon"><i class="fas fa-percentage" style="color:var(--blue)"></i></div></div>
+      <div class="stat-card-value" id="ato-avg">—</div>
+      <div class="stat-card-sub">controls implemented</div>
+      <div class="stat-card-bar blue"></div>
+    </div>
+  </div>
+
+  <!-- Assessments list -->
+  <div class="panel mb-4">
+    <div class="panel-header"><div class="panel-title"><span class="accent-dot"></span>Active Assessments</div></div>
+    <div id="ato-grid" class="panel-body">
+      <div class="text-center py-4"><span class="spinner-border"></span></div>
+    </div>
+  </div>
+
+  <!-- Control detail panel -->
+  <div id="controls-panel" class="panel" style="display:none;">
+    <div class="panel-header">
+      <div class="panel-title"><span class="accent-dot"></span>Controls — <span id="controls-system-name"></span></div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-secondary btn-xs" id="gen-poam-btn" onclick="generatePoam()"><i class="fas fa-file-alt me-1"></i>Generate POA&M</button>
+        <button class="btn btn-secondary btn-xs" onclick="document.getElementById('controls-panel').style.display='none'">✕ Close</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="d-flex gap-2 mb-3 flex-wrap">
+        <select class="form-select" id="ctrl-status-filter" style="width:160px;" onchange="filterControls()">
+          <option value="">All Status</option>
+          <option value="implemented">Implemented</option>
+          <option value="not_implemented">Not Implemented</option>
+          <option value="partially_implemented">Partial</option>
+          <option value="not_assessed">Not Assessed</option>
+          <option value="inherited">Inherited</option>
+        </select>
+        <input class="form-control" id="ctrl-search" placeholder="Search controls..." style="width:200px;" onkeyup="filterControls()">
+      </div>
+      <div class="panel-body-flush table-responsive">
+        <table class="table data-table table-hover mb-0">
+          <thead><tr><th>CONTROL ID</th><th>FAMILY</th><th>STATUS</th><th>NOTES</th><th>TEST DATE</th><th>ACTIONS</th></tr></thead>
+          <tbody id="controls-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- POA&M panel -->
+  <div id="poam-panel" class="panel mt-4" style="display:none;">
+    <div class="panel-header">
+      <div class="panel-title"><span class="accent-dot"></span>Plan of Action & Milestones (POA&M)</div>
+      <button class="btn btn-secondary btn-xs" onclick="exportPoam()"><i class="fas fa-download me-1"></i>Export CSV</button>
+    </div>
+    <div class="panel-body-flush table-responsive">
+      <table class="table data-table table-hover mb-0">
+        <thead><tr><th>POAM ID</th><th>CONTROL</th><th>WEAKNESS</th><th>STATUS</th><th>DUE DATE</th><th>RESPONSIBLE</th></tr></thead>
+        <tbody id="poam-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- New Assessment Modal -->
+<div class="modal fade" id="newAtoModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);">New ATO Assessment</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">System Name</label><input class="form-control" id="new-ato-name" placeholder="e.g. V Hunt CTI Platform"></div>
+          <div class="col-md-6"><label class="form-label">Framework</label>
+            <select class="form-select" id="new-ato-framework">
+              <option value="NIST_800_53">NIST 800-53</option>
+              <option value="FEDRAMP_LOW">FedRAMP Low</option>
+              <option value="FEDRAMP_MODERATE">FedRAMP Moderate</option>
+              <option value="FEDRAMP_HIGH">FedRAMP High</option>
+            </select>
+          </div>
+          <div class="col-md-6"><label class="form-label">Security Categorization</label>
+            <select class="form-select" id="new-ato-cat">
+              <option value="LOW">Low</option>
+              <option value="MODERATE" selected>Moderate</option>
+              <option value="HIGH">High</option>
+            </select>
+          </div>
+          <div class="col-md-6"><label class="form-label">ATO Type</label>
+            <select class="form-select" id="new-ato-type">
+              <option value="ATO">Full ATO</option>
+              <option value="ATO_REN">ATO Renewal</option>
+              <option value="IATO">Interim ATO</option>
+              <option value="АТО_C">Cloud ATO</option>
+            </select>
+          </div>
+          <div class="col-md-6"><label class="form-label">System Owner</label><input class="form-control" id="new-ato-owner" placeholder="Name or team"></div>
+          <div class="col-12"><label class="form-label">Authorization Boundary</label><textarea class="form-control" id="new-ato-boundary" rows="2" placeholder="Describe the system boundary..."></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-sm" onclick="createAssessment()">Create Assessment</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Control update modal -->
+<div class="modal fade" id="ctrlModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ctrl-modal-title" style="font-size:14px;font-weight:600;color:var(--accent2);"></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Implementation Status</label>
+          <select class="form-select" id="ctrl-status-update">
+            <option value="implemented">Implemented</option>
+            <option value="partially_implemented">Partially Implemented</option>
+            <option value="not_implemented">Not Implemented</option>
+            <option value="inherited">Inherited (from CSP)</option>
+            <option value="not_applicable">Not Applicable</option>
+            <option value="planned">Planned</option>
+          </select>
+        </div>
+        <div class="mb-3"><label class="form-label">Implementation Notes</label><textarea class="form-control" id="ctrl-notes-update" rows="3" placeholder="How is this control implemented?"></textarea></div>
+        <div class="mb-3"><label class="form-label">Evidence</label><input class="form-control" id="ctrl-evidence-update" placeholder="Evidence reference or link"></div>
+        <input type="hidden" id="ctrl-id-update">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-sm" onclick="updateControl()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentAssessmentId = null;
+let allControls = [];
+
+const statusColors = {
+  implemented:'badge-low', not_implemented:'badge-critical',
+  partially_implemented:'badge-medium', not_assessed:'badge-neutral',
+  inherited:'badge-info', not_applicable:'badge-neutral', planned:'badge-medium'
+};
+
+async function loadAssessments() {
+  try {
+    const r = await fetch('/api/ato/assessments');
+    const data = await r.json();
+    updateStats(data);
+    renderAssessments(data);
+  } catch(e) {
+    document.getElementById('ato-grid').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+function updateStats(assessments) {
+  document.getElementById('ato-total').textContent = assessments.length;
+  const ready = assessments.filter(a => {
+    const pct = a.implemented / Math.max(a.total_controls || a.control_count || 1, 1) * 100;
+    return pct >= 95;
+  }).length;
+  document.getElementById('ato-ready').textContent = ready;
+  const totalPoams = assessments.reduce((s, a) => s + (a.not_implemented || 0), 0);
+  document.getElementById('ato-poams').textContent = totalPoams;
+  const avgPct = assessments.length ? Math.round(
+    assessments.reduce((s, a) => s + (a.implemented / Math.max(a.total_controls || a.control_count || 1, 1) * 100), 0) / assessments.length
+  ) : 0;
+  document.getElementById('ato-avg').textContent = avgPct + '%';
+}
+
+function renderAssessments(assessments) {
+  const grid = document.getElementById('ato-grid');
+  if (!assessments.length) {
+    grid.innerHTML = '<div class="text-center text-muted py-5" style="font-size:13px;">No ATO assessments yet. Create one above.</div>';
+    return;
+  }
+  grid.innerHTML = `<div class="row g-3">${assessments.map(a => {
+    const total = a.total_controls || a.control_count || 0;
+    const impl = a.implemented || 0;
+    const pct = total ? Math.round(impl / total * 100) : 0;
+    const ready = pct >= 95;
+    const barColor = pct >= 95 ? 'var(--green)' : pct >= 70 ? 'var(--yellow)' : 'var(--red)';
+    return `
+    <div class="col-lg-4 col-md-6">
+      <div class="panel h-100">
+        <div class="panel-header">
+          <div class="panel-title"><span class="accent-dot"></span>${esc(a.system_name)}</div>
+          <span class="badge ${ready ? 'badge-low' : 'badge-medium'}">${ready ? 'ATO Ready' : 'In Progress'}</span>
+        </div>
+        <div class="panel-body" style="font-size:12px;">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Compliance</span>
+            <span style="font-family:'JetBrains Mono',monospace;color:${barColor};">${pct}%</span>
+          </div>
+          <div class="progress-wrap mb-3" style="height:6px;">
+            <div class="progress-fill" style="width:${pct}%;background:${barColor};"></div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-4 text-center"><div class="form-label">Framework</div><div style="font-size:11px;color:var(--text);">${a.framework || '—'}</div></div>
+            <div class="col-4 text-center"><div class="form-label">Controls</div><div style="color:var(--accent2);font-family:'JetBrains Mono',monospace;">${impl}/${total}</div></div>
+            <div class="col-4 text-center"><div class="form-label">Category</div><div><span class="badge ${a.security_categorization==='HIGH'?'badge-critical':a.security_categorization==='MODERATE'?'badge-high':'badge-medium'}">${a.security_categorization||'—'}</span></div></div>
+          </div>
+          ${a.not_implemented ? `<div class="alert alert-warning py-1 px-2 mb-2" style="font-size:11px;"><i class="fas fa-exclamation-triangle me-1"></i>${a.not_implemented} controls not implemented</div>` : ''}
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary btn-xs flex-fill" onclick="loadControls(${a.id},'${esc(a.system_name)}')">Controls</button>
+            <button class="btn btn-secondary btn-xs flex-fill" onclick="generatePoamForAssessment(${a.id})">POA&M</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+async function createAssessment() {
+  const name = document.getElementById('new-ato-name').value.trim();
+  if (!name) { alert('System name required'); return; }
+  try {
+    const r = await fetch('/api/ato/assessments', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        system_name: name,
+        framework: document.getElementById('new-ato-framework').value,
+        categorization: document.getElementById('new-ato-cat').value,
+        ato_type: document.getElementById('new-ato-type').value,
+        system_owner: document.getElementById('new-ato-owner').value,
+        boundary: document.getElementById('new-ato-boundary').value,
+      })
+    });
+    const data = await r.json();
+    if (data.status === 'created') {
+      bootstrap.Modal.getInstance(document.getElementById('newAtoModal')).hide();
+      loadAssessments();
+      alert(`Assessment created with ${data.control_count} controls`);
+    } else {
+      alert('Error: ' + (data.error || JSON.stringify(data)));
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function loadControls(assessmentId, systemName) {
+  currentAssessmentId = assessmentId;
+  document.getElementById('controls-system-name').textContent = systemName;
+  document.getElementById('controls-panel').style.display = 'block';
+  document.getElementById('controls-tbody').innerHTML = '<tr><td colspan="6" class="text-center"><span class="spinner-border"></span></td></tr>';
+
+  try {
+    const r = await fetch(`/api/ato/controls/${assessmentId}`);
+    allControls = await r.json();
+    filterControls();
+    document.getElementById('controls-panel').scrollIntoView({behavior:'smooth'});
+  } catch(e) {
+    document.getElementById('controls-tbody').innerHTML = `<tr><td colspan="6"><div class="alert alert-error m-2">${e.message}</div></td></tr>`;
+  }
+}
+
+function filterControls() {
+  const statusF = document.getElementById('ctrl-status-filter').value;
+  const searchF = document.getElementById('ctrl-search').value.toLowerCase();
+  const filtered = allControls.filter(c => {
+    const matchStatus = !statusF || c.status === statusF;
+    const matchSearch = !searchF || c.control_id.toLowerCase().includes(searchF) || (c.control_name||'').toLowerCase().includes(searchF);
+    return matchStatus && matchSearch;
+  });
+  renderControls(filtered);
+}
+
+function renderControls(controls) {
+  const tbody = document.getElementById('controls-tbody');
+  tbody.innerHTML = controls.map(c => `
+    <tr>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:var(--accent2);">${esc(c.control_id)}</td>
+      <td style="font-size:12px;color:var(--text2);">${esc(c.control_name || '—')}</td>
+      <td><span class="badge ${statusColors[c.status] || 'badge-neutral'}">${(c.status||'').replace(/_/g,' ')}</span></td>
+      <td style="font-size:11px;color:var(--text2);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.implementation_notes || '—')}</td>
+      <td class="text-dim mono" style="font-size:11px;">${esc(c.test_date || '—')}</td>
+      <td><button class="btn btn-secondary btn-xs" onclick="openCtrlModal(${c.id},'${esc(c.control_id)}','${esc(c.status||'')}','${esc(c.implementation_notes||'')}','${esc(c.evidence||'')}')"><i class="fas fa-edit"></i></button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="text-center text-muted py-3">No controls match filter</td></tr>';
+}
+
+function openCtrlModal(id, controlId, status, notes, evidence) {
+  document.getElementById('ctrl-modal-title').textContent = `Update Control: ${controlId}`;
+  document.getElementById('ctrl-id-update').value = id;
+  document.getElementById('ctrl-status-update').value = status || 'not_assessed';
+  document.getElementById('ctrl-notes-update').value = notes || '';
+  document.getElementById('ctrl-evidence-update').value = evidence || '';
+  new bootstrap.Modal(document.getElementById('ctrlModal')).show();
+}
+
+async function updateControl() {
+  const id = document.getElementById('ctrl-id-update').value;
+  const status = document.getElementById('ctrl-status-update').value;
+  const notes = document.getElementById('ctrl-notes-update').value;
+  const evidence = document.getElementById('ctrl-evidence-update').value;
+  try {
+    const r = await fetch(`/api/ato/controls/${id}`, {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ status, notes, evidence })
+    });
+    const data = await r.json();
+    bootstrap.Modal.getInstance(document.getElementById('ctrlModal')).hide();
+    if (currentAssessmentId) {
+      const ctrl = allControls.find(c => c.id == id);
+      if (ctrl) { ctrl.status = status; ctrl.implementation_notes = notes; }
+      filterControls();
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function generatePoam() {
+  if (!currentAssessmentId) return;
+  generatePoamForAssessment(currentAssessmentId);
+}
+
+async function generatePoamForAssessment(assessmentId) {
+  try {
+    const r = await fetch(`/api/ato/poam/${assessmentId}`);
+    const poam = await r.json();
+    document.getElementById('poam-panel').style.display = 'block';
+    const tbody = document.getElementById('poam-tbody');
+    tbody.innerHTML = poam.map(p => `
+      <tr>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent2);">${esc(p.poam_id)}</td>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;">${esc(p.control_id)}</td>
+        <td style="font-size:12px;color:var(--text2);">${esc(p.weakness)}</td>
+        <td><span class="badge ${statusColors[p.status] || 'badge-neutral'}">${(p.status||'').replace(/_/g,' ')}</span></td>
+        <td class="mono-cell" style="font-size:11px;">${esc(p.scheduled_completion)}</td>
+        <td style="font-size:12px;color:var(--text2);">${esc(p.responsible_party)}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="text-center text-muted py-3">No open findings — all controls implemented</td></tr>';
+    document.getElementById('poam-panel').scrollIntoView({behavior:'smooth'});
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+function exportPoam() {
+  const rows = [['POA&M ID','Control ID','Weakness','Status','Due Date','Responsible']];
+  document.querySelectorAll('#poam-tbody tr').forEach(tr => {
+    const cells = [...tr.querySelectorAll('td')].map(td => td.textContent.trim());
+    if (cells.length >= 6) rows.push(cells.slice(0,6));
+  });
+  const csv = rows.map(r => r.map(c => `"${c.replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'poam.csv'; a.click();
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.addEventListener('DOMContentLoaded', loadAssessments);
+</script>
+{% endblock %}

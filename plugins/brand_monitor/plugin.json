@@ -1,0 +1,9 @@
+{
+  "name": "brand_monitor",
+  "version": "1.0",
+  "description": "Monitors lookalike domains via DNS checks",
+  "author": "V Hunt",
+  "type": "collector",
+  "entry_point": "main.py",
+  "config": {}
+}

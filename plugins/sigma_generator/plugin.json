@@ -1,0 +1,9 @@
+{
+  "name": "sigma_generator",
+  "version": "1.1",
+  "description": "Generates Sigma detection rules from IOCs and TTPs",
+  "author": "V Hunt",
+  "type": "analyzer",
+  "entry_point": "main.py",
+  "config": {}
+}

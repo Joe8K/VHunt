@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}CVE Timeline{% endblock %}
+{% block breadcrumb %}CVE Exploitation Timeline{% endblock %}
+{% block extra_head %}<style>
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px}
+.ph-left h2{font-size:20px;font-weight:700;color:#e8e8ec;margin:0;line-height:1.2}
+.ph-left p{font-size:13px;color:#8e8e9e;margin:5px 0 0}
+.ph-right{display:flex;gap:10px;align-items:center;flex-shrink:0}
+.panel{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;overflow:hidden;margin-bottom:20px}
+.ph2{padding:13px 20px;border-bottom:1px solid #2a2a30;background:#202025;display:flex;align-items:center;justify-content:space-between}
+.pht{font-size:11.5px;font-weight:600;color:#8e8e9e;text-transform:uppercase;letter-spacing:0.8px;display:flex;align-items:center;gap:8px}
+.pht .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:20px}
+.pbf{padding:0}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt thead th{padding:11px 16px;text-align:left;font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #2a2a30;background:#202025;white-space:nowrap}
+.dt tbody td{padding:11px 16px;border-bottom:1px solid #2a2a30;color:#e8e8ec;vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.02)}
+.bk{display:inline-flex;align-items:center;padding:3px 9px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+.bk-critical{background:rgba(255,51,51,0.12);color:#ff5555;border:1px solid rgba(255,51,51,0.2)}
+.bk-high{background:rgba(255,107,53,0.12);color:#ff6b35;border:1px solid rgba(255,107,53,0.2)}
+.bk-medium{background:rgba(255,165,0,0.1);color:#f59e0b;border:1px solid rgba(255,165,0,0.2)}
+.bk-low{background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2)}
+.bk-info{background:rgba(59,130,246,0.1);color:#60a5fa;border:1px solid rgba(59,130,246,0.2)}
+.bk-dim{background:#202025;color:#4a4a5a;border:1px solid #2a2a30}
+.bk-purple{background:rgba(168,85,247,0.1);color:#c084fc;border:1px solid rgba(168,85,247,0.2)}
+.ab{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:'Inter',sans-serif;text-decoration:none;transition:all 0.15s;white-space:nowrap}
+.ab-p{background:#ff4500;color:#fff;font-weight:600}.ab-p:hover{background:#ff6b35;color:#fff}
+.ab-g{background:#1a1a1e;border:1px solid #2a2a30;color:#8e8e9e}.ab-g:hover{border-color:#ff4500;color:#e8e8ec}
+.ff{margin-bottom:16px}
+.ff label{display:block;font-size:11px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px}
+.ff input,.ff select,.ff textarea{width:100%;background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:9px 13px;border-radius:7px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:#ff4500}
+.ff textarea{min-height:90px;resize:vertical;line-height:1.6}
+.es{padding:60px;text-align:center;color:#4a4a5a;font-size:13px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:12px}
+.sl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sl::before{content:'';width:3px;height:12px;background:#ff4500;border-radius:2px;flex-shrink:0}
+.sb{background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px;font-size:12.5px;color:#c8c8d4;line-height:1.7;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;overflow-x:auto;max-height:520px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lr{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+.lrw{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.sr4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sr3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.sb2{background:#1a1a1e;border:1px solid #2a2a30;border-radius:10px;padding:18px 20px;position:relative;overflow:hidden}
+.sb2-bar{position:absolute;top:0;left:0;right:0;height:2px}
+.sb2-lbl{font-size:10px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.sb2-val{font-size:28px;font-weight:700;color:#e8e8ec;font-family:'JetBrains Mono',monospace;line-height:1}
+.sb2-sub{font-size:11.5px;color:#8e8e9e;margin-top:8px}
+.ok{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.err{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.2);color:#ff5555;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:12px}
+</style>{% endblock %}
+{% block content %}
+
+<div class="ph">
+  <div class="ph-left"><h2>CVE Exploitation Timeline</h2><p>AI-predicted exploitation windows · Risk scoring · In-wild tracking</p></div>
+  <div class="ph-right">
+    <select id="tlDays" onchange="loadTimeline()" style="background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none">
+      <option value="30">30 days</option><option value="60">60 days</option><option value="90" selected>90 days</option><option value="180">180 days</option><option value="365">1 year</option>
+    </select>
+    <select id="tlLimit" onchange="loadTimeline()" style="background:#0e0e10;border:1px solid #2a2a30;color:#e8e8ec;padding:7px 12px;border-radius:6px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none">
+      <option value="20">Top 20</option><option value="50">Top 50</option><option value="100" selected>Top 100</option><option value="200">Top 200</option><option value="500">Top 500</option>
+    </select>
+  </div>
+</div>
+
+<div class="sr4" id="tlStats">
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff4500,#ff6b35)"></div><div class="sb2-lbl">Total CVEs</div><div class="sb2-val" id="tlTotal">—</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff5555,#ff8888)"></div><div class="sb2-lbl">In Wild</div><div class="sb2-val" id="tlWild" style="color:#ff5555">—</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div><div class="sb2-lbl">Exploit Available</div><div class="sb2-val" id="tlExploit" style="color:#f59e0b">—</div></div>
+  <div class="sb2"><div class="sb2-bar" style="background:linear-gradient(90deg,#ff5555,#ff8888)"></div><div class="sb2-lbl">Critical (CVSS≥9)</div><div class="sb2-val" id="tlCritical" style="color:#ff5555">—</div></div>
+</div>
+
+<div class="panel">
+  <div class="ph2">
+    <div class="pht"><span class="dot" style="background:#ff5555"></span>CVE Exploitation Predictions</div>
+    <span id="tlCount" class="mv" style="color:#4a4a5a"></span>
+  </div>
+  <div id="tlContent" class="pbf" style="overflow-x:auto">
+    <div class="es"><div class="spinner-border" style="color:#ff4500;width:28px;height:28px;border-width:3px"></div><p style="margin-top:12px;color:#8e8e9e">Loading CVE timeline...</p></div>
+  </div>
+</div>
+
+<!-- CVE Detail panel -->
+<div id="cveDetail" style="display:none;margin-top:0"></div>
+{% endblock %}
+{% block extra_js %}
+<script>
+
+async function loadTimeline() {
+  const days = document.getElementById('tlDays').value;
+  const limit = document.getElementById('tlLimit').value;
+  document.getElementById('tlContent').innerHTML = '<div class="es"><div class="spinner-border" style="color:#ff4500;width:24px;height:24px;border-width:2px"></div></div>';
+  try {
+    const r = await fetch(`/api/cve-timeline?days=${days}&limit=${limit}`);
+    const d = await r.json();
+    if (d.error) { document.getElementById('tlContent').innerHTML = `<div class="es">Error: ${d.error}</div>`; return; }
+    const preds = d.predictions || [];
+    const stats = d.stats || {};
+    document.getElementById('tlTotal').textContent = (stats.total||preds.length).toLocaleString();
+    document.getElementById('tlWild').textContent = stats.in_wild || preds.filter(p=>p.in_wild).length;
+    document.getElementById('tlExploit').textContent = stats.exploit_available || preds.filter(p=>p.exploit_available).length;
+    document.getElementById('tlCritical').textContent = stats.critical || preds.filter(p=>(p.cvss_score||0)>=9).length;
+    document.getElementById('tlCount').textContent = preds.length + ' predictions';
+    if (!preds.length) { document.getElementById('tlContent').innerHTML = '<div class="es">No CVE data — run Collect Intel first</div>'; return; }
+    document.getElementById('tlContent').innerHTML = '<table class="dt"><thead><tr><th>CVE ID</th><th>Title</th><th>CVSS</th><th>Severity</th><th>Exploit Risk</th><th>Days to Exploit</th><th>In Wild</th><th>Published</th></tr></thead><tbody>' +
+      preds.map(v => {
+        const cvss = v.cvss_score || 0;
+        const sev = (v.severity||'UNKNOWN').toUpperCase();
+        const sevC = {CRITICAL:'#ff5555',HIGH:'#ff6b35',MEDIUM:'#f59e0b',LOW:'#22c55e'}[sev]||'#4a4a5a';
+        const risk = v.exploit_probability || Math.min(99, cvss * 10);
+        const days2exp = v.days_to_exploit || (cvss >= 9 ? 7 : cvss >= 7 ? 30 : 90);
+        const escaped = JSON.stringify(v).replace(/"/g,'&quot;');
+        return `<tr style="cursor:pointer" onclick='showCVEDetail(${escaped})' onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
+          <td><span class="mv" style="color:#ff6b35;font-weight:600">${v.cve_id||'N/A'}</span></td>
+          <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8e8e9e;font-size:12.5px">${(v.title||v.description||'').substring(0,60)}</td>
+          <td><span class="mv" style="font-weight:700;color:${cvss>=9?'#ff5555':cvss>=7?'#ff6b35':'#f59e0b'}">${cvss||'N/A'}</span></td>
+          <td><span class="bk bk-${sev.toLowerCase()}" style="color:${sevC}">${sev}</span></td>
+          <td><div style="display:flex;align-items:center;gap:8px">
+            <div style="width:55px;background:#0e0e10;border-radius:3px;height:5px;overflow:hidden">
+              <div style="height:100%;border-radius:3px;width:${risk}%;background:${cvss>=9?'#ff5555':cvss>=7?'#ff6b35':'#f59e0b'}"></div>
+            </div>
+            <span class="mv" style="color:#8e8e9e">${Math.round(risk)}%</span>
+          </div></td>
+          <td><span class="mv" style="color:${days2exp<=7?'#ff5555':days2exp<=30?'#f59e0b':'#22c55e'}">~${days2exp}d</span></td>
+          <td>${v.in_wild?'<span style="color:#ff5555;font-weight:600;font-size:12px">● Active</span>':'<span style="color:#2a2a30">—</span>'}</td>
+          <td><span class="mv" style="color:#4a4a5a">${(v.published||'').substring(0,10)}</span></td>
+        </tr>`;
+      }).join('') + '</tbody></table>';
+  } catch(e) { document.getElementById('tlContent').innerHTML = `<div class="es">Load failed: ${e.message}</div>`; }
+}
+
+function showCVEDetail(v) {
+  const el = document.getElementById('cveDetail');
+  el.style.display = '';
+  el.scrollIntoView({behavior:'smooth'});
+  const cvss = v.cvss_score || 0;
+  const sev = (v.severity||'UNKNOWN').toUpperCase();
+  const sevC = {CRITICAL:'#ff5555',HIGH:'#ff6b35',MEDIUM:'#f59e0b',LOW:'#22c55e'}[sev]||'#4a4a5a';
+  el.innerHTML = `<div class="panel">
+    <div class="ph2">
+      <div class="pht"><span class="dot" style="background:${sevC}"></span>${v.cve_id} — Detail</div>
+      <button onclick="document.getElementById('cveDetail').style.display='none'" class="ab ab-g" style="font-size:11.5px;padding:4px 10px">✕ Close</button>
+    </div>
+    <div class="pb">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px">
+        ${[['CVSS Score', cvss||'N/A', cvss>=9?'#ff5555':cvss>=7?'#ff6b35':'#f59e0b'],['Severity',sev,sevC],['In Wild',v.in_wild?'YES ⚠':'No',v.in_wild?'#ff5555':'#22c55e'],['Exploit PoC',v.exploit_available?'YES':'No',v.exploit_available?'#f59e0b':'#22c55e']].map(([l,val,c])=>`
+          <div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:9.5px;font-weight:600;color:#4a4a5a;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">${l}</div>
+            <div style="font-size:18px;font-weight:700;color:${c};font-family:'JetBrains Mono',monospace">${val}</div>
+          </div>`).join('')}
+      </div>
+      ${v.title||v.description ? `<div style="margin-bottom:14px"><div class="sl">Description</div><div style="font-size:13px;color:#c8c8d4;line-height:1.7;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px">${v.title||v.description||''}</div></div>` : ''}
+      ${v.affected_products ? `<div style="margin-bottom:14px"><div class="sl">Affected Products</div><div style="font-size:13px;color:#8e8e9e;background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px">${v.affected_products}</div></div>` : ''}
+      <div style="margin-bottom:14px">
+        <div class="sl">Exploitation Risk Timeline</div>
+        <div style="background:#0e0e10;border:1px solid #2a2a30;border-radius:8px;padding:14px">
+          ${[['7 days',cvss>=9?85:cvss>=7?40:10],['30 days',cvss>=9?95:cvss>=7?65:25],['90 days',cvss>=9?99:cvss>=7?80:45]].map(([period,prob])=>`
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+              <div style="width:60px;font-size:11.5px;color:#4a4a5a;text-align:right;flex-shrink:0">${period}</div>
+              <div style="flex:1;background:#202025;border-radius:3px;height:6px;overflow:hidden">
+                <div style="height:100%;border-radius:3px;width:${prob}%;background:${prob>=75?'#ff5555':prob>=40?'#f59e0b':'#22c55e'};transition:width 0.6s ease"></div>
+              </div>
+              <span class="mv" style="color:${prob>=75?'#ff5555':prob>=40?'#f59e0b':'#22c55e'};font-weight:600;min-width:35px">${prob}%</span>
+            </div>`).join('')}
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="https://nvd.nist.gov/vuln/detail/${v.cve_id||''}" target="_blank" class="ab ab-g" style="font-size:12px;padding:6px 14px">↗ NVD</a>
+        <a href="https://www.exploit-db.com/search?cve=${(v.cve_id||'').replace('CVE-','')}" target="_blank" class="ab ab-g" style="font-size:12px;padding:6px 14px">↗ Exploit-DB</a>
+        <a href="/sigma" class="ab ab-g" style="font-size:12px;padding:6px 14px">⚡ Sigma Rule</a>
+        <a href="/playbook-gen" class="ab ab-g" style="font-size:12px;padding:6px 14px">🛡 Playbook</a>
+      </div>
+    </div>
+  </div>`;
+}
+loadTimeline();
+</script>
+{% endblock %}

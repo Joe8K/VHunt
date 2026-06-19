@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ post.title or 'Blog Post' }}{% endblock %}
+{% block page_title %}✎ Blog Post{% endblock %}
+
+{% block extra_head %}
+<style>
+.post-content { line-height: 1.8; font-size: 14px; }
+.post-content h1,.post-content h2,.post-content h3 { color: var(--accent); margin: 24px 0 12px; }
+.post-content h2 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.post-content h3 { font-size: 15px; }
+.post-content p { margin-bottom: 14px; }
+.post-content ul,.post-content ol { padding-left: 24px; margin-bottom: 14px; }
+.post-content li { margin-bottom: 6px; }
+.post-content code { background: var(--bg2); padding: 2px 6px; border-radius: 3px; font-family: monospace; font-size: 12px; color: var(--accent); }
+.post-content pre { background: var(--bg2); padding: 16px; border-radius: 6px; overflow-x: auto; margin-bottom: 14px; }
+.post-content blockquote { border-left: 3px solid var(--accent); padding-left: 16px; color: var(--text2); margin-bottom: 14px; }
+.post-content strong { color: var(--text); }
+.post-content a { color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px">
+  <div class="card mb-4">
+    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:12px">
+      <span class="badge badge-info">{{ post.category or 'General' }}</span>
+      <span class="text-dim" style="font-size:12px">{{ (post.created_at or '')[:19] }}</span>
+    </div>
+    <h1 style="font-size:24px;font-weight:800;line-height:1.3;margin-bottom:12px">{{ post.title or '' }}</h1>
+    {% if post.summary %}
+    <p style="font-size:14px;color:var(--text2);line-height:1.6;border-left:3px solid var(--accent);padding-left:12px">{{ post.summary }}</p>
+    {% endif %}
+    {% if post.tags %}
+    <div style="margin-top:12px">
+      {% for tag in (post.tags | fromjson if post.tags else []) %}
+      <span style="font-size:12px;color:var(--accent);margin-right:8px">#{{ tag }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="post-content" id="post-body">
+      {{ post.content_html | safe }}
+    </div>
+  </div>
+
+  <div style="margin-top:16px;display:flex;gap:8px">
+    <a href="/blog" class="btn btn-secondary">← Back to Blog</a>
+    <button class="btn btn-secondary" onclick="window.print()">Print</button>
+  </div>
+</div>
+{% endblock %}
+
+

@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Mobile App VA — V Hunt{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+<div class="d-flex align-items-center mb-4">
+  <div class="me-3" style="width:44px;height:44px;background:linear-gradient(135deg,#059669,#0891b2);border-radius:12px;display:flex;align-items:center;justify-content:center;"><i class="fas fa-mobile-alt text-white fs-5"></i></div>
+  <div><h4 class="mb-0 fw-bold">Mobile App VA</h4><small class="text-muted">BeVigil + V Hunt CTI Pipeline</small></div>
+  <div class="ms-auto"><span class="badge px-3 py-2" style="background:#059669;color:#fff;"><i class="fas fa-shield-alt me-1"></i>BeVigil Integrated</span></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card border-0 mb-3" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0" style="background:transparent;"><h6 class="mb-0"><i class="fas fa-search me-2 text-info"></i>Scan App</h6></div>
+      <div class="card-body">
+        <div id="scan-alert" class="alert d-none mb-3"></div>
+        <div class="mb-3">
+          <label class="form-label text-muted small">App Package ID *</label>
+          <input type="text" id="scan-app-id" class="form-control" style="background:#0e0e10;border-color:#333;color:#fff;" placeholder="com.paytm.business">
+        </div>
+        <div class="mb-3">
+          <label class="form-label text-muted small">Platform</label>
+          <select id="scan-platform" class="form-select form-select-sm" style="background:#0e0e10;border-color:#333;color:#fff;">
+            <option value="android">Android</option><option value="ios">iOS</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <div class="text-muted small mb-2">Quick presets:</div>
+          <div class="d-flex flex-wrap gap-1">
+            {% for pkg in ['com.paytm.business','com.whatsapp','com.facebook.katana','com.instagram.android','com.amazon.mShop.android','com.netflix.mediaclient'] %}
+            <button class="btn btn-sm" style="background:#0e0e10;border:1px solid #333;color:#aaa;font-size:10px;padding:2px 6px;" onclick="document.getElementById('scan-app-id').value='{{pkg}}'">{{pkg.split('.')[-1]}}</button>
+            {% endfor %}
+          </div>
+        </div>
+        <button class="btn w-100 btn-info" id="scan-btn" onclick="startScan()"><i class="fas fa-shield-alt me-2"></i>Start VA Scan</button>
+        <div class="mt-3 p-2 rounded" style="background:#0e0e10;">
+          <div class="text-muted small mb-1">Pipeline includes:</div>
+          {% for item in ['Hardcoded secrets','Dangerous permissions','Vulnerable libraries','Unsafe endpoints','Privacy trackers','AI analysis','CTI correlation','Dark web check'] %}
+          <div style="font-size:10px;color:#6ee7b7;">✓ {{item}}</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="card border-0" style="background:#1a1a1e;">
+      <div class="card-header border-0 pb-0 d-flex justify-content-between" style="background:transparent;">
+        <h6 class="mb-0"><i class="fas fa-history me-2 text-muted"></i>Scan History</h6>
+        <button class="btn btn-sm btn-outline-secondary" onclick="loadHistory()"><i class="fas fa-sync-alt" style="font-size:10px;"></i></button>
+      </div>
+      <div class="card-body p-0" id="scan-history" style="max-height:280px;overflow-y:auto;"><p class="text-muted small p-3">No scans yet</p></div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div id="scan-loading" class="d-none">
+      <div class="card border-0" style="background:#1a1a1e;">
+        <div class="card-body text-center py-5">
+          <div class="spinner-border text-info mb-3" style="width:48px;height:48px;"></div>
+          <h5 class="text-muted">Scanning Application...</h5>
+          <div id="prog-text" class="text-muted small mt-2">Initializing...</div>
+          <div class="progress mt-3" style="height:4px;background:#0e0e10;width:300px;margin:0 auto;">
+            <div id="prog-bar" class="progress-bar bg-info" style="width:0%;transition:width 0.5s;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="scan-empty" class="card border-0" style="background:#1a1a1e;">
+      <div class="card-body text-center py-5">
+        <i class="fas fa-mobile-alt text-muted" style="font-size:64px;opacity:0.15;"></i>
+        <h5 class="text-muted mt-3">No Scan Results Yet</h5>
+        <p class="text-muted small">Enter an app package ID and click Start VA Scan</p>
+      </div>
+    </div>
+
+    <div id="scan-report" class="d-none">
+      <div id="risk-header" class="card border-0 mb-3" style="background:#1a1a1e;"></div>
+      <div class="row g-2 mb-3">
+        {% for sid,slabel in [('s-sec','Secrets'),('s-perm','Permissions'),('s-lib','Vuln Libs'),('s-ep','Endpoints'),('s-tr','Trackers')] %}
+        <div class="col"><div class="card border-0 text-center" style="background:#1a1a1e;"><div class="card-body py-2">
+          <div class="h4 mb-0 fw-bold" id="{{sid}}">0</div>
+          <div style="font-size:10px;color:#6b7280;">{{slabel}}</div>
+        </div></div></div>
+        {% endfor %}
+      </div>
+      <ul class="nav nav-pills mb-3 gap-1">
+        {% for tid,tlabel in [('findings','Findings'),('ai','AI Analysis'),('cti','CTI'),('dw','Dark Web'),('comp','Compliance'),('exp','Export')] %}
+        <li class="nav-item">
+          <button class="nav-link {% if tid=='findings' %}active{% endif %} px-3 py-1"
+                  onclick="switchRT('{{tid}}',this)" style="{% if tid=='findings' %}background:#059669;{% endif %}border-radius:6px;font-size:12px;">{{tlabel}}</button>
+        </li>
+        {% endfor %}
+      </ul>
+      <div id="rt-findings"><div id="findings-list"></div></div>
+      <div id="rt-ai" class="d-none"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="ai-content"></div></div></div>
+      <div id="rt-cti" class="d-none"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="cti-content"></div></div></div>
+      <div id="rt-dw" class="d-none"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="dw-content"></div></div></div>
+      <div id="rt-comp" class="d-none"><div class="card border-0" style="background:#1a1a1e;"><div class="card-body" id="comp-content"></div></div></div>
+      <div id="rt-exp" class="d-none">
+        <div class="card border-0" style="background:#1a1a1e;"><div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-4"><div class="p-3 rounded text-center" style="background:#0e0e10;cursor:pointer;" onclick="doExport('json')"><i class="fas fa-file-code text-info" style="font-size:28px;"></i><div class="mt-2 small fw-semibold">JSON Report</div></div></div>
+            <div class="col-md-4"><div class="p-3 rounded text-center" style="background:#0e0e10;cursor:pointer;" onclick="doExport('stix')"><i class="fas fa-share-alt text-warning" style="font-size:28px;"></i><div class="mt-2 small fw-semibold">STIX 2.1</div></div></div>
+            <div class="col-md-4"><div class="p-3 rounded text-center" style="background:#0e0e10;cursor:pointer;" onclick="doExport('blocklist')"><i class="fas fa-ban text-danger" style="font-size:28px;"></i><div class="mt-2 small fw-semibold">Blocklist</div></div></div>
+          </div>
+          <div id="exp-out" class="mt-3"></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+let SD = null;
+const SC = {CRITICAL:'#dc2626',HIGH:'#d97706',MEDIUM:'#ca8a04',LOW:'#15803d'};
+
+async function startScan() {
+  const appId = document.getElementById('scan-app-id').value.trim();
+  const plat  = document.getElementById('scan-platform').value;
+  if (!appId) { alert('Enter app package ID'); return; }
+  document.getElementById('scan-empty').classList.add('d-none');
+  document.getElementById('scan-report').classList.add('d-none');
+  document.getElementById('scan-loading').classList.remove('d-none');
+  document.getElementById('scan-btn').disabled = true;
+  document.getElementById('scan-btn').innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Scanning...';
+  const steps = [{p:15,t:'Querying BeVigil API...'},{p:35,t:'Analyzing secrets...'},{p:55,t:'Checking libraries...'},{p:75,t:'AI analysis...'},{p:90,t:'CTI cross-reference...'}];
+  let si = 0;
+  const pi = setInterval(() => { if(si<steps.length){document.getElementById('prog-bar').style.width=steps[si].p+'%';document.getElementById('prog-text').textContent=steps[si].t;si++;} },800);
+  try {
+    const r = await fetch('/api/mobile/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app_id:appId,platform:plat})});
+    const d = await r.json();
+    clearInterval(pi);
+    document.getElementById('prog-bar').style.width='100%';
+    await new Promise(res=>setTimeout(res,300));
+    document.getElementById('scan-loading').classList.add('d-none');
+    document.getElementById('scan-btn').disabled=false;
+    document.getElementById('scan-btn').innerHTML='<i class="fas fa-shield-alt me-2"></i>Start VA Scan';
+    if(d.error){alert(d.error);document.getElementById('scan-empty').classList.remove('d-none');return;}
+    SD=d; renderReport(d); loadHistory();
+  } catch(e) {
+    clearInterval(pi);
+    document.getElementById('scan-loading').classList.add('d-none');
+    document.getElementById('scan-btn').disabled=false;
+    document.getElementById('scan-btn').innerHTML='<i class="fas fa-shield-alt me-2"></i>Start VA Scan';
+    alert('Error: '+e.message);
+    document.getElementById('scan-empty').classList.remove('d-none');
+  }
+}
+
+function renderReport(d) {
+  document.getElementById('scan-report').classList.remove('d-none');
+  const risk=d.risk_score||0, level=d.risk_level||'LOW', lc=SC[level]||'#666';
+  const sim=d.raw_data&&d.raw_data._simulated?'<span class="badge bg-warning text-dark ms-2">Demo</span>':'';
+  document.getElementById('risk-header').innerHTML=`<div class="card-body"><div class="d-flex align-items-center justify-content-between">
+    <div class="d-flex gap-3"><div class="text-center"><div class="display-5 fw-bold" style="color:${lc};">${typeof risk==='number'?risk.toFixed(1):risk}</div><div style="font-size:10px;color:${lc};">/10.0</div></div>
+    <div><div class="h5 mb-1">${d.app_name||d.app_id}${sim}</div><div class="text-muted small">${d.app_id} · ${(d.platform||'').toUpperCase()}</div></div></div>
+    <span class="badge px-3 py-2" style="background:${lc}22;color:${lc};border:1px solid ${lc}55;font-size:13px;">${level} RISK</span>
+    </div><div class="progress mt-3" style="height:8px;background:#0e0e10;"><div class="progress-bar" style="width:${Math.min((typeof risk==='number'?risk:0)*10,100)}%;background:${lc};"></div></div></div>`;
+  const s=d.summary||{};
+  [['s-sec',s.hardcoded_secrets],['s-perm',s.dangerous_perms],['s-lib',s.vulnerable_libs],['s-ep',s.unsafe_endpoints],['s-tr',s.trackers_found]].forEach(([id,v])=>{
+    document.getElementById(id).textContent=v||0;
+    if((v||0)>0&&(id==='s-sec'||id==='s-lib'))document.getElementById(id).style.color='#dc2626';
+  });
+  renderFindings(d.findings||[]);
+  document.getElementById('ai-content').innerHTML=d.ai_analysis?`<div class="p-3 rounded" style="background:#0e0e10;color:#e2e8f0;font-size:13px;white-space:pre-line;">${d.ai_analysis}</div>`:'<p class="text-muted">No AI analysis</p>';
+  const cti=d.cti_context||{};
+  document.getElementById('cti-content').innerHTML=`<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="p-3 rounded text-center" style="background:#0e0e10;"><div class="h4 ${(cti.ioc_mentions||0)>0?'text-danger':'text-success'}">${cti.ioc_mentions||0}</div><small class="text-muted">IOC Mentions</small></div></div>
+    <div class="col-md-4"><div class="p-3 rounded text-center" style="background:#0e0e10;"><div class="h4 text-warning">${(cti.cves_found||[]).length}</div><small class="text-muted">CVEs Found</small></div></div>
+    <div class="col-md-4"><div class="p-3 rounded text-center" style="background:#0e0e10;"><div class="h4 text-info">${(cti.threat_actors||[]).length}</div><small class="text-muted">Threat Actors</small></div></div>
+  </div>${(cti.cves_found||[]).length?`<div>${cti.cves_found.map(c=>`<span class="badge bg-danger me-1">${c}</span>`).join('')}</div>`:''}
+  <div class="mt-2"><span class="badge" style="background:${cti.threat_level==='HIGH'?'#dc262622':'#15803d22'};color:${cti.threat_level==='HIGH'?'#dc2626':'#15803d'};">Threat: ${cti.threat_level||'LOW'}</span></div>`;
+  const dw=d.dark_web||{};
+  document.getElementById('dw-content').innerHTML=dw.found_in_darkweb?`<div class="alert" style="background:#dc262222;border:1px solid #dc2626;color:#dc2626;">⚠️ Found in dark web!</div>`:`<div class="alert alert-success">✅ No dark web mentions found</div>`;
+  const comp=d.compliance||{};
+  document.getElementById('comp-content').innerHTML=`<div class="row g-3">${Object.entries(comp).map(([k,v])=>`<div class="col-md-4"><div class="p-3 rounded text-center" style="background:#0e0e10;border:1px solid ${v?'#059669':'#dc2626'}33;"><i class="fas ${v?'fa-check-circle text-success':'fa-times-circle text-danger'}" style="font-size:28px;"></i><div class="mt-1 small fw-semibold">${k.replace(/_/g,' ').toUpperCase()}</div><div class="badge ${v?'bg-success':'bg-danger'} mt-1">${v?'PASS':'FAIL'}</div></div></div>`).join('')}</div>`;
+}
+
+function renderFindings(findings) {
+  if(!findings.length){document.getElementById('findings-list').innerHTML='<div class="alert alert-success">✅ No findings</div>';return;}
+  const bySev={CRITICAL:[],HIGH:[],MEDIUM:[],LOW:[]};
+  findings.forEach(f=>(bySev[f.severity]||bySev.LOW).push(f));
+  let html='';
+  for(const [sev,items] of Object.entries(bySev)){
+    if(!items.length) continue;
+    const c=SC[sev]||'#666';
+    html+=`<div class="mb-3"><div class="d-flex align-items-center mb-2"><span class="badge me-2" style="background:${c}22;color:${c};">${sev}</span><span class="text-muted small">${items.length}</span></div>`;
+    items.forEach(f=>{html+=`<div class="mb-2 p-3 rounded" style="background:#0e0e10;border-left:3px solid ${c};">
+      <div class="d-flex justify-content-between"><div><div class="fw-semibold small">${f.title}</div><div class="text-muted" style="font-size:11px;">${f.description}</div>${f.evidence?`<code style="font-size:10px;color:#6ee7b7;">${f.evidence}</code>`:''}</div>
+      <span class="badge bg-secondary" style="font-size:10px;">CVSS ${typeof f.cvss_score==='number'?f.cvss_score.toFixed(1):'N/A'}</span></div>
+      ${f.remediation?`<div class="mt-2 p-2 rounded" style="background:#0a0a0c;font-size:11px;color:#6ee7b7;"><i class="fas fa-wrench me-1"></i>${f.remediation}</div>`:''}
+    </div>`;});
+    html+='</div>';
+  }
+  document.getElementById('findings-list').innerHTML=html;
+}
+
+function switchRT(id,btn){
+  ['findings','ai','cti','dw','comp','exp'].forEach(t=>{const el=document.getElementById('rt-'+t);if(el)el.classList.add('d-none');});
+  document.querySelectorAll('.nav-link').forEach(b=>{if(b.onclick&&b.onclick.toString().includes('switchRT')){b.classList.remove('active');b.style.background='';}});
+  const p=document.getElementById('rt-'+id);if(p)p.classList.remove('d-none');
+  if(btn){btn.classList.add('active');btn.style.background='#059669';}
+}
+
+async function doExport(fmt) {
+  if(!SD){alert('Run a scan first');return;}
+  if(fmt==='json'){
+    const b=new Blob([JSON.stringify(SD,null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`vhunt_mobile_${SD.app_id}.json`;a.click();
+    document.getElementById('exp-out').innerHTML='<div class="alert alert-success mt-2">✅ JSON downloaded</div>';
+  } else if(fmt==='stix'){
+    const objs=(SD.findings||[]).map((f,i)=>({type:"indicator",spec_version:"2.1",id:`indicator--${i}`,name:f.title,pattern:`[file:name = '${SD.app_id}']`,pattern_type:"stix",valid_from:new Date().toISOString()}));
+    const b=new Blob([JSON.stringify({type:"bundle",id:`bundle--${SD.app_id}`,spec_version:"2.1",objects:objs},null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`vhunt_stix_${SD.app_id}.json`;a.click();
+    document.getElementById('exp-out').innerHTML='<div class="alert alert-success mt-2">✅ STIX 2.1 downloaded</div>';
+  } else {
+    const r=await fetch('/api/defensive/blocklist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format:'iptables',ioc_type:'ip'})});
+    const d=await r.json();
+    document.getElementById('exp-out').innerHTML=d.error?`<div class="alert alert-danger">${d.error}</div>`:`<div class="alert alert-success">✅ ${d.count} IPs exported → ${d.file}</div>`;
+  }
+}
+
+async function loadHistory(){
+  const r=await fetch('/api/mobile/history');const d=await r.json();
+  if(!Array.isArray(d)||!d.length){document.getElementById('scan-history').innerHTML='<p class="text-muted small p-3">No scans yet</p>';return;}
+  let html='';
+  d.forEach(s=>{const c=SC[s.risk_level]||'#666',risk=typeof s.risk_score==='number'?s.risk_score.toFixed(1):'0.0';
+    html+=`<div class="p-2 border-bottom" style="border-color:#333!important;cursor:pointer;" onclick="loadDetail('${s.app_id}')">
+      <div class="d-flex justify-content-between"><div><div class="small fw-semibold">${s.app_name||s.app_id}</div><div class="text-muted" style="font-size:10px;">${s.app_id}</div></div>
+      <div class="text-end"><div class="fw-bold" style="color:${c};">${risk}</div><div class="badge" style="background:${c}22;color:${c};font-size:9px;">${s.risk_level||'LOW'}</div></div></div></div>`;
+  });
+  document.getElementById('scan-history').innerHTML=html;
+}
+
+async function loadDetail(appId){
+  const r=await fetch(`/api/mobile/detail/${appId}`);const d=await r.json();
+  if(d.error)return;
+  let raw=d.raw_data||{};if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{}}
+  d.findings=raw.findings||[];d.ai_analysis=raw.ai_analysis||'';d.cti_context=raw.cti_context||{};d.dark_web=raw.dark_web||{};d.compliance=raw.compliance||{};
+  d.summary={hardcoded_secrets:d.hardcoded_secrets,dangerous_perms:d.dangerous_perms,vulnerable_libs:d.vulnerable_libs,unsafe_endpoints:d.unsafe_endpoints,trackers_found:d.trackers_found};
+  SD=d;document.getElementById('scan-app-id').value=appId;document.getElementById('scan-empty').classList.add('d-none');renderReport(d);
+}
+
+loadHistory();
+</script>
+{% endblock %}
