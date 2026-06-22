@@ -51,7 +51,7 @@ VHunt is a single self-hosted Flask application that fuses **80+ external intell
 
 | Capability | What it does |
 |---|---|
-| IOC Management | Collects, normalizes, and scores malicious IPs/domains/hashes/URLs from 38+ sources |
+| IOC Management | Collects, normalizes, and scores malicious IPs/domains/hashes/URLs from 80+ sources |
 | Prediction Engine | Forecasts likely future attacks from historical IOC/CVE/TTP patterns using AI |
 | Mutation Engine | Breaks one known attack into ATT&CK phases and generates novel, never-seen variant chains |
 | Deception Engine | Deploys decoy files, canary tokens, and fake login traps to bait and trace attackers |
