@@ -41,7 +41,7 @@ VHunt is a single self-hosted Flask application that fuses **38+ external intell
 | Dashboard Pages | 71 |
 | Database Tables | 89 |
 | Backend Modules | 69 |
-| Intelligence Sources | 38+ |
+| Intelligence Sources | 80+ |
 | Lines of code (web/app.py) | 9,843 |
 | Lines of code (modules/) | 41,798 |
 
