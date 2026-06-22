@@ -24,7 +24,7 @@ Security teams pull threat data from a dozen disconnected sources — VirusTotal
 
 ## What VHunt Does About It
 
-VHunt is a single self-hosted Flask application that fuses **38+ external intelligence sources** and **24 RSS feeds** into one normalized SQLite database, then layers four things most free CTI tools skip entirely:
+VHunt is a single self-hosted Flask application that fuses **80+ external intelligence sources** and **24 RSS feeds** into one normalized SQLite database, then layers four things most free CTI tools skip entirely:
 
 1. An **AI-driven prediction engine** that forecasts attacks before they're seen in the wild
 2. A **mutation engine** that generates realistic novel attack-chain variants from one known pattern
