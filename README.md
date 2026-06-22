@@ -10,7 +10,7 @@
 [![Tables](https://img.shields.io/badge/DB_Tables-89-orange?style=for-the-badge)]()
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-**521 API routes · 71 dashboard pages · 89 DB tables · 69 backend modules · 38+ intel sources**
+**521 API routes · 71 dashboard pages · 89 DB tables · 69 backend modules · 80+ intel sources**
 
 *Fuses threat intelligence, predicts future attacks, generates novel attack variants, and deceives attackers — all from one self-hosted Flask app.*
 
